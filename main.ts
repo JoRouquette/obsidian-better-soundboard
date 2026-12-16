@@ -617,7 +617,7 @@ export default class TTRPGSoundboardPlugin extends Plugin {
         name: "Open Soundboard settings",
         icon: "settings",
         group: "Management",
-        description: "Open the settings for TTRPG Tools - Soundboard.",
+        description: "Open the settings for Better Soundboard.",
         available: true,
       },
     ];

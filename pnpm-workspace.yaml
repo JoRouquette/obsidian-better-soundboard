@@ -1,0 +1,3 @@
+# Seuls les paquets listés ici peuvent exécuter un script d'installation.
+onlyBuiltDependencies:
+  - esbuild

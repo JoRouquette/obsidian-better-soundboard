@@ -1,32 +1,43 @@
 {
-  "name": "obsidian-ttrpg-soundboard",
+  "name": "better-soundboard",
   "version": "1.4.2",
-  "description": "Soundboard plugin designed for Tabletop RPGs",
+  "private": true,
+  "description": "Soundboard plugin for Obsidian, designed for tabletop RPGs (fork of Jareika's TTRPG Tools - Soundboard)",
   "main": "main.js",
+  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "build": "node esbuild.config.mjs",
     "dev": "node esbuild.config.mjs --watch",
     "check": "tsc -p tsconfig.json --noEmit",
-    "package": "npm run build && node -e \"const v=require('./package.json').version; const n=`obsidian-ttrpg-soundboard-${v}.zip`; require('child_process').execSync(`npx bestzip ${n} manifest.json main.js styles.css versions.json LICENSE README.md`, {stdio:'inherit'})\"",
-    "sync-manifest-version": "node -e \"const fs=require('fs'); const m=JSON.parse(fs.readFileSync('manifest.json','utf8')); const p=JSON.parse(fs.readFileSync('package.json','utf8')); if(m.version!==p.version){m.version=p.version; fs.writeFileSync('manifest.json', JSON.stringify(m,null,2)); console.log('Synced manifest version to', p.version);} else {console.log('Versions already match');}\"",
     "lint": "eslint . --ext .ts",
-    "lint:fix": "eslint . --ext .ts --fix"
+    "lint:fix": "eslint . --ext .ts --fix",
+    "test": "vitest run",
+    "release:dry": "semantic-release --dry-run --no-ci",
+    "prepare": "husky"
   },
   "devDependencies": {
+    "@commitlint/cli": "^20.1.0",
+    "@commitlint/config-conventional": "^20.0.0",
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/commit-analyzer": "^13.0.1",
+    "@semantic-release/exec": "^7.1.0",
+    "@semantic-release/git": "^10.0.1",
+    "@semantic-release/github": "^12.0.2",
+    "@semantic-release/release-notes-generator": "^14.1.0",
     "@types/node": "^20.11.0",
     "@typescript-eslint/eslint-plugin": "^8.48.1",
     "@typescript-eslint/parser": "^8.48.1",
-    "bestzip": "^2.2.1",
+    "conventional-changelog-conventionalcommits": "^9.0.0",
     "esbuild": "^0.28.0",
     "eslint": "^9.39.2",
     "eslint-plugin-obsidianmd": "^0.6.0",
     "globals": "^16.5.0",
+    "husky": "^9.1.7",
     "obsidian": "^1.13.0",
+    "semantic-release": "^25.0.2",
     "tslib": "^2.6.3",
-    "typescript": "^5.4.5"
+    "typescript": "^5.4.5",
+    "vitest": "^5.0.0"
   },
-  "license": "MIT",
-  "allowScripts": {
-    "esbuild@0.28.1": true
-  }
+  "license": "MIT"
 }
