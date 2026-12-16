@@ -1,71 +1,80 @@
-name: Build and Release
+name: Release
 
+# main publie une version stable, develop une prerelease alpha (diffusée par BRAT).
+# La version est calculée par semantic-release à partir des commits conventionnels.
 on:
   push:
-    tags:
-      - '*.*.*'
+    branches: [main, develop]
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
+    name: Calculer et publier la version
     runs-on: ubuntu-latest
-
+    outputs:
+      released: ${{ steps.collect.outputs.released }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: 20
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build plugin
-        run: npm run build
-
-      - name: Verify build outputs exist
-        run: |
-          test -f main.js
-          test -f manifest.json
-          if [ -f styles.css ]; then echo "styles.css found"; else echo "styles.css not found, continuing"; fi
-
-      - name: Generate artifact attestation for required assets
-        uses: actions/attest@v4
+          fetch-depth: 0
+          # RELEASE_TOKEN (PAT fine-grained, Contents en lecture/écriture) : GITHUB_TOKEN ne peut pas
+          # pousser le commit de release sur une branche protégée.
+          token: ${{ secrets.RELEASE_TOKEN }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          subject-path: |
-            main.js
-            manifest.json
-
-      - name: Generate artifact attestation for styles.css
-        if: hashFiles('styles.css') != ''
-        uses: actions/attest@v4
-        with:
-          subject-path: styles.css
-
-      - name: Create GitHub release without styles.css
-        if: hashFiles('styles.css') == ''
+          node-version: 22.x
+          cache: pnpm
+      # Pas de scripts d'installation : le job détient RELEASE_TOKEN.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run lint
+      - run: pnpm run check
+      - run: pnpm run test
+      - name: semantic-release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: pnpm exec semantic-release
+      # main.js n'existe que si semantic-release a construit une version (prepareCmd).
+      - name: Collecter les fichiers publiés
+        id: collect
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            main.js \
-            manifest.json \
-            --generate-notes
+          if [ -f main.js ]; then
+            mkdir -p release-assets
+            cp main.js manifest.json release-assets/
+            if [ -f styles.css ]; then cp styles.css release-assets/; fi
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.collect.outputs.released == 'true'
+        with:
+          name: release-assets
+          path: release-assets
+          if-no-files-found: error
+          retention-days: 1
 
-      - name: Create GitHub release with styles.css
-        if: hashFiles('styles.css') != ''
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            main.js \
-            manifest.json \
-            styles.css \
-            --generate-notes
+  attest:
+    name: Attestation de provenance
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-assets
+          path: release-assets
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: release-assets/*

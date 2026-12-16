@@ -1,4 +1,26 @@
-# TTRPG Tools - Soundboard (Obsidian Plugin)
+# Better Soundboard (Obsidian Plugin)
+
+Better Soundboard is a fork of [TTRPG Tools - Soundboard](https://github.com/Jareika/obsidian-ttrpg-soundboard) by Jareika, released under the same MIT licence. It is maintained by Jonathan Rouquette with its own plugin id (`better-soundboard`): settings saved by the original plugin (`ttrpg-soundboard`) are not migrated automatically, and both plugins can be installed side by side.
+
+## Installation
+
+- Stable releases: download `main.js`, `manifest.json` and `styles.css` from the latest [GitHub release](https://github.com/JoRouquette/obsidian-better-soundboard/releases) into `<vault>/.obsidian/plugins/better-soundboard/`.
+- Pre-releases (`alpha`, from the `develop` branch): install with [BRAT](https://github.com/TfTHacker/obsidian42-brat) using `JoRouquette/obsidian-better-soundboard`.
+
+## Development
+
+The project uses pnpm (version pinned by `packageManager` in `package.json`) and Conventional Commits.
+
+```bash
+corepack pnpm install
+corepack pnpm run dev      # watch build
+corepack pnpm run lint     # eslint
+corepack pnpm run check    # tsc --noEmit
+corepack pnpm run test     # vitest
+corepack pnpm run build    # produces main.js
+```
+
+Releases are produced by semantic-release: `main` publishes stable versions, `develop` publishes `alpha` pre-releases, and tags carry no `v` prefix. `feat` bumps the minor version, `fix`, `perf` and `refactor` the patch version, and a breaking change the major version. Do not edit the version by hand.
 
 A soundboard plugin for Obsidian designed for TTRPG sessions: play sound effects, music and ambience quickly from a folder-based library. Supports multiple simultaneous sounds, per-sound settings, playlists, and note buttons.
 

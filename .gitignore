@@ -1,6 +1,16 @@
-node_modules
-.DS_Store
+# vscode
 .vscode
+
+# npm / pnpm
+node_modules
+
+# Le bundle est produit par la CI et joint à la release GitHub, jamais versionné.
+main.js
+*.map
+
+# données locales d'Obsidian
+data.json
+
 *.log
 *.zip
-main.js.map
+.DS_Store
