@@ -1,6 +1,6 @@
 import { App, Modal, Setting } from "obsidian";
 import type { ColorComponent } from "obsidian";
-import type TTRPGSoundboardPlugin from "../main";
+import type BetterSoundboardPlugin from "../main";
 import type { SoundboardStyleSettings } from "../settings";
 
 type StyleGroupKey = "sounds" | "ambience" | "playlists";
@@ -22,9 +22,9 @@ function isHexColor(v: string): boolean {
 }
 
 export class StyleSettingsModal extends Modal {
-  private plugin: TTRPGSoundboardPlugin;
+  private plugin: BetterSoundboardPlugin;
 
-  constructor(app: App, plugin: TTRPGSoundboardPlugin) {
+  constructor(app: App, plugin: BetterSoundboardPlugin) {
     super(app);
     this.plugin = plugin;
     this.titleEl.setText("Soundboard style");

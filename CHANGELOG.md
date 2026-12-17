@@ -1,4 +1,4 @@
-## 1.4.0 (Unreleased yet)
+## 1.4.x (history inherited from the fork, before semantic-release)
 
 - Prevented sounds from starting after they were stopped while still loading or decoding.
 - Prevented stale playlist starts after rapid Stop, Next, Previous, or restart actions.

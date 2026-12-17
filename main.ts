@@ -1,7 +1,7 @@
 import { MarkdownView, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
 import { AudioEngine } from "./audio/AudioEngine";
-import SoundboardView, { VIEW_TYPE_TTRPG_SOUNDBOARD } from "./ui/SoundboardView";
-import NowPlayingView, { VIEW_TYPE_TTRPG_NOWPLAYING } from "./ui/NowPlayingView";
+import SoundboardView, { VIEW_TYPE_BSB_SOUNDBOARD } from "./ui/SoundboardView";
+import NowPlayingView, { VIEW_TYPE_BSB_NOWPLAYING } from "./ui/NowPlayingView";
 import { SoundboardSettings, DEFAULT_SETTINGS, SoundboardSettingTab } from "./settings";
 import {
   LibraryModel,
@@ -150,7 +150,7 @@ function hasSetLibrary(v: unknown): v is { setLibrary: (lib: LibraryModel) => vo
   return !!v && typeof v === "object" && typeof (v as Record<string, unknown>)["setLibrary"] === "function";
 }
 
-export default class TTRPGSoundboardPlugin extends Plugin {
+export default class BetterSoundboardPlugin extends Plugin {
   settings!: SoundboardSettings;
   soundPrefs: Record<string, SoundPrefs> = {};
   playlistPrefs: Record<string, PlaylistPrefs> = {};
@@ -192,8 +192,8 @@ export default class TTRPGSoundboardPlugin extends Plugin {
 
   controlsApi: SoundboardControlsApi = {
     apiVersion: 1,
-    providerId: "ttrpg-soundboard",
-    providerName: "TTRPG Tools - Soundboard",
+    providerId: "better-soundboard",
+    providerName: "Better Soundboard",
     getActions: () => this.getControlsActions(),
     executeAction: async (actionId) => {
       await this.executeControlsAction(actionId);
@@ -248,8 +248,8 @@ export default class TTRPGSoundboardPlugin extends Plugin {
     });
 
     // Views
-    this.registerView(VIEW_TYPE_TTRPG_SOUNDBOARD, (leaf: WorkspaceLeaf) => new SoundboardView(leaf, this));
-    this.registerView(VIEW_TYPE_TTRPG_NOWPLAYING, (leaf: WorkspaceLeaf) => new NowPlayingView(leaf, this));
+    this.registerView(VIEW_TYPE_BSB_SOUNDBOARD, (leaf: WorkspaceLeaf) => new SoundboardView(leaf, this));
+    this.registerView(VIEW_TYPE_BSB_NOWPLAYING, (leaf: WorkspaceLeaf) => new NowPlayingView(leaf, this));
 
     // Ribbon + commands
     this.addRibbonIcon("music", "Open soundboard", () => {
@@ -278,7 +278,7 @@ export default class TTRPGSoundboardPlugin extends Plugin {
       callback: async () => {
         const files = this.getAllAudioFilesInLibrary();
         await this.engine.preload(files);
-        new Notice(`TTRPG Soundboard: preloaded ${files.length} files.`);
+        new Notice(`Better Soundboard: preloaded ${files.length} files.`);
       },
     });
 
@@ -414,21 +414,21 @@ export default class TTRPGSoundboardPlugin extends Plugin {
 	const docs = this.getStyleDocuments();
     const h = Math.max(30, Math.min(400, Number(this.settings.tileHeightPx ?? 100)));
     for (const doc of docs) {
-      doc.documentElement.style.setProperty("--ttrpg-tile-height", `${h}px`);
+      doc.documentElement.style.setProperty("--bsb-tile-height", `${h}px`);
     }
 
     const iconSize = Math.max(12, Math.min(200, Number(this.settings.noteIconSizePx ?? 40)));
     for (const doc of docs) {
-      doc.documentElement.style.setProperty("--ttrpg-note-icon-size", `${iconSize}px`);
+      doc.documentElement.style.setProperty("--bsb-note-icon-size", `${iconSize}px`);
     }
 	
     const aspectRatio = this.getTileAspectRatioValue(this.settings.tileAspectRatioPreset);
     const useAspectRatio = this.settings.tileSizingMode === "aspect-ratio";
 
     for (const doc of docs) {
-      doc.documentElement.style.setProperty("--ttrpg-tile-aspect-ratio", aspectRatio);
+      doc.documentElement.style.setProperty("--bsb-tile-aspect-ratio", aspectRatio);
       doc.documentElement.toggleClass(
-        "ttrpg-sb-use-tile-aspect-ratio",
+        "bsb-use-tile-aspect-ratio",
         useAspectRatio,
       );
     }
@@ -442,26 +442,26 @@ export default class TTRPGSoundboardPlugin extends Plugin {
     };
 
     const st = this.settings.style;
-    setOrRemove("--ttrpg-sb-card-bg-sounds", st.sounds.cardBg);
-    setOrRemove("--ttrpg-sb-card-border-sounds", st.sounds.cardBorder);
-    setOrRemove("--ttrpg-sb-tile-border-sounds", st.sounds.tileBorder);
-    setOrRemove("--ttrpg-sb-btn-bg-sounds", st.sounds.buttonBg);
-    setOrRemove("--ttrpg-sb-btn-border-sounds", st.sounds.buttonBorder);
-    setOrRemove("--ttrpg-sb-btn-color-sounds", st.sounds.buttonColor);
+    setOrRemove("--bsb-card-bg-sounds", st.sounds.cardBg);
+    setOrRemove("--bsb-card-border-sounds", st.sounds.cardBorder);
+    setOrRemove("--bsb-tile-border-sounds", st.sounds.tileBorder);
+    setOrRemove("--bsb-btn-bg-sounds", st.sounds.buttonBg);
+    setOrRemove("--bsb-btn-border-sounds", st.sounds.buttonBorder);
+    setOrRemove("--bsb-btn-color-sounds", st.sounds.buttonColor);
 
-    setOrRemove("--ttrpg-sb-card-bg-ambience", st.ambience.cardBg);
-    setOrRemove("--ttrpg-sb-card-border-ambience", st.ambience.cardBorder);
-    setOrRemove("--ttrpg-sb-tile-border-ambience", st.ambience.tileBorder);
-    setOrRemove("--ttrpg-sb-btn-bg-ambience", st.ambience.buttonBg);
-    setOrRemove("--ttrpg-sb-btn-border-ambience", st.ambience.buttonBorder);
-    setOrRemove("--ttrpg-sb-btn-color-ambience", st.ambience.buttonColor);
+    setOrRemove("--bsb-card-bg-ambience", st.ambience.cardBg);
+    setOrRemove("--bsb-card-border-ambience", st.ambience.cardBorder);
+    setOrRemove("--bsb-tile-border-ambience", st.ambience.tileBorder);
+    setOrRemove("--bsb-btn-bg-ambience", st.ambience.buttonBg);
+    setOrRemove("--bsb-btn-border-ambience", st.ambience.buttonBorder);
+    setOrRemove("--bsb-btn-color-ambience", st.ambience.buttonColor);
 
-    setOrRemove("--ttrpg-sb-card-bg-playlists", st.playlists.cardBg);
-    setOrRemove("--ttrpg-sb-card-border-playlists", st.playlists.cardBorder);
-    setOrRemove("--ttrpg-sb-tile-border-playlists", st.playlists.tileBorder);
-    setOrRemove("--ttrpg-sb-btn-bg-playlists", st.playlists.buttonBg);
-    setOrRemove("--ttrpg-sb-btn-border-playlists", st.playlists.buttonBorder);
-    setOrRemove("--ttrpg-sb-btn-color-playlists", st.playlists.buttonColor);
+    setOrRemove("--bsb-card-bg-playlists", st.playlists.cardBg);
+    setOrRemove("--bsb-card-border-playlists", st.playlists.cardBorder);
+    setOrRemove("--bsb-tile-border-playlists", st.playlists.tileBorder);
+    setOrRemove("--bsb-btn-bg-playlists", st.playlists.buttonBg);
+    setOrRemove("--bsb-btn-border-playlists", st.playlists.buttonBorder);
+    setOrRemove("--bsb-btn-color-playlists", st.playlists.buttonColor);
   }
 
   getLoopEndTrimSecondsForPath(path: string): number {
@@ -533,14 +533,14 @@ export default class TTRPGSoundboardPlugin extends Plugin {
   async activateSoundboardView() {
     const { workspace } = this.app;
 
-    const sbLeaves = workspace.getLeavesOfType(VIEW_TYPE_TTRPG_SOUNDBOARD);
+    const sbLeaves = workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD);
     let sbLeaf: WorkspaceLeaf | null = sbLeaves[0] ?? null;
 
     if (!sbLeaf) {
       sbLeaf = workspace.getRightLeaf(false);
       if (sbLeaf) {
         await sbLeaf.setViewState({
-          type: VIEW_TYPE_TTRPG_SOUNDBOARD,
+          type: VIEW_TYPE_BSB_SOUNDBOARD,
           active: true,
         });
       }
@@ -557,7 +557,7 @@ export default class TTRPGSoundboardPlugin extends Plugin {
    */
   async activateNowPlayingView(reveal = true) {
     const { workspace } = this.app;
-    const npLeaves = workspace.getLeavesOfType(VIEW_TYPE_TTRPG_NOWPLAYING);
+    const npLeaves = workspace.getLeavesOfType(VIEW_TYPE_BSB_NOWPLAYING);
 
     let nowPlayingLeaf = npLeaves[0];
 
@@ -565,7 +565,7 @@ export default class TTRPGSoundboardPlugin extends Plugin {
       const right = workspace.getRightLeaf(true);
       if (right) {
         await right.setViewState({
-          type: VIEW_TYPE_TTRPG_NOWPLAYING,
+          type: VIEW_TYPE_BSB_NOWPLAYING,
           active: reveal,
         });
 		nowPlayingLeaf = right;
@@ -727,18 +727,18 @@ export default class TTRPGSoundboardPlugin extends Plugin {
 
       const error = unknownToError(err);
       console.error(
-        "TTRPG Soundboard: failed to reload audio library:",
+        "Better Soundboard: failed to reload audio library:",
         error,
       );
 
       new Notice(
-        `TTRPG Soundboard: Could not load sound library. ${error.message}`,
+        `Better Soundboard: Could not load sound library. ${error.message}`,
       );
     }
   }
 
   refreshViews() {
-    const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_TTRPG_SOUNDBOARD);
+    const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD);
     for (const leaf of leaves) {
       void this.rebindLeafIfNeeded(leaf);
     }
@@ -752,7 +752,7 @@ export default class TTRPGSoundboardPlugin extends Plugin {
     }
     try {
       await leaf.setViewState({
-        type: VIEW_TYPE_TTRPG_SOUNDBOARD,
+        type: VIEW_TYPE_BSB_SOUNDBOARD,
         active: true,
       });
       const view2 = leaf.view;
@@ -760,7 +760,7 @@ export default class TTRPGSoundboardPlugin extends Plugin {
         view2.setLibrary(this.library);
       }
     } catch (err) {
-      console.error("TTRPG Soundboard: could not rebind view:", err);
+      console.error("Better Soundboard: could not rebind view:", err);
     }
   }
 
@@ -1844,7 +1844,7 @@ export default class TTRPGSoundboardPlugin extends Plugin {
         return;
       }
 
-      console.error("TTRPG Soundboard: failed to play playlist track", pl.path, err);
+      console.error("Better Soundboard: failed to play playlist track", pl.path, err);
       st.active = false;
       st.handle = undefined;
       st.currentTrackPath = undefined;
@@ -2004,7 +2004,7 @@ export default class TTRPGSoundboardPlugin extends Plugin {
   ) {
     const pl = this.findPlaylistByPath(playlistPath);
     if (!pl) {
-      new Notice(`TTRPG Soundboard: playlist not found: ${playlistPath}`);
+      new Notice(`Better Soundboard: playlist not found: ${playlistPath}`);
       return;
     }
 
@@ -2089,11 +2089,11 @@ export default class TTRPGSoundboardPlugin extends Plugin {
         image.src = this.app.vault.getResourcePath(imageFile);
         image.alt = label;
         button.title = label;
-        button.classList.add("ttrpg-sb-note-thumb");
+        button.classList.add("bsb-note-thumb");
 
         if (presentation.imageSizePx != null) {
           button.style.setProperty(
-            "--ttrpg-note-icon-size",
+            "--bsb-note-icon-size",
             `${presentation.imageSizePx}px`,
           );
         }
@@ -2109,17 +2109,17 @@ export default class TTRPGSoundboardPlugin extends Plugin {
 
   /**
    * Transform markdown patterns like:
-   *   [Rain](ttrpg-sound:Folder/Sub/MyFile.ogg)
-   *   [Battle Theme](ttrpg-exclusive-sound:Folder/Sub/BattleTheme.ogg)
-   *   [Rain](ttrpg-sound:Folder/Sub/MyFile.ogg "thumbs/rain.png")
-   *   [BossFight](ttrpg-playlist:Soundbar/Dungeon/BossFight#1-4)
-   *   [BossFight](ttrpg-exclusive-playlist:Soundbar/Dungeon/BossFight#1-4)
+   *   [Rain](bsb-sound:Folder/Sub/MyFile.ogg)
+   *   [Battle Theme](bsb-exclusive-sound:Folder/Sub/BattleTheme.ogg)
+   *   [Rain](bsb-sound:Folder/Sub/MyFile.ogg "thumbs/rain.png")
+   *   [BossFight](bsb-playlist:Soundbar/Dungeon/BossFight#1-4)
+   *   [BossFight](bsb-exclusive-playlist:Soundbar/Dungeon/BossFight#1-4)
    * into clickable buttons that trigger playback.
    */
   private processNoteButtons(root: HTMLElement) {
 	const doc = root.doc ?? window.activeDocument;
     const anchors = root.querySelectorAll<HTMLAnchorElement>(
-      'a[href^="ttrpg-sound:"], a[href^="ttrpg-exclusive-sound:"], a[href^="ttrpg-playlist:"], a[href^="ttrpg-exclusive-playlist:"]',
+      'a[href^="bsb-sound:"], a[href^="bsb-exclusive-sound:"], a[href^="bsb-playlist:"], a[href^="bsb-exclusive-playlist:"]',
     );
 
     for (const a of Array.from(anchors)) {
@@ -2128,17 +2128,17 @@ export default class TTRPGSoundboardPlugin extends Plugin {
 
       const label = a.textContent || "";
 
-      const isExclusiveSound = hrefAttr.startsWith("ttrpg-exclusive-sound:");
+      const isExclusiveSound = hrefAttr.startsWith("bsb-exclusive-sound:");
 
-      if (hrefAttr.startsWith("ttrpg-sound:") || isExclusiveSound) {
+      if (hrefAttr.startsWith("bsb-sound:") || isExclusiveSound) {
         const prefix = isExclusiveSound
-          ? "ttrpg-exclusive-sound:"
-          : "ttrpg-sound:";
+          ? "bsb-exclusive-sound:"
+          : "bsb-sound:";
         const raw = hrefAttr.slice(prefix.length);
         const path = raw.replace(/^\/+/, "");
 
         const button = a.createEl("button");
-        button.classList.add("ttrpg-sb-stop");
+        button.classList.add("bsb-stop");
         button.dataset.path = path;
         if (isExclusiveSound) {
           button.dataset.exclusive = "true";
@@ -2159,10 +2159,10 @@ export default class TTRPGSoundboardPlugin extends Plugin {
         this.noteButtons.add(button);
         a.replaceWith(button);
       } else {
-        const isExclusivePlaylist = hrefAttr.startsWith("ttrpg-exclusive-playlist:");
+        const isExclusivePlaylist = hrefAttr.startsWith("bsb-exclusive-playlist:");
         const prefix = isExclusivePlaylist
-          ? "ttrpg-exclusive-playlist:"
-          : "ttrpg-playlist:";
+          ? "bsb-exclusive-playlist:"
+          : "bsb-playlist:";
 
         if (!hrefAttr.startsWith(prefix)) continue;
 
@@ -2171,7 +2171,7 @@ export default class TTRPGSoundboardPlugin extends Plugin {
         const playlistPath = rawPlaylistPath.replace(/^\/+/, "");
 
         const button = a.createEl("button");
-        button.classList.add("ttrpg-sb-stop");
+        button.classList.add("bsb-stop");
         button.dataset.playlistPath = playlistPath;
         if (isExclusivePlaylist) {
           button.dataset.exclusive = "true";
@@ -2202,14 +2202,14 @@ export default class TTRPGSoundboardPlugin extends Plugin {
     }
 
     const pattern =
-      /\[([^\]]+)\]\((ttrpg-sound|ttrpg-exclusive-sound|ttrpg-playlist|ttrpg-exclusive-playlist):([^")]+)(?:\s+"([^"]+)")?\)/g;
+      /\[([^\]]+)\]\((bsb-sound|bsb-exclusive-sound|bsb-playlist|bsb-exclusive-playlist):([^")]+)(?:\s+"([^"]+)")?\)/g;
 
     const nodeFilter = doc.defaultView?.NodeFilter ?? NodeFilter;
     const walker = doc.createTreeWalker(root, nodeFilter.SHOW_TEXT);
     const textNodes: Text[] = [];
     let node: Node | null;
     while ((node = walker.nextNode())) {
-      if (node.nodeType === Node.TEXT_NODE && node.nodeValue && node.nodeValue.includes("ttrpg-")) {
+      if (node.nodeType === Node.TEXT_NODE && node.nodeValue && node.nodeValue.includes("bsb-")) {
         const parent = node.parentElement;
         if (parent && (parent.tagName === "CODE" || parent.tagName === "PRE")) {
           continue;
@@ -2236,14 +2236,14 @@ export default class TTRPGSoundboardPlugin extends Plugin {
           parent.insertBefore(doc.createTextNode(before), textNode);
         }
 
-        if (kind === "ttrpg-sound" || kind === "ttrpg-exclusive-sound") {
+        if (kind === "bsb-sound" || kind === "bsb-exclusive-sound") {
           const path = rawPath.replace(/^\/+/, "");
-          const isExclusiveSound = kind === "ttrpg-exclusive-sound";
+          const isExclusiveSound = kind === "bsb-exclusive-sound";
 
           const button = parent.createEl("button");
           parent.insertBefore(button, textNode);
 
-          button.classList.add("ttrpg-sb-stop");
+          button.classList.add("bsb-stop");
           button.dataset.path = path;
 
           if (isExclusiveSound) {
@@ -2264,14 +2264,14 @@ export default class TTRPGSoundboardPlugin extends Plugin {
 
           this.noteButtons.add(button);
         } else {
-          const isExclusivePlaylist = kind === "ttrpg-exclusive-playlist";
+          const isExclusivePlaylist = kind === "bsb-exclusive-playlist";
           const [rawPlaylistPath, rangeSpec] = rawPath.split("#", 2);
           const playlistPath = rawPlaylistPath.replace(/^\/+/, "");
 
           const button = parent.createEl("button");
           parent.insertBefore(button, textNode);
 
-          button.classList.add("ttrpg-sb-stop");
+          button.classList.add("bsb-stop");
           button.dataset.playlistPath = playlistPath;
 
           if (isExclusivePlaylist) {
@@ -2325,7 +2325,7 @@ export default class TTRPGSoundboardPlugin extends Plugin {
   private async handleNoteButtonClick(path: string, forceExclusive = false) {
     const file = this.findLibraryFileByPath(path);
     if (!file) {
-      new Notice(`TTRPG Soundboard: file not found: ${path}`);
+      new Notice(`Better Soundboard: file not found: ${path}`);
       return;
     }
 
@@ -2400,7 +2400,7 @@ export default class TTRPGSoundboardPlugin extends Plugin {
     const file = this.findLibraryFileByPath(filePath);
     const label = file?.basename ?? filePath.split("/").pop() ?? filePath;
 
-    const scheme = exclusive ? "ttrpg-exclusive-sound" : "ttrpg-sound";
+    const scheme = exclusive ? "bsb-exclusive-sound" : "bsb-sound";
     const text = `[${label}](${scheme}:${filePath})`;
     editor.replaceSelection(text);
   }
@@ -2420,7 +2420,7 @@ export default class TTRPGSoundboardPlugin extends Plugin {
 
     const pl = this.findPlaylistByPath(playlistPath);
     if (!pl) {
-      new Notice(`TTRPG Soundboard: playlist not found: ${playlistPath}`);
+      new Notice(`Better Soundboard: playlist not found: ${playlistPath}`);
       return;
     }
 
@@ -2433,8 +2433,8 @@ export default class TTRPGSoundboardPlugin extends Plugin {
     const label = pl.name;
     const spec = count === 1 ? "1" : `1-${count}`;
     const scheme = exclusive
-      ? "ttrpg-exclusive-playlist"
-      : "ttrpg-playlist";
+      ? "bsb-exclusive-playlist"
+      : "bsb-playlist";
     const text = `[${label}](${scheme}:${playlistPath}#${spec})`;
     editor.replaceSelection(text);
   }

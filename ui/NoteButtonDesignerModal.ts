@@ -1,5 +1,5 @@
 import { App, Modal, Notice } from "obsidian";
-import type TTRPGSoundboardPlugin from "../main";
+import type BetterSoundboardPlugin from "../main";
 import type { LibraryFile } from "../util/externalFiles";
 import { VaultImagePickerModal } from "./VaultImagePickerModal";
 
@@ -11,7 +11,7 @@ interface TargetOption {
 }
 
 export class NoteButtonDesignerModal extends Modal {
-  private readonly plugin: TTRPGSoundboardPlugin;
+  private readonly plugin: BetterSoundboardPlugin;
   private readonly onInsert: (markdown: string) => void;
 
   private targetKind: ButtonTargetKind = "sound";
@@ -30,7 +30,7 @@ export class NoteButtonDesignerModal extends Modal {
 
   constructor(
     app: App,
-    plugin: TTRPGSoundboardPlugin,
+    plugin: BetterSoundboardPlugin,
     onInsert: (markdown: string) => void,
   ) {
     super(app);
@@ -42,7 +42,7 @@ export class NoteButtonDesignerModal extends Modal {
   onOpen(): void {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.addClass("ttrpg-sb-note-button-designer");
+    contentEl.addClass("bsb-note-button-designer");
 
     const categories = this.plugin.library.topFolders;
     if (!categories.length) {
@@ -53,7 +53,7 @@ export class NoteButtonDesignerModal extends Modal {
     }
 
     const fields = contentEl.createDiv({
-      cls: "ttrpg-sb-note-button-designer-fields",
+      cls: "bsb-note-button-designer-fields",
     });
 
     this.createTargetKindField(fields);
@@ -65,7 +65,7 @@ export class NoteButtonDesignerModal extends Modal {
     this.createImageSizeField(fields);
 
     this.playlistTrackSection = contentEl.createDiv({
-      cls: "ttrpg-sb-note-button-designer-tracks",
+      cls: "bsb-note-button-designer-tracks",
     });
     this.playlistTrackSection.createEl("h3", {
       text: "Playlist tracks",
@@ -75,11 +75,11 @@ export class NoteButtonDesignerModal extends Modal {
       cls: "setting-item-description",
     });
     this.playlistTrackList = this.playlistTrackSection.createDiv({
-      cls: "ttrpg-sb-playlist-editor-list",
+      cls: "bsb-playlist-editor-list",
     });
 
     const actions = contentEl.createDiv({
-      cls: "ttrpg-sb-playlist-editor-actions",
+      cls: "bsb-playlist-editor-actions",
     });
 
     const cancelButton = actions.createEl("button", {
@@ -99,7 +99,7 @@ export class NoteButtonDesignerModal extends Modal {
   }
 
   onClose(): void {
-    this.contentEl.removeClass("ttrpg-sb-note-button-designer");
+    this.contentEl.removeClass("bsb-note-button-designer");
   }
 
   private createTargetKindField(parent: HTMLElement) {
@@ -170,15 +170,15 @@ export class NoteButtonDesignerModal extends Modal {
     const field = this.createField(parent, "Playback behavior");
 
     field.createSpan({
-      cls: "ttrpg-sb-note-button-designer-description",
+      cls: "bsb-note-button-designer-description",
     });
 
     const label = field.createEl("label", {
-      cls: "ttrpg-sb-note-button-designer-checkbox",
+      cls: "bsb-note-button-designer-checkbox",
     });
     this.exclusiveToggle = label.createEl("input", {
       type: "checkbox",
-			cls: "ttrpg-sb-note-button-designer-checkbox-input",
+			cls: "bsb-note-button-designer-checkbox-input",
       attr: {
         "aria-label": "Stop all other sounds before starting",
       },
@@ -192,7 +192,7 @@ export class NoteButtonDesignerModal extends Modal {
   private createImageField(parent: HTMLElement) {
     const field = this.createField(parent, "Button image (optional)");
     const controls = field.createDiv({
-      cls: "ttrpg-sb-playlist-editor-cover-controls",
+      cls: "bsb-playlist-editor-cover-controls",
     });
 
     this.imagePathInput = controls.createEl("input", {
@@ -229,10 +229,10 @@ export class NoteButtonDesignerModal extends Modal {
     const field = this.createField(
       parent,
       "Image size in px (optional)",
-      "ttrpg-sb-note-button-designer-image-size",
+      "bsb-note-button-designer-image-size",
     );
     field.createSpan({
-      cls: "ttrpg-sb-note-button-designer-description",
+      cls: "bsb-note-button-designer-description",
       text: "Overrides the global note-button icon size for this button only.",
     });
 
@@ -254,7 +254,7 @@ export class NoteButtonDesignerModal extends Modal {
     className = "",
   ): HTMLElement {
     const field = parent.createDiv({
-      cls: `ttrpg-sb-playlist-editor-field ${className}`.trim(),
+      cls: `bsb-playlist-editor-field ${className}`.trim(),
     });
     field.createSpan({ text: label });
     return field;
@@ -369,7 +369,7 @@ export class NoteButtonDesignerModal extends Modal {
 
     if (!playlist || !playlist.tracks.length) {
       this.playlistTrackList.createDiv({
-        cls: "ttrpg-sb-playlist-editor-empty",
+        cls: "bsb-playlist-editor-empty",
         text: "This playlist has no playable tracks.",
       });
       return;
@@ -379,7 +379,7 @@ export class NoteButtonDesignerModal extends Modal {
       this.selectedTrackIndices.add(index);
 
       const row = this.playlistTrackList.createEl("label", {
-        cls: "ttrpg-sb-note-button-track-checkbox",
+        cls: "bsb-note-button-track-checkbox",
       });
       const checkbox = row.createEl("input", {
         type: "checkbox",
@@ -456,11 +456,11 @@ export class NoteButtonDesignerModal extends Modal {
     const scheme =
       this.targetKind === "sound"
         ? this.exclusiveToggle.checked
-          ? "ttrpg-exclusive-sound"
-          : "ttrpg-sound"
+          ? "bsb-exclusive-sound"
+          : "bsb-sound"
         : this.exclusiveToggle.checked
-          ? "ttrpg-exclusive-playlist"
-          : "ttrpg-playlist";
+          ? "bsb-exclusive-playlist"
+          : "bsb-playlist";
 
     const title = this.createPresentationTitle(imageSize);
     const escapedLabel = label.replace(/([\\\]])/g, "\\$1");

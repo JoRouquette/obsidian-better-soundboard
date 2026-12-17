@@ -1,10 +1,10 @@
 name: Release
 
-# main publie une version stable, develop une prerelease alpha (diffusée par BRAT).
+# main publie les versions stables.
 # La version est calculée par semantic-release à partir des commits conventionnels.
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
 
 permissions:
   contents: read
@@ -17,6 +17,9 @@ jobs:
   release:
     name: Calculer et publier la version
     runs-on: ubuntu-latest
+    # Environment limité à la branche main : à terme, RELEASE_TOKEN y vit (secret d'environnement)
+    # et aucune autre branche ne peut l'obtenir.
+    environment: release
     outputs:
       released: ${{ steps.collect.outputs.released }}
     steps:
@@ -24,7 +27,7 @@ jobs:
         with:
           fetch-depth: 0
           # RELEASE_TOKEN (PAT fine-grained, Contents en lecture/écriture) : GITHUB_TOKEN ne peut pas
-          # pousser le commit de release sur une branche protégée.
+          # pousser le commit de release sur main (ruleset protect-main, contournement réservé à l'admin).
           token: ${{ secrets.RELEASE_TOKEN }}
           persist-credentials: false
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4

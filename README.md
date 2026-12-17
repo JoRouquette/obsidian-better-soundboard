@@ -1,11 +1,12 @@
 # Better Soundboard (Obsidian Plugin)
 
-Better Soundboard is a fork of [TTRPG Tools - Soundboard](https://github.com/Jareika/obsidian-ttrpg-soundboard) by Jareika, released under the same MIT licence. It is maintained by Jonathan Rouquette with its own plugin id (`better-soundboard`): settings saved by the original plugin (`ttrpg-soundboard`) are not migrated automatically, and both plugins can be installed side by side.
+Better Soundboard is a fork of [TTRPG Tools - Soundboard](https://github.com/Jareika/obsidian-ttrpg-soundboard) by Jareika, released under the same MIT licence (see `LICENSE`). It is maintained by Jonathan Rouquette as a separate plugin with its own id (`better-soundboard`).
+
+A soundboard plugin for Obsidian designed for TTRPG sessions: play sound effects, music and ambience quickly from a folder-based library. Supports multiple simultaneous sounds, per-sound settings, playlists, and note buttons.
 
 ## Installation
 
-- Stable releases: download `main.js`, `manifest.json` and `styles.css` from the latest [GitHub release](https://github.com/JoRouquette/obsidian-better-soundboard/releases) into `<vault>/.obsidian/plugins/better-soundboard/`.
-- Pre-releases (`alpha`, from the `develop` branch): install with [BRAT](https://github.com/TfTHacker/obsidian42-brat) using `JoRouquette/obsidian-better-soundboard`.
+Download `main.js`, `manifest.json` and `styles.css` from the latest [GitHub release](https://github.com/JoRouquette/obsidian-better-soundboard/releases) into `<vault>/.obsidian/plugins/better-soundboard/`.
 
 ## Development
 
@@ -20,13 +21,11 @@ corepack pnpm run test     # vitest
 corepack pnpm run build    # produces main.js
 ```
 
-Releases are produced by semantic-release: `main` publishes stable versions, `develop` publishes `alpha` pre-releases, and tags carry no `v` prefix. `feat` bumps the minor version, `fix`, `perf` and `refactor` the patch version, and a breaking change the major version. Do not edit the version by hand.
+Releases are produced by semantic-release: `main` publishes the stable versions, and tags carry no `v` prefix. `feat` bumps the minor version, `fix`, `perf` and `refactor` the patch version, and a breaking change the major version. Do not edit the version by hand.
 
-A soundboard plugin for Obsidian designed for TTRPG sessions: play sound effects, music and ambience quickly from a folder-based library. Supports multiple simultaneous sounds, per-sound settings, playlists, and note buttons.
+### Branches
 
-## Example page with tutorial videos and more
-
-https://ttrpg-tools-obsidian.org/
+`main` is the only long-lived branch and is protected by the `protect-main` ruleset: changes go through a pull request from a short-lived working branch, with the three Quality checks green (lint, types, tests and build on Node 22 and 24, plus Conventional Commits). Force-push and deletion are blocked, and squash merges are not allowed: merge with a merge commit or a rebase, so that semantic-release reads every conventional commit. The release job pushes its `chore(release)` commit directly, using the repository-admin bypass of the ruleset and the `RELEASE_TOKEN` secret. The `release` environment, which only `main` can use, is where that secret is meant to live.
 
 ## Features
 
@@ -43,7 +42,6 @@ https://ttrpg-tools-obsidian.org/
 ### Playback behavior
 - **Allow retrigger overlap** controls whether the same sound may be stacked multiple times.
 - **Exclusive playback** fades out all currently playing sounds before starting a new sound or playlist.
-
 
 ### Long tracks: faster start (MediaElement mode)
 Large audio files (for example 1-hour ambience tracks) can be played using an `HTMLAudioElement` (MediaElement) instead of decoding the entire file into an `AudioBuffer`.
@@ -107,7 +105,7 @@ Example content:
 
 ```json
 {
-  "format": "ttrpg-soundboard-playlist",
+  "format": "bsb-playlist",
   "version": 1,
   "name": "Battle at the ruins",
 	"cover": "Soundbar/Thumbnails/Battle at the ruins.png",
@@ -167,22 +165,22 @@ You can trigger sounds directly from notes.
 
 Single sound:
 - Text button:
-  - `[Rain](ttrpg-sound:Soundbar/Dorf/Ambience/Rain.ogg)`
+  - `[Rain](bsb-sound:Soundbar/Dorf/Ambience/Rain.ogg)`
 - Exclusive sound button:
-  - `[Battle Theme](ttrpg-exclusive-sound:Soundbar/Music/Battle Theme.ogg)`
+  - `[Battle Theme](bsb-exclusive-sound:Soundbar/Music/Battle Theme.ogg)`
   - Stops all currently playing sounds before starting this sound.
 - Optional image button:
-  - `[Rain](ttrpg-sound:Soundbar/Dorf/Ambience/Rain.ogg "Soundbar/Thumbnails/rain.png")`
-  - `[Rain](ttrpg-sound:Soundbar/Dorf/Ambience/Rain.ogg "Soundbar/Thumbnails/rain.png | 64")`
+  - `[Rain](bsb-sound:Soundbar/Dorf/Ambience/Rain.ogg "Soundbar/Thumbnails/rain.png")`
+  - `[Rain](bsb-sound:Soundbar/Dorf/Ambience/Rain.ogg "Soundbar/Thumbnails/rain.png | 64")`
     - The optional number after `|` is the image height in pixels for this
       button only. Without it, the global note-button icon size is used.
 
 Playlist:
-- `[BossFight](ttrpg-playlist:Soundbar/Dungeon/BossFight#1-4)`
-- `[BossFight](ttrpg-exclusive-playlist:Soundbar/Dungeon/BossFight#1-4)`
+- `[BossFight](bsb-playlist:Soundbar/Dungeon/BossFight#1-4)`
+- `[BossFight](bsb-exclusive-playlist:Soundbar/Dungeon/BossFight#1-4)`
   - Stops all currently playing sounds before starting the playlist.
 - Playlists may also use an optional image:
-  - `[BossFight](ttrpg-playlist:Soundbar/Dungeon/BossFight "Soundbar/Thumbnails/boss.png | 72")`
+  - `[BossFight](bsb-playlist:Soundbar/Dungeon/BossFight "Soundbar/Thumbnails/boss.png | 72")`
 - `#N` plays a single track, `#A-B` plays a range.
 - Multiple track selections can be combined with commas:
   - `#1,3,5-7`

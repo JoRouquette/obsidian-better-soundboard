@@ -1,5 +1,5 @@
 import { ItemView, TFile, WorkspaceLeaf, normalizePath, setIcon } from "obsidian";
-import type TTRPGSoundboardPlugin from "../main";
+import type BetterSoundboardPlugin from "../main";
 import { PerSoundSettingsModal } from "./PerSoundSettingsModal";
 import { PlaylistSettingsModal } from "./PlaylistSettingsModal";
 import { LibraryModel, PlaylistInfo } from "../util/fileDiscovery";
@@ -10,7 +10,7 @@ import {
   LibraryFile,
 } from "../util/externalFiles";
 
-export const VIEW_TYPE_TTRPG_SOUNDBOARD = "ttrpg-soundboard-view";
+export const VIEW_TYPE_BSB_SOUNDBOARD = "bsb-soundboard-view";
 
 type FolderSlot = "A" | "B" | "C" | "D";
 
@@ -24,7 +24,7 @@ interface ViewState extends Record<string, unknown> {
 }
 
 export default class SoundboardView extends ItemView {
-  plugin: TTRPGSoundboardPlugin;
+  plugin: BetterSoundboardPlugin;
   state: ViewState = {};
   library?: LibraryModel;
   playingFiles = new Set<string>();
@@ -32,13 +32,13 @@ export default class SoundboardView extends ItemView {
   private titleResizeObserver?: ResizeObserver;
   private imageBlobUrls = new Set<string>();
 
-  constructor(leaf: WorkspaceLeaf, plugin: TTRPGSoundboardPlugin) {
+  constructor(leaf: WorkspaceLeaf, plugin: BetterSoundboardPlugin) {
     super(leaf);
     this.plugin = plugin;
   }
 
   getViewType() {
-    return VIEW_TYPE_TTRPG_SOUNDBOARD;
+    return VIEW_TYPE_BSB_SOUNDBOARD;
   }
 
   getDisplayText() {
@@ -50,7 +50,7 @@ export default class SoundboardView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
-    this.contentEl.addClass("ttrpg-sb-view");
+    this.contentEl.addClass("bsb-view");
 
     this.playingFiles = new Set(this.plugin.engine.getPlayingFilePaths());
 
@@ -67,7 +67,7 @@ export default class SoundboardView extends ItemView {
   }
 
   async onClose(): Promise<void> {
-    this.contentEl.removeClass("ttrpg-sb-view");
+    this.contentEl.removeClass("bsb-view");
     this.unsubEngine?.();
     this.unsubEngine = undefined;
     this.titleResizeObserver?.disconnect();
@@ -163,7 +163,7 @@ export default class SoundboardView extends ItemView {
 
   private async saveViewState() {
     await this.leaf.setViewState({
-      type: VIEW_TYPE_TTRPG_SOUNDBOARD,
+      type: VIEW_TYPE_BSB_SOUNDBOARD,
       state: this.getState(),
       active: true,
     });
@@ -194,15 +194,15 @@ export default class SoundboardView extends ItemView {
 
     const library = this.library;
 
-    const toolbar = contentEl.createDiv({ cls: "ttrpg-sb-toolbar" });
+    const toolbar = contentEl.createDiv({ cls: "bsb-toolbar" });
 
-    const rowFolders1 = toolbar.createDiv({ cls: "ttrpg-sb-toolbar-row" });
+    const rowFolders1 = toolbar.createDiv({ cls: "bsb-toolbar-row" });
     let rowFolders2: HTMLElement | null = null;
     if (this.plugin.settings.toolbarFourFolders) {
-      rowFolders2 = toolbar.createDiv({ cls: "ttrpg-sb-toolbar-row" });
+      rowFolders2 = toolbar.createDiv({ cls: "bsb-toolbar-row" });
     }
 
-    const rowControls = toolbar.createDiv({ cls: "ttrpg-sb-toolbar-row" });
+    const rowControls = toolbar.createDiv({ cls: "bsb-toolbar-row" });
 
     const topFolders = library?.topFolders ?? [];
 	this.normalizeViewStateForAvailableFolders(topFolders);
@@ -221,7 +221,7 @@ export default class SoundboardView extends ItemView {
     const activeSlot: FolderSlot = this.state.activeSlot ?? "A";
 
     const createFolderSelectTwo = (parent: HTMLElement, currentValue: string, slot: "A" | "B") => {
-      const wrap = parent.createDiv({ cls: "ttrpg-sb-folder-select" });
+      const wrap = parent.createDiv({ cls: "bsb-folder-select" });
       const select = wrap.createEl("select");
 
       if (this.plugin.settings.showAllFoldersOption) {
@@ -245,7 +245,7 @@ export default class SoundboardView extends ItemView {
     };
 
     const createFolderSlotFour = (parent: HTMLElement, currentValue: string, slot: FolderSlot, goLeft: boolean) => {
-      const wrap = parent.createDiv({ cls: "ttrpg-sb-folder-select" });
+      const wrap = parent.createDiv({ cls: "bsb-folder-select" });
       if (activeSlot === slot) wrap.addClass("active");
 
       let select: HTMLSelectElement;
@@ -253,7 +253,7 @@ export default class SoundboardView extends ItemView {
 
       if (goLeft) {
         goBtn = wrap.createEl("button", {
-          cls: "ttrpg-sb-icon-btn ttrpg-sb-folder-go",
+          cls: "bsb-icon-btn bsb-folder-go",
           attr: { type: "button", "aria-label": "Show this folder" },
         });
         goBtn.textContent = "Go";
@@ -261,7 +261,7 @@ export default class SoundboardView extends ItemView {
       } else {
         select = wrap.createEl("select");
         goBtn = wrap.createEl("button", {
-          cls: "ttrpg-sb-icon-btn ttrpg-sb-folder-go",
+          cls: "bsb-icon-btn bsb-folder-go",
           attr: { type: "button", "aria-label": "Show this folder" },
         });
         goBtn.textContent = "Go";
@@ -302,7 +302,7 @@ export default class SoundboardView extends ItemView {
       createFolderSelectTwo(rowFolders1, folderA, "A");
 
       const switchBtn = rowFolders1.createEl("button", {
-        cls: "ttrpg-sb-icon-btn",
+        cls: "bsb-icon-btn",
         attr: { type: "button", "aria-label": "Switch folder view" },
         text: "⇄",
       });
@@ -318,7 +318,7 @@ export default class SoundboardView extends ItemView {
     }
 
     const stopAllBtn = rowControls.createEl("button", {
-      cls: "ttrpg-sb-stop-all",
+      cls: "bsb-stop-all",
       text: "Stop all",
     });
     stopAllBtn.onclick = () => {
@@ -326,7 +326,7 @@ export default class SoundboardView extends ItemView {
     };
 		
     const playlistEditorBtn = rowControls.createEl("button", {
-      cls: "ttrpg-sb-icon-btn",
+      cls: "bsb-icon-btn",
       attr: {
         type: "button",
         "aria-label": "Create or edit JSON playlist",
@@ -338,8 +338,8 @@ export default class SoundboardView extends ItemView {
       this.plugin.openJsonPlaylistEditor();
     };
 
-    const masterGroup = rowControls.createDiv({ cls: "ttrpg-sb-slider-group" });
-    masterGroup.createSpan({ cls: "ttrpg-sb-slider-label", text: "Master" });
+    const masterGroup = rowControls.createDiv({ cls: "bsb-slider-group" });
+    masterGroup.createSpan({ cls: "bsb-slider-label", text: "Master" });
     const volInput = masterGroup.createEl("input", { type: "range" });
     volInput.min = "0";
     volInput.max = "1";
@@ -352,8 +352,8 @@ export default class SoundboardView extends ItemView {
       void this.plugin.saveSettings();
     };
 
-    const ambGroup = rowControls.createDiv({ cls: "ttrpg-sb-slider-group" });
-    ambGroup.createSpan({ cls: "ttrpg-sb-slider-label", text: "Ambience" });
+    const ambGroup = rowControls.createDiv({ cls: "bsb-slider-group" });
+    ambGroup.createSpan({ cls: "bsb-slider-label", text: "Ambience" });
     const ambInput = ambGroup.createEl("input", { type: "range" });
     ambInput.min = "0";
     ambInput.max = "1";
@@ -370,7 +370,7 @@ export default class SoundboardView extends ItemView {
     const useSimple = this.plugin.isSimpleViewForFolder(activeFolder);
 
     const container = contentEl.createDiv({
-      cls: useSimple ? "ttrpg-sb-simple-list" : "ttrpg-sb-grid",
+      cls: useSimple ? "bsb-simple-list" : "bsb-grid",
     });
 
     if (!library) {
@@ -450,7 +450,7 @@ export default class SoundboardView extends ItemView {
   }
 
   private renderSingleCard(container: HTMLElement, file: LibraryFile) {
-    const card = container.createDiv({ cls: "ttrpg-sb-card" });
+    const card = container.createDiv({ cls: "bsb-card" });
 
     const isAmbience = this.plugin.isAmbiencePath(file.path);
     if (isAmbience) card.addClass("ambience");
@@ -458,7 +458,7 @@ export default class SoundboardView extends ItemView {
     this.createTileTitle(card, file.basename);
 
     const tile = card.createEl("button", {
-      cls: "ttrpg-sb-tile",
+      cls: "bsb-tile",
       attr: { "aria-label": file.basename },
     });
     if (isAmbience) tile.addClass("ambience");
@@ -489,10 +489,10 @@ export default class SoundboardView extends ItemView {
       });
     };
 
-    const controls = card.createDiv({ cls: "ttrpg-sb-btnrow" });
+    const controls = card.createDiv({ cls: "bsb-btnrow" });
 
     const loopBtn = controls.createEl("button", {
-      cls: "ttrpg-sb-icon-btn ttrpg-sb-loop",
+      cls: "bsb-icon-btn bsb-loop",
       attr: {
         "aria-label": "Toggle loop",
         "aria-pressed": "false",
@@ -516,7 +516,7 @@ export default class SoundboardView extends ItemView {
       paintLoop();
     };
 
-    const stopBtn = controls.createEl("button", { cls: "ttrpg-sb-stop", text: "Stop" });
+    const stopBtn = controls.createEl("button", { cls: "bsb-stop", text: "Stop" });
     stopBtn.dataset.path = file.path;
     if (this.playingFiles.has(file.path)) stopBtn.classList.add("playing");
     stopBtn.onclick = async () => {
@@ -525,7 +525,7 @@ export default class SoundboardView extends ItemView {
 
     const inlineVol = controls.createEl("input", {
       type: "range",
-      cls: "ttrpg-sb-inline-volume",
+      cls: "bsb-inline-volume",
     });
     inlineVol.min = "0";
     inlineVol.max = "1";
@@ -539,22 +539,22 @@ export default class SoundboardView extends ItemView {
       this.plugin.setVolumeForPathFromSlider(file.path, v, inlineVol);
     };
 
-    const gearPerBtn = controls.createEl("button", { cls: "ttrpg-sb-icon-btn push-right" });
+    const gearPerBtn = controls.createEl("button", { cls: "bsb-icon-btn push-right" });
     setIcon(gearPerBtn, "gear");
     gearPerBtn.setAttr("aria-label", "Sound settings");
     gearPerBtn.onclick = () => new PerSoundSettingsModal(this.app, this.plugin, file.path).open();
   }
 
   private renderSingleRow(container: HTMLElement, file: LibraryFile) {
-    const row = container.createDiv({ cls: "ttrpg-sb-simple-row" });
+    const row = container.createDiv({ cls: "bsb-simple-row" });
     row.dataset.path = file.path;
 
     const isAmbience = this.plugin.isAmbiencePath(file.path);
     if (isAmbience) row.addClass("ambience");
 
-    const main = row.createDiv({ cls: "ttrpg-sb-simple-main" });
-    main.createSpan({ cls: "ttrpg-sb-simple-title", text: file.basename });
-    const durationEl = main.createSpan({ cls: "ttrpg-sb-simple-duration", text: "" });
+    const main = row.createDiv({ cls: "bsb-simple-main" });
+    main.createSpan({ cls: "bsb-simple-title", text: file.basename });
+    const durationEl = main.createSpan({ cls: "bsb-simple-duration", text: "" });
 
     this.plugin.requestDurationFormatted(file, (txt) => {
       if (!durationEl.isConnected) return;
@@ -582,10 +582,10 @@ export default class SoundboardView extends ItemView {
       });
     };
 
-    const controls = row.createDiv({ cls: "ttrpg-sb-simple-controls" });
+    const controls = row.createDiv({ cls: "bsb-simple-controls" });
 
     const loopBtn = controls.createEl("button", {
-      cls: "ttrpg-sb-icon-btn ttrpg-sb-loop",
+      cls: "bsb-icon-btn bsb-loop",
       attr: {
         "aria-label": "Toggle loop",
         "aria-pressed": "false",
@@ -609,7 +609,7 @@ export default class SoundboardView extends ItemView {
       paintLoop();
     };
 
-    const stopBtn = controls.createEl("button", { cls: "ttrpg-sb-stop", text: "Stop" });
+    const stopBtn = controls.createEl("button", { cls: "bsb-stop", text: "Stop" });
     stopBtn.dataset.path = file.path;
     stopBtn.onclick = async () => {
       await this.plugin.engine.stopByFile(file, pref.fadeOutMs ?? this.plugin.settings.defaultFadeOutMs);
@@ -617,7 +617,7 @@ export default class SoundboardView extends ItemView {
 
     const inlineVol = controls.createEl("input", {
       type: "range",
-      cls: "ttrpg-sb-inline-volume",
+      cls: "bsb-inline-volume",
     });
     inlineVol.min = "0";
     inlineVol.max = "1";
@@ -631,7 +631,7 @@ export default class SoundboardView extends ItemView {
       this.plugin.setVolumeForPathFromSlider(file.path, v, inlineVol);
     };
 
-    const gearPerBtn = controls.createEl("button", { cls: "ttrpg-sb-icon-btn push-right" });
+    const gearPerBtn = controls.createEl("button", { cls: "bsb-icon-btn push-right" });
     setIcon(gearPerBtn, "gear");
     gearPerBtn.setAttr("aria-label", "Sound settings");
     gearPerBtn.onclick = () => new PerSoundSettingsModal(this.app, this.plugin, file.path).open();
@@ -679,11 +679,11 @@ export default class SoundboardView extends ItemView {
   }
 
   private renderPlaylistCard(container: HTMLElement, pl: PlaylistInfo) {
-    const card = container.createDiv({ cls: "ttrpg-sb-card playlist" });
+    const card = container.createDiv({ cls: "bsb-card playlist" });
     this.createTileTitle(card, pl.name);
 
     const tile = card.createEl("button", {
-      cls: "ttrpg-sb-tile playlist",
+      cls: "bsb-tile playlist",
       attr: { "aria-label": pl.name },
     });
     if (pl.cover) {
@@ -694,22 +694,22 @@ export default class SoundboardView extends ItemView {
       void this.plugin.startPlaylist(pl);
     };
 
-    const controls = card.createDiv({ cls: "ttrpg-sb-btnrow" });
+    const controls = card.createDiv({ cls: "bsb-btnrow" });
 
-    const prevBtn = controls.createEl("button", { cls: "ttrpg-sb-icon-btn" });
+    const prevBtn = controls.createEl("button", { cls: "bsb-icon-btn" });
     setIcon(prevBtn, "skip-back");
     prevBtn.setAttr("aria-label", "Previous track");
     prevBtn.onclick = () => {
       void this.plugin.prevInPlaylist(pl);
     };
 
-    const stopBtn = controls.createEl("button", { cls: "ttrpg-sb-stop", text: "Stop" });
+    const stopBtn = controls.createEl("button", { cls: "bsb-stop", text: "Stop" });
     stopBtn.dataset.playlist = pl.path;
     stopBtn.onclick = () => {
       void this.plugin.stopPlaylist(pl.path);
     };
 
-    const nextBtn = controls.createEl("button", { cls: "ttrpg-sb-icon-btn" });
+    const nextBtn = controls.createEl("button", { cls: "bsb-icon-btn" });
     setIcon(nextBtn, "skip-forward");
     nextBtn.setAttr("aria-label", "Next track");
     nextBtn.onclick = () => {
@@ -723,33 +723,33 @@ export default class SoundboardView extends ItemView {
   }
 
   private renderPlaylistRow(container: HTMLElement, pl: PlaylistInfo) {
-    const row = container.createDiv({ cls: "ttrpg-sb-simple-row playlist" });
+    const row = container.createDiv({ cls: "bsb-simple-row playlist" });
     row.dataset.playlist = pl.path;
 
-    const main = row.createDiv({ cls: "ttrpg-sb-simple-main" });
-    main.createSpan({ cls: "ttrpg-sb-simple-title", text: pl.name });
-    main.createSpan({ cls: "ttrpg-sb-simple-duration", text: `${pl.tracks.length} tracks` });
+    const main = row.createDiv({ cls: "bsb-simple-main" });
+    main.createSpan({ cls: "bsb-simple-title", text: pl.name });
+    main.createSpan({ cls: "bsb-simple-duration", text: `${pl.tracks.length} tracks` });
 
     main.onclick = () => {
       void this.plugin.startPlaylist(pl);
     };
 
-    const controls = row.createDiv({ cls: "ttrpg-sb-simple-controls" });
+    const controls = row.createDiv({ cls: "bsb-simple-controls" });
 
-    const prevBtn = controls.createEl("button", { cls: "ttrpg-sb-icon-btn" });
+    const prevBtn = controls.createEl("button", { cls: "bsb-icon-btn" });
     setIcon(prevBtn, "skip-back");
     prevBtn.setAttr("aria-label", "Previous track");
     prevBtn.onclick = () => {
       void this.plugin.prevInPlaylist(pl);
     };
 
-    const stopBtn = controls.createEl("button", { cls: "ttrpg-sb-stop", text: "Stop" });
+    const stopBtn = controls.createEl("button", { cls: "bsb-stop", text: "Stop" });
     stopBtn.dataset.playlist = pl.path;
     stopBtn.onclick = () => {
       void this.plugin.stopPlaylist(pl.path);
     };
 
-    const nextBtn = controls.createEl("button", { cls: "ttrpg-sb-icon-btn" });
+    const nextBtn = controls.createEl("button", { cls: "bsb-icon-btn" });
     setIcon(nextBtn, "skip-forward");
     nextBtn.setAttr("aria-label", "Next track");
     nextBtn.onclick = () => {
@@ -770,7 +770,7 @@ export default class SoundboardView extends ItemView {
     pl: PlaylistInfo,
   ): HTMLButtonElement {
     const button = controls.createEl("button", {
-      cls: "ttrpg-sb-icon-btn push-right",
+      cls: "bsb-icon-btn push-right",
       attr: {
         type: "button",
         "aria-label":
@@ -803,27 +803,27 @@ export default class SoundboardView extends ItemView {
   }
 
   private updatePlayingVisuals() {
-    const btns = this.contentEl.querySelectorAll<HTMLButtonElement>(".ttrpg-sb-stop[data-path]");
+    const btns = this.contentEl.querySelectorAll<HTMLButtonElement>(".bsb-stop[data-path]");
     btns.forEach((b) => {
       const p = b.dataset.path || "";
       if (this.playingFiles.has(p)) b.classList.add("playing");
       else b.classList.remove("playing");
     });
 
-    const rows = this.contentEl.querySelectorAll<HTMLElement>(".ttrpg-sb-simple-row[data-path]");
+    const rows = this.contentEl.querySelectorAll<HTMLElement>(".bsb-simple-row[data-path]");
     rows.forEach((r) => {
       const p = r.dataset.path || "";
       r.toggleClass("playing", this.playingFiles.has(p));
     });
 
-    const pbtns = this.contentEl.querySelectorAll<HTMLButtonElement>(".ttrpg-sb-stop[data-playlist]");
+    const pbtns = this.contentEl.querySelectorAll<HTMLButtonElement>(".bsb-stop[data-playlist]");
     pbtns.forEach((b) => {
       const p = b.dataset.playlist || "";
       const active = this.plugin.isPlaylistActive(p);
       b.toggleClass("playing", active);
     });
 
-    const plRows = this.contentEl.querySelectorAll<HTMLElement>(".ttrpg-sb-simple-row[data-playlist]");
+    const plRows = this.contentEl.querySelectorAll<HTMLElement>(".bsb-simple-row[data-playlist]");
     plRows.forEach((r) => {
       const p = r.dataset.playlist || "";
       const active = this.plugin.isPlaylistActive(p);
@@ -861,7 +861,7 @@ export default class SoundboardView extends ItemView {
       })
       .catch((err: unknown) => {
         console.error(
-          "TTRPG Soundboard: failed to load thumbnail image:",
+          "Better Soundboard: failed to load thumbnail image:",
           err,
         );
       });
@@ -869,7 +869,7 @@ export default class SoundboardView extends ItemView {
   
   private createTileTitle(parent: HTMLElement, fullTitle: string): HTMLElement {
     const titleEl = parent.createDiv({
-      cls: "ttrpg-sb-title",
+      cls: "bsb-title",
       text: fullTitle,
     });
 
@@ -892,11 +892,11 @@ export default class SoundboardView extends ItemView {
     titleEl.setText(fullTitle);
 
     if (!this.plugin.settings.limitTileTitlesToOneLine) {
-      titleEl.removeClass("ttrpg-sb-title-truncated");
+      titleEl.removeClass("bsb-title-truncated");
       return;
     }
 
-    titleEl.addClass("ttrpg-sb-title-truncated");
+    titleEl.addClass("bsb-title-truncated");
 
     if (titleEl.scrollWidth <= titleEl.clientWidth) {
       return;
