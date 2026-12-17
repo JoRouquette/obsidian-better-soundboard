@@ -1,3 +1,25 @@
+## [2.0.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/1.4.2...2.0.0) (2026-12-17)
+
+### ⚠ BREAKING CHANGES
+
+* les liens de notes ttrpg-sound:, ttrpg-exclusive-sound:,
+ttrpg-playlist: et ttrpg-exclusive-playlist: ne sont plus reconnus, le format
+de playlist JSON ttrpg-soundboard-playlist n'est plus lu, les classes et
+variables CSS ttrpg-* ne s'appliquent plus (thèmes et snippets à adapter) et
+le providerId passe de ttrpg-soundboard à better-soundboard (actions de
+TTRPG Tools - Controls à reconfigurer). Remplacer ttrpg- par bsb- dans les
+notes et, dans les fichiers *.playlist.json, la valeur du champ format par
+bsb-playlist. Les onglets de vue ouverts avant la mise à jour restent vides
+jusqu'à leur fermeture.
+
+### Reverts
+
+* **release:** annule la release 1.0.0 publiée par erreur ([08d8c37](https://github.com/JoRouquette/obsidian-better-soundboard/commit/08d8c37ebbc4104ec6b1e0db6db85cfa51a2569f))
+
+### Code Refactoring
+
+* retire les identifiants hérités du fork TTRPG Tools ([225acec](https://github.com/JoRouquette/obsidian-better-soundboard/commit/225acecfd9d25849e29d54d4f3ffb012ad19a36e))
+
 ## 1.4.x (history inherited from the fork, before semantic-release)
 
 - Prevented sounds from starting after they were stopped while still loading or decoding.
