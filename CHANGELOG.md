@@ -1,3 +1,9 @@
+## [2.1.1](https://github.com/JoRouquette/obsidian-better-soundboard/compare/2.1.0...2.1.1) (2026-12-17)
+
+### Bug Fixes
+
+* **data:** valider data.json au chargement et suivre les renommages ([03146e6](https://github.com/JoRouquette/obsidian-better-soundboard/commit/03146e649c01035f7e1e731a40600a4f8712fed0))
+
 ## [2.1.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/2.0.0...2.1.0) (2026-12-17)
 
 ### Features
