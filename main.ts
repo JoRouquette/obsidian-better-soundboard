@@ -28,6 +28,7 @@ import {
   toJsonPlaylistFileName,
 } from "./util/jsonPlaylists";
 import { RescanScheduler } from "./util/rescanScheduler";
+import { DeferredWriter } from "./util/deferredWriter";
 import { RescanFilterConfig, VaultChangeKind, shouldRescanForChange } from "./util/rescanFilter";
 import { JsonPlaylistEditorModal } from "./ui/JsonPlaylistEditorModal";
 import { NoteButtonDesignerModal } from "./ui/NoteButtonDesignerModal";
@@ -187,6 +188,24 @@ export default class BetterSoundboardPlugin extends Plugin {
   );
   private rescanRequestId = 0;
   private unloaded = false;
+
+  // Serialised writes of data.json: deferred for high-frequency changes
+  // (volume sliders, measured durations), immediate for everything else.
+  private readonly persistWriter = new DeferredWriter(
+    () => this.persistNow(),
+    {
+      setTimeout: (cb, ms) => window.setTimeout(cb, ms),
+      clearTimeout: (handle) => window.clearTimeout(handle as number),
+      now: () => Date.now(),
+    },
+    {
+      delayMs: 2000,
+      onError: (err) => {
+        console.error("Better Soundboard: could not save data.json:", err);
+        this.noticeOnce("save-error", "Could not save settings. Your latest changes may be lost.");
+      },
+    },
+  );
   // Error messages already shown as a Notice since the last successful rescan.
   private shownRescanErrors = new Set<string>();
 
@@ -403,6 +422,15 @@ export default class BetterSoundboardPlugin extends Plugin {
       this.processNoteButtons(el);
     });
 
+    // Flush deferred writes when the window is hidden or closed, since
+    // onunload is not guaranteed to be awaited.
+    this.registerDomEvent(document, "visibilitychange", () => {
+      if (document.visibilityState === "hidden") void this.persistWriter.flushIfPending();
+    });
+    this.registerDomEvent(window, "pagehide", () => {
+      void this.persistWriter.flushIfPending();
+    });
+
     // Initial library build
     void this.rescan();
   }
@@ -413,6 +441,9 @@ export default class BetterSoundboardPlugin extends Plugin {
     this.noteButtons.clear();
     this.unloaded = true;
     this.rescanScheduler.dispose();
+    // Best effort: persist what is still pending, then refuse new deferred writes.
+    void this.persistWriter.flushIfPending();
+    this.persistWriter.dispose();
     this.playlistStates.clear();
     this.playIdToPlaylist.clear();
     this.engine?.shutdown();
@@ -876,7 +907,18 @@ export default class BetterSoundboardPlugin extends Plugin {
     this.durations = data?.durations ?? {};
   }
 
+  /** Immediate, serialised write (explicit validations, structural settings). */
   async saveSettings() {
+    await this.persistWriter.flush();
+    this.applyCssVars();
+  }
+
+  /** Deferred write (~2 s) for high-frequency changes: sliders, measured durations. */
+  requestSave() {
+    this.persistWriter.schedule();
+  }
+
+  private async persistNow(): Promise<void> {
     const data: PersistedData = {
       settings: this.settings,
       soundPrefs: this.soundPrefs,
@@ -884,7 +926,6 @@ export default class BetterSoundboardPlugin extends Plugin {
       durations: this.durations,
     };
     await this.saveData(data);
-    this.applyCssVars();
   }
 
   private getAllAudioFilesInLibrary(): LibraryFile[] {
@@ -1151,7 +1192,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     pref.volume = v;
     this.setPlaylistPref(playlistPath, pref);
     this.updateVolumeForPlaylistFolder(playlistPath, v);
-    void this.saveSettings();
+    this.requestSave();
   }
 
   // ===== Simple view (grid vs list) =====
@@ -1195,7 +1236,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     this.applyEffectiveVolumeForSingle(path, v);
     this.syncVolumeSlidersForPath(path, v, source);
 
-    void this.saveSettings();
+    this.requestSave();
   }
 
   /** Mirrors a volume change on the sliders owned by each open view. */
@@ -1287,7 +1328,7 @@ export default class BetterSoundboardPlugin extends Plugin {
             }
           }
           job.callbacks.clear();
-          void this.saveSettings();
+          this.requestSave();
         })
         .catch(() => {
           for (const cb of job.callbacks) {

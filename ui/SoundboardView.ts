@@ -372,7 +372,7 @@ export default class SoundboardView extends ItemView {
       const v = Number(volInput.value);
       this.plugin.settings.masterVolume = v;
       this.plugin.engine.setMasterVolume(v);
-      void this.plugin.saveSettings();
+      this.plugin.requestSave();
     };
 
     const ambGroup = rowControls.createDiv({ cls: "bsb-slider-group" });
@@ -386,7 +386,7 @@ export default class SoundboardView extends ItemView {
       const v = Number(ambInput.value);
       this.plugin.settings.ambienceVolume = v;
       this.plugin.updateVolumesForPlayingAmbience();
-      void this.plugin.saveSettings();
+      this.plugin.requestSave();
     };
 
     const activeFolder = this.getActiveFolderPath();

@@ -843,7 +843,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
           .onChange((v) => {
             this.plugin.settings.masterVolume = v;
             this.plugin.engine?.setMasterVolume(v);
-            void this.plugin.saveSettings();
+            this.plugin.requestSave();
           }),
       );
 
