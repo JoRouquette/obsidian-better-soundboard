@@ -1,5 +1,5 @@
 module.exports = {
-  branches: [{ name: 'main' }, { name: 'develop', prerelease: 'alpha' }],
+  branches: ['main'],
   tagFormat: '${version}',
   plugins: [
     [
@@ -36,7 +36,7 @@ module.exports = {
     [
       '@semantic-release/git',
       {
-        assets: ['CHANGELOG.md', 'package.json', 'manifest.json', 'manifest-beta.json', 'versions.json'],
+        assets: ['CHANGELOG.md', 'package.json', 'manifest.json', 'versions.json'],
         message: 'chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}',
       },
     ],

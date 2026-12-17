@@ -4,8 +4,7 @@ Better Soundboard is a fork of [TTRPG Tools - Soundboard](https://github.com/Jar
 
 ## Installation
 
-- Stable releases: download `main.js`, `manifest.json` and `styles.css` from the latest [GitHub release](https://github.com/JoRouquette/obsidian-better-soundboard/releases) into `<vault>/.obsidian/plugins/better-soundboard/`.
-- Pre-releases (`alpha`, from the `develop` branch): install with [BRAT](https://github.com/TfTHacker/obsidian42-brat) using `JoRouquette/obsidian-better-soundboard`.
+Download `main.js`, `manifest.json` and `styles.css` from the latest [GitHub release](https://github.com/JoRouquette/obsidian-better-soundboard/releases) into `<vault>/.obsidian/plugins/better-soundboard/`.
 
 ## Development
 
@@ -20,7 +19,11 @@ corepack pnpm run test     # vitest
 corepack pnpm run build    # produces main.js
 ```
 
-Releases are produced by semantic-release: `main` publishes stable versions, `develop` publishes `alpha` pre-releases, and tags carry no `v` prefix. `feat` bumps the minor version, `fix`, `perf` and `refactor` the patch version, and a breaking change the major version. Do not edit the version by hand.
+Releases are produced by semantic-release: `main` publishes the stable versions, and tags carry no `v` prefix. `feat` bumps the minor version, `fix`, `perf` and `refactor` the patch version, and a breaking change the major version. Do not edit the version by hand.
+
+### Branches
+
+`main` is the only long-lived branch and is protected by the `protect-main` ruleset: changes go through a pull request from a short-lived working branch, with the three Quality checks green (lint, types, tests and build on Node 22 and 24, plus Conventional Commits). Force-push and deletion are blocked, and squash merges are not allowed: merge with a merge commit or a rebase, so that semantic-release reads every conventional commit. The release job pushes its `chore(release)` commit directly, using the repository-admin bypass of the ruleset and the `RELEASE_TOKEN` secret. The `release` environment, which only `main` can use, is where that secret is meant to live.
 
 A soundboard plugin for Obsidian designed for TTRPG sessions: play sound effects, music and ambience quickly from a folder-based library. Supports multiple simultaneous sounds, per-sound settings, playlists, and note buttons.
 
