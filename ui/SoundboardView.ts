@@ -1,8 +1,9 @@
-import { ItemView, TFile, WorkspaceLeaf, normalizePath, setIcon } from "obsidian";
+import { ItemView, Platform, TFile, WorkspaceLeaf, normalizePath, setIcon } from "obsidian";
 import type BetterSoundboardPlugin from "../main";
 import { PerSoundSettingsModal } from "./PerSoundSettingsModal";
 import { PlaylistSettingsModal } from "./PlaylistSettingsModal";
 import { LibraryModel, PlaylistInfo } from "../util/fileDiscovery";
+import { SliderRegistry } from "../util/sliderRegistry";
 import {
   findExternalSiblingImage,
   getLibraryImageResourceUrl,
@@ -31,6 +32,7 @@ export default class SoundboardView extends ItemView {
   private unsubEngine?: () => void;
   private titleResizeObserver?: ResizeObserver;
   private imageBlobUrls = new Set<string>();
+  private readonly sliders = new SliderRegistry<HTMLInputElement>();
 
   constructor(leaf: WorkspaceLeaf, plugin: BetterSoundboardPlugin) {
     super(leaf);
@@ -52,6 +54,9 @@ export default class SoundboardView extends ItemView {
   async onOpen(): Promise<void> {
     this.contentEl.addClass("bsb-view");
 
+    // The first scan may have finished before this view existed.
+    if (!this.library) this.library = this.plugin.library;
+
     this.playingFiles = new Set(this.plugin.engine.getPlayingFilePaths());
 
     this.unsubEngine = this.plugin.engine.on((e) => {
@@ -70,6 +75,7 @@ export default class SoundboardView extends ItemView {
     this.contentEl.removeClass("bsb-view");
     this.unsubEngine?.();
     this.unsubEngine = undefined;
+    this.sliders.clear();
     this.titleResizeObserver?.disconnect();
     this.titleResizeObserver = undefined;
 	this.revokeImageBlobUrls();
@@ -109,6 +115,10 @@ export default class SoundboardView extends ItemView {
   setLibrary(library: LibraryModel) {
     this.library = library;
     this.render();
+  }
+
+  syncVolumeSlider(path: string, volume: number, source?: HTMLInputElement) {
+    this.sliders.sync(path, volume, source);
   }
   
   private normalizeFolderSelection(
@@ -179,6 +189,7 @@ export default class SoundboardView extends ItemView {
 
   render() {
     const { contentEl } = this;
+	this.sliders.clear();
 	this.titleResizeObserver?.disconnect();
 	this.revokeImageBlobUrls();
     contentEl.empty();
@@ -325,6 +336,18 @@ export default class SoundboardView extends ItemView {
       void this.plugin.stopAllPlayback();
     };
 		
+    if (this.plugin.settings.soundLibraryLocation === "external" && Platform.isDesktopApp) {
+      const reloadBtn = rowControls.createEl("button", {
+        cls: "bsb-icon-btn",
+        attr: { type: "button", "aria-label": "Reload sound library" },
+      });
+      reloadBtn.title = "Reload sound library";
+      setIcon(reloadBtn, "refresh-cw");
+      reloadBtn.onclick = () => {
+        void this.plugin.reloadLibrary();
+      };
+    }
+
     const playlistEditorBtn = rowControls.createEl("button", {
       cls: "bsb-icon-btn",
       attr: {
@@ -349,7 +372,7 @@ export default class SoundboardView extends ItemView {
       const v = Number(volInput.value);
       this.plugin.settings.masterVolume = v;
       this.plugin.engine.setMasterVolume(v);
-      void this.plugin.saveSettings();
+      this.plugin.requestSave();
     };
 
     const ambGroup = rowControls.createDiv({ cls: "bsb-slider-group" });
@@ -363,7 +386,7 @@ export default class SoundboardView extends ItemView {
       const v = Number(ambInput.value);
       this.plugin.settings.ambienceVolume = v;
       this.plugin.updateVolumesForPlayingAmbience();
-      void this.plugin.saveSettings();
+      this.plugin.requestSave();
     };
 
     const activeFolder = this.getActiveFolderPath();
@@ -532,7 +555,7 @@ export default class SoundboardView extends ItemView {
     inlineVol.step = "0.01";
     inlineVol.value = String(pref.volume ?? 1);
 
-    this.plugin.registerVolumeSliderForPath(file.path, inlineVol);
+    this.sliders.register(file.path, inlineVol);
 
     inlineVol.oninput = () => {
       const v = Number(inlineVol.value);
@@ -624,7 +647,7 @@ export default class SoundboardView extends ItemView {
     inlineVol.step = "0.01";
     inlineVol.value = String(pref.volume ?? 1);
 
-    this.plugin.registerVolumeSliderForPath(file.path, inlineVol);
+    this.sliders.register(file.path, inlineVol);
 
     inlineVol.oninput = () => {
       const v = Number(inlineVol.value);

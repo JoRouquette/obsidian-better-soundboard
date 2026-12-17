@@ -2,6 +2,7 @@ import { ItemView, setIcon, WorkspaceLeaf } from "obsidian";
 import type BetterSoundboardPlugin from "../main";
 import type { PlaylistInfo } from "../util/fileDiscovery";
 import type { LibraryFile } from "../util/externalFiles";
+import { SliderRegistry } from "../util/sliderRegistry";
 
 export const VIEW_TYPE_BSB_NOWPLAYING = "bsb-nowplaying";
 
@@ -9,6 +10,7 @@ export default class NowPlayingView extends ItemView {
   plugin: BetterSoundboardPlugin;
   private playingPaths = new Set<string>();
   private unsubEngine?: () => void;
+  private readonly sliders = new SliderRegistry<HTMLInputElement>();
 
   constructor(leaf: WorkspaceLeaf, plugin: BetterSoundboardPlugin) {
     super(leaf);
@@ -44,6 +46,11 @@ export default class NowPlayingView extends ItemView {
     this.contentEl.removeClass("bsb-view");
     this.unsubEngine?.();
     this.unsubEngine = undefined;
+    this.sliders.clear();
+  }
+
+  syncVolumeSlider(path: string, volume: number, source?: HTMLInputElement) {
+    this.sliders.sync(path, volume, source);
   }
 
   getState(): Record<string, unknown> {
@@ -57,6 +64,7 @@ export default class NowPlayingView extends ItemView {
 
   render() {
     const { contentEl } = this;
+    this.sliders.clear();
     contentEl.empty();
 
     const grid = contentEl.createDiv({ cls: "bsb-now-grid" });
@@ -142,7 +150,7 @@ export default class NowPlayingView extends ItemView {
     const pref = this.plugin.getSoundPref(path);
     volSlider.value = String(pref.volume ?? 1);
 
-    this.plugin.registerVolumeSliderForPath(path, volSlider);
+    this.sliders.register(path, volSlider);
 
     volSlider.oninput = () => {
       const v = Number(volSlider.value);
