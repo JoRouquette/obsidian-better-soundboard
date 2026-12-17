@@ -1,6 +1,8 @@
 # Better Soundboard (Obsidian Plugin)
 
-Better Soundboard is a fork of [TTRPG Tools - Soundboard](https://github.com/Jareika/obsidian-ttrpg-soundboard) by Jareika, released under the same MIT licence. It is maintained by Jonathan Rouquette with its own plugin id (`better-soundboard`): settings saved by the original plugin (`ttrpg-soundboard`) are not migrated automatically, and both plugins can be installed side by side.
+Better Soundboard is a fork of [TTRPG Tools - Soundboard](https://github.com/Jareika/obsidian-ttrpg-soundboard) by Jareika, released under the same MIT licence (see `LICENSE`). It is maintained by Jonathan Rouquette as a separate plugin with its own id (`better-soundboard`).
+
+A soundboard plugin for Obsidian designed for TTRPG sessions: play sound effects, music and ambience quickly from a folder-based library. Supports multiple simultaneous sounds, per-sound settings, playlists, and note buttons.
 
 ## Installation
 
@@ -25,12 +27,6 @@ Releases are produced by semantic-release: `main` publishes the stable versions,
 
 `main` is the only long-lived branch and is protected by the `protect-main` ruleset: changes go through a pull request from a short-lived working branch, with the three Quality checks green (lint, types, tests and build on Node 22 and 24, plus Conventional Commits). Force-push and deletion are blocked, and squash merges are not allowed: merge with a merge commit or a rebase, so that semantic-release reads every conventional commit. The release job pushes its `chore(release)` commit directly, using the repository-admin bypass of the ruleset and the `RELEASE_TOKEN` secret. The `release` environment, which only `main` can use, is where that secret is meant to live.
 
-A soundboard plugin for Obsidian designed for TTRPG sessions: play sound effects, music and ambience quickly from a folder-based library. Supports multiple simultaneous sounds, per-sound settings, playlists, and note buttons.
-
-## Example page with tutorial videos and more
-
-https://ttrpg-tools-obsidian.org/
-
 ## Features
 
 ### Soundboard view
@@ -46,7 +42,6 @@ https://ttrpg-tools-obsidian.org/
 ### Playback behavior
 - **Allow retrigger overlap** controls whether the same sound may be stacked multiple times.
 - **Exclusive playback** fades out all currently playing sounds before starting a new sound or playlist.
-
 
 ### Long tracks: faster start (MediaElement mode)
 Large audio files (for example 1-hour ambience tracks) can be played using an `HTMLAudioElement` (MediaElement) instead of decoding the entire file into an `AudioBuffer`.
