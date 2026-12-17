@@ -671,23 +671,33 @@ export class SoundboardSettingTab extends PluginSettingTab {
           );
 
           void this.plugin.saveSettings();
+          this.plugin.requestRescan();
         });
       });
 
     externalFolderSetting = new Setting(containerEl)
       .setName("External sound folder")
       .setDesc(
-        "Absolute desktop path to the shared audio library. Use the reload audio list command after changing files outside Obsidian.",
+        "Absolute desktop path to the shared audio library. The library reloads when the path changes; use the reload audio list command after changing files outside Obsidian.",
       )
-      .addText((ti) =>
+      .addText((ti) => {
+        let changed = false;
         ti
           .setPlaceholder("D:\\TTRPG Audio")
           .setValue(this.plugin.settings.externalSoundFolderPath)
           .onChange((v) => {
             this.plugin.settings.externalSoundFolderPath = v.trim();
+            changed = true;
             void this.plugin.saveSettings();
-          }),
-      );
+          });
+        // Scan once the path is complete, not on every keystroke (a partial
+        // path such as "C:\\" would walk a whole disk).
+        ti.inputEl.addEventListener("blur", () => {
+          if (!changed) return;
+          changed = false;
+          this.plugin.requestRescan();
+        });
+      });
 
     externalFolderSetting.setDisabled(
       !Platform.isDesktopApp ||
@@ -701,7 +711,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
       )
       .addButton((b) =>
         b.setButtonText("Load external library").onClick(() => {
-          void this.plugin.rescan();
+          void this.plugin.reloadLibrary();
         }),
       );
 
@@ -720,7 +730,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
           .onChange((v) => {
             this.plugin.settings.rootFolder = v.trim();
             void this.plugin.saveSettings();
-            void this.plugin.rescan();
+            this.plugin.requestRescan();
           }),
       );
 
@@ -751,7 +761,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
               .map((s) => s.trim())
               .filter(Boolean);
             void this.plugin.saveSettings();
-            void this.plugin.rescan();
+            this.plugin.requestRescan();
           }),
       );
 
@@ -767,7 +777,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
               .map((s) => s.trim().replace(/^\./, ""))
               .filter(Boolean);
             void this.plugin.saveSettings();
-            void this.plugin.rescan();
+            this.plugin.requestRescan();
           }),
       );
 

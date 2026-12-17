@@ -1,4 +1,4 @@
-import { MarkdownView, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
+import { MarkdownView, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { AudioEngine } from "./audio/AudioEngine";
 import SoundboardView, { VIEW_TYPE_BSB_SOUNDBOARD } from "./ui/SoundboardView";
 import NowPlayingView, { VIEW_TYPE_BSB_NOWPLAYING } from "./ui/NowPlayingView";
@@ -27,6 +27,8 @@ import {
   stringifyJsonPlaylistDocument,
   toJsonPlaylistFileName,
 } from "./util/jsonPlaylists";
+import { RescanScheduler } from "./util/rescanScheduler";
+import { RescanFilterConfig, VaultChangeKind, shouldRescanForChange } from "./util/rescanFilter";
 import { JsonPlaylistEditorModal } from "./ui/JsonPlaylistEditorModal";
 import { NoteButtonDesignerModal } from "./ui/NoteButtonDesignerModal";
 
@@ -169,11 +171,24 @@ export default class BetterSoundboardPlugin extends Plugin {
   private noteButtons = new Set<HTMLButtonElement>();
   private engineNoteUnsub?: () => void;
 
-  // Registry of volume sliders per file path (soundboard view + now playing)
-  private volumeSliders = new Map<string, Set<HTMLInputElement>>();
-
-  private rescanTimer: number | null = null;
+  // Coalesces vault events and settings changes into at most one rescan at a time.
+  private readonly rescanScheduler = new RescanScheduler(
+    () => this.rescan(),
+    {
+      setTimeout: (cb, ms) => window.setTimeout(cb, ms),
+      clearTimeout: (handle) => window.clearTimeout(handle as number),
+      now: () => Date.now(),
+    },
+    {
+      delayMs: 300,
+      maxWaitMs: 1500,
+      onError: (err) => console.error("Better Soundboard: rescan failed:", err),
+    },
+  );
   private rescanRequestId = 0;
+  private unloaded = false;
+  // Error messages already shown as a Notice since the last successful rescan.
+  private shownRescanErrors = new Set<string>();
 
   // Duration metadata loading queue
   private pendingDuration = new Map<string, DurationJob>();
@@ -295,7 +310,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       id: "reload-audio-list",
       name: "Reload audio list",
       callback: () => {
-        void this.rescan();
+        void this.reloadLibrary();
       },
     });
 
@@ -329,9 +344,24 @@ export default class BetterSoundboardPlugin extends Plugin {
     });
 
     // Vault events
-    this.registerEvent(this.app.vault.on("create", () => this.rescanDebounced()));
-    this.registerEvent(this.app.vault.on("delete", () => this.rescanDebounced()));
-		this.registerEvent(this.app.vault.on("modify", () => this.rescanDebounced()));
+    const onVaultChange = (kind: VaultChangeKind, file: TAbstractFile, oldPath?: string) => {
+      const relevant = shouldRescanForChange(
+        { kind, path: file.path, oldPath, isFolder: file instanceof TFolder },
+        this.getRescanFilterConfig(),
+      );
+      if (relevant) {
+        this.requestRescan();
+      } else if (kind === "modify" && file instanceof TFile) {
+        // An audio file replaced in place keeps its path but changes size/duration.
+        const ext = file.extension.toLowerCase();
+        if (this.settings.extensions?.some((e) => e.toLowerCase().replace(/^\./, "") === ext)) {
+          this.refreshViews();
+        }
+      }
+    };
+    this.registerEvent(this.app.vault.on("create", (file) => onVaultChange("create", file)));
+    this.registerEvent(this.app.vault.on("delete", (file) => onVaultChange("delete", file)));
+    this.registerEvent(this.app.vault.on("modify", (file) => onVaultChange("modify", file)));
     this.registerEvent(
       this.app.vault.on("rename", (file: TAbstractFile, oldPath: string) => {
         if (file instanceof TFile) {
@@ -357,7 +387,7 @@ export default class BetterSoundboardPlugin extends Plugin {
 
           void this.saveSettings();
         }
-        this.rescanDebounced();
+        onVaultChange("rename", file, oldPath);
       }),
     );
 
@@ -381,7 +411,8 @@ export default class BetterSoundboardPlugin extends Plugin {
     void this.engine?.stopAll(0);
     this.engineNoteUnsub?.();
     this.noteButtons.clear();
-    this.volumeSliders.clear();
+    this.unloaded = true;
+    this.rescanScheduler.dispose();
     this.playlistStates.clear();
     this.playIdToPlaylist.clear();
     this.engine?.shutdown();
@@ -683,7 +714,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     try {
       if (
         this.settings.soundLibraryLocation === "external" &&
-        !this.settings.externalSoundFolderPath.trim()
+        (!Platform.isDesktopApp || !this.settings.externalSoundFolderPath.trim())
       ) {
         this.library = {
           topFolders: [],
@@ -691,6 +722,10 @@ export default class BetterSoundboardPlugin extends Plugin {
           allSingles: [],
         };
         this.refreshViews();
+        if (Platform.isDesktopApp) this.shownRescanErrors.clear();
+        if (!Platform.isDesktopApp) {
+          this.noticeOnce("mobile-external", "External sound folders are only available on desktop.");
+        }
         return;
       }
 
@@ -718,9 +753,10 @@ export default class BetterSoundboardPlugin extends Plugin {
         thumbnailFolder: thumbFolder,
       });
 
-      if (requestId !== this.rescanRequestId) return;
+      if (requestId !== this.rescanRequestId || this.unloaded) return;
 
       this.library = library;
+      this.shownRescanErrors.clear();
       this.refreshViews();
     } catch (err) {
       if (requestId !== this.rescanRequestId) return;
@@ -731,10 +767,34 @@ export default class BetterSoundboardPlugin extends Plugin {
         error,
       );
 
-      new Notice(
-        `Better Soundboard: Could not load sound library. ${error.message}`,
-      );
+      this.refreshViews();
+      this.noticeOnce("load-error", `Could not load sound library. ${error.message}`);
     }
+  }
+
+  /** Explicit user reload (button, command): always reports a failure again. */
+  async reloadLibrary() {
+    this.shownRescanErrors.clear();
+    await this.rescan();
+  }
+
+  /** Shows a Notice once per key until a rescan succeeds or the user reloads explicitly. */
+  private noticeOnce(key: string, message: string) {
+    if (this.shownRescanErrors.has(key)) return;
+    this.shownRescanErrors.add(key);
+    new Notice(`Better Soundboard: ${message}`);
+  }
+
+  private getRescanFilterConfig(): RescanFilterConfig {
+    const s = this.settings;
+    const thumbs = s.thumbnailFolderEnabled ? s.thumbnailFolderPath?.trim() : "";
+    return {
+      location: s.soundLibraryLocation,
+      rootFolder: s.rootFolder ?? "",
+      legacyFolders: s.folders ?? [],
+      extensions: s.extensions ?? [],
+      thumbnailFolder: thumbs || undefined,
+    };
   }
 
   refreshViews() {
@@ -764,11 +824,9 @@ export default class BetterSoundboardPlugin extends Plugin {
     }
   }
 
-  rescanDebounced(delay = 300) {
-    if (this.rescanTimer) window.clearTimeout(this.rescanTimer);
-    this.rescanTimer = window.setTimeout(() => {
-      void this.rescan();
-    }, delay);
+  /** Debounced, coalesced rescan (vault events, text settings). */
+  requestRescan() {
+    this.rescanScheduler.request();
   }
 
   // ===== Per-sound / per-playlist prefs =====
@@ -1119,17 +1177,8 @@ export default class BetterSoundboardPlugin extends Plugin {
     this.refreshViews();
   }
 
-  // ===== Volume slider registry (soundboard view + now playing) =====
-
-  registerVolumeSliderForPath(path: string, el: HTMLInputElement) {
-    if (!path) return;
-    let set = this.volumeSliders.get(path);
-    if (!set) {
-      set = new Set();
-      this.volumeSliders.set(path, set);
-    }
-    set.add(el);
-  }
+  // ===== Volume sliders =====
+  // Each view owns the registry of its own sliders (see SliderRegistry).
 
   /**
    * Called from UI sliders when the user changes a volume.
@@ -1149,21 +1198,15 @@ export default class BetterSoundboardPlugin extends Plugin {
     void this.saveSettings();
   }
 
+  /** Mirrors a volume change on the sliders owned by each open view. */
   private syncVolumeSlidersForPath(path: string, volume: number, source?: HTMLInputElement) {
-    const set = this.volumeSliders.get(path);
-    if (!set) return;
-
-    for (const el of Array.from(set)) {
-      if (!el.isConnected) {
-        set.delete(el);
-        continue;
+    for (const type of [VIEW_TYPE_BSB_SOUNDBOARD, VIEW_TYPE_BSB_NOWPLAYING]) {
+      for (const leaf of this.app.workspace.getLeavesOfType(type)) {
+        const view = leaf.view;
+        if (view instanceof SoundboardView || view instanceof NowPlayingView) {
+          view.syncVolumeSlider(path, volume, source);
+        }
       }
-      if (source && el === source) continue;
-      el.value = String(volume);
-    }
-
-    if (set.size === 0) {
-      this.volumeSliders.delete(path);
     }
   }
 
