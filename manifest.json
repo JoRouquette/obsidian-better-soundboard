@@ -1,7 +1,7 @@
 {
   "id": "better-soundboard",
   "name": "Better Soundboard",
-  "version": "1.4.2",
+  "version": "1.0.0",
   "minAppVersion": "1.7.2",
   "description": "Soundboard for tabletop RPG sessions: image tiles, per-sound loop and fades, playlists, Stop All, note buttons, vault or external sound libraries.",
   "author": "Jonathan Rouquette",
