@@ -1,0 +1,218 @@
+import { describe, expect, it } from "vitest";
+import {
+  SCHEMA_VERSION,
+  deepEqual,
+  mergeWithDefaults,
+  pruneEmptyEntries,
+  sanitizeDurations,
+  sanitizePersistedData,
+  sanitizePlaylistPrefs,
+  sanitizeSoundPrefs,
+} from "../util/persistedData";
+
+const DEFAULTS = {
+  soundLibraryLocation: "vault",
+  rootFolder: "Soundbar",
+  includeRootFiles: false,
+  folders: ["TTRPG Sounds"],
+  masterVolume: 1,
+  tileHeightPx: 100,
+  tileSizingMode: "fixed-height",
+  folderViewModes: {} as Record<string, string>,
+  style: {
+    sounds: { cardBg: "", cardBorder: "" },
+    ambience: { cardBg: "", cardBorder: "" },
+  },
+};
+
+describe("mergeWithDefaults", () => {
+  it("returns the defaults for null, arrays, strings and empty objects", () => {
+    for (const raw of [null, undefined, [], "x", 42, {}]) {
+      expect(mergeWithDefaults(DEFAULTS, raw)).toEqual(DEFAULTS);
+    }
+  });
+
+  it("does not share references with the defaults", () => {
+    const merged = mergeWithDefaults(DEFAULTS, {});
+    merged.folders.push("x");
+    merged.style.sounds.cardBg = "red";
+    expect(DEFAULTS.folders).toEqual(["TTRPG Sounds"]);
+    expect(DEFAULTS.style.sounds.cardBg).toBe("");
+  });
+
+  it("deep-merges a partial nested style instead of dropping its siblings", () => {
+    const merged = mergeWithDefaults(DEFAULTS, {
+      style: { sounds: { cardBg: "#fff" } },
+    });
+    expect(merged.style.sounds).toEqual({ cardBg: "#fff", cardBorder: "" });
+    expect(merged.style.ambience).toEqual({ cardBg: "", cardBorder: "" });
+  });
+
+  it("falls back to the default when the type is wrong", () => {
+    const merged = mergeWithDefaults(DEFAULTS, {
+      rootFolder: 12,
+      includeRootFiles: "yes",
+      folders: "a, b",
+      masterVolume: "loud",
+      style: "red",
+    });
+    expect(merged).toEqual(DEFAULTS);
+  });
+
+  it("rejects NaN and Infinity", () => {
+    const merged = mergeWithDefaults(DEFAULTS, { masterVolume: Number.NaN, tileHeightPx: Infinity });
+    expect(merged.masterVolume).toBe(1);
+    expect(merged.tileHeightPx).toBe(100);
+  });
+
+  it("clamps numbers that have a known range", () => {
+    expect(mergeWithDefaults(DEFAULTS, { masterVolume: 7 }).masterVolume).toBe(1);
+    expect(mergeWithDefaults(DEFAULTS, { masterVolume: -2 }).masterVolume).toBe(0);
+    expect(mergeWithDefaults(DEFAULTS, { tileHeightPx: 0 }).tileHeightPx).toBe(1);
+  });
+
+  it("rejects values outside an enum", () => {
+    const merged = mergeWithDefaults(DEFAULTS, {
+      soundLibraryLocation: "cloud",
+      tileSizingMode: "aspect-ratio",
+    });
+    expect(merged.soundLibraryLocation).toBe("vault");
+    expect(merged.tileSizingMode).toBe("aspect-ratio");
+  });
+
+  it("keeps only string entries in free-form records", () => {
+    const merged = mergeWithDefaults(DEFAULTS, {
+      folderViewModes: { A: "grid", B: 3, C: null },
+    });
+    expect(merged.folderViewModes).toEqual({ A: "grid" });
+  });
+
+  it("keeps unknown keys but never prototype keys", () => {
+    const raw = JSON.parse('{"future":1,"__proto__":{"polluted":true}}') as unknown;
+    const merged = mergeWithDefaults(DEFAULTS, raw) as Record<string, unknown>;
+    expect(merged.future).toBe(1);
+    expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+});
+
+describe("preference maps", () => {
+  it("keeps valid fields, clamps volume and drops invalid ones", () => {
+    const prefs = sanitizeSoundPrefs({
+      "vault:a.mp3": { volume: 3, loop: true, fadeInMs: -5, crossfadeMs: "x", loopDelaySeconds: [1, 2] },
+    });
+    expect(prefs["vault:a.mp3"]).toEqual({
+      volume: 1,
+      loop: true,
+      fadeInMs: 0,
+      loopDelaySeconds: [1, 2],
+    });
+  });
+
+  it("drops entries that end up empty and non-object entries", () => {
+    const prefs = sanitizeSoundPrefs({ a: {}, b: "x", c: null, d: { unknown: 1 }, e: { loop: false } });
+    expect(Object.keys(prefs)).toEqual(["e"]);
+  });
+
+  it("coerces and filters loopDelaySeconds like the runtime does", () => {
+    expect(sanitizeSoundPrefs({ a: { loopDelaySeconds: [1, "x", "2", -1] } })).toEqual({
+      a: { loopDelaySeconds: [1, 2] },
+    });
+    expect(sanitizeSoundPrefs({ a: { loopDelaySeconds: "1" } })).toEqual({});
+  });
+
+  it("handles playlist fields", () => {
+    expect(
+      sanitizePlaylistPrefs({ p: { shuffle: true, randomSingleTrackLoop: 1, volume: 0.5 } }),
+    ).toEqual({ p: { shuffle: true, volume: 0.5 } });
+  });
+
+  it("returns an empty map for non-objects and ignores prototype keys", () => {
+    expect(sanitizeSoundPrefs(null)).toEqual({});
+    expect(sanitizeSoundPrefs([1, 2])).toEqual({});
+    const raw = JSON.parse('{"__proto__":{"loop":true}}') as unknown;
+    expect(Object.keys(sanitizeSoundPrefs(raw))).toEqual([]);
+  });
+
+  it("pruneEmptyEntries removes lazily created empty entries without mutating", () => {
+    const map = { a: {}, b: { loop: true } };
+    expect(pruneEmptyEntries(map)).toEqual({ b: { loop: true } });
+    expect(Object.keys(map)).toEqual(["a", "b"]);
+  });
+});
+
+describe("sanitizeDurations", () => {
+  it("keeps complete entries only", () => {
+    const d = sanitizeDurations({
+      ok: { seconds: 3.5, mtime: 1, size: 2, extra: "x" },
+      noSize: { seconds: 1, mtime: 1 },
+      negative: { seconds: -1, mtime: 1, size: 1 },
+      nan: { seconds: Number.NaN, mtime: 1, size: 1 },
+    });
+    expect(d).toEqual({ ok: { seconds: 3.5, mtime: 1, size: 2 } });
+  });
+});
+
+describe("sanitizePersistedData", () => {
+  it("builds a complete data set from nothing", () => {
+    const d = sanitizePersistedData(null, DEFAULTS);
+    expect(d.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(d.settings).toEqual(DEFAULTS);
+    expect(d.soundPrefs).toEqual({});
+    expect(d.durations).toEqual({});
+  });
+
+  it("upgrades a file without schemaVersion and keeps its valid content", () => {
+    const d = sanitizePersistedData(
+      {
+        settings: { rootFolder: "Audio" },
+        soundPrefs: { "vault:a.mp3": { volume: 0.4 }, "vault:empty.mp3": {} },
+      },
+      DEFAULTS,
+    );
+    expect(d.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(d.settings.rootFolder).toBe("Audio");
+    expect(d.soundPrefs).toEqual({ "vault:a.mp3": { volume: 0.4 } });
+  });
+
+  it("never lowers a newer schemaVersion", () => {
+    expect(sanitizePersistedData({ schemaVersion: 99 }, DEFAULTS).schemaVersion).toBe(99);
+  });
+
+  it("survives a corrupted file", () => {
+    const d = sanitizePersistedData(
+      { settings: 5, soundPrefs: [], playlistPrefs: "x", durations: 1, schemaVersion: "two" },
+      DEFAULTS,
+    );
+    expect(d.settings).toEqual(DEFAULTS);
+    expect(d.schemaVersion).toBe(SCHEMA_VERSION);
+  });
+});
+describe("deepEqual and stability", () => {
+  it("ignores key order but not values", () => {
+    expect(deepEqual({ a: 1, b: { c: [1, 2] } }, { b: { c: [1, 2] }, a: 1 })).toBe(true);
+    expect(deepEqual({ a: 1 }, { a: 2 })).toBe(false);
+    expect(deepEqual([1, 2], [2, 1])).toBe(false);
+    expect(deepEqual({ a: 1 }, { a: 1, b: 2 })).toBe(false);
+    expect(deepEqual(null, {})).toBe(false);
+  });
+
+  it("a valid file written in another field order is not seen as corrected", () => {
+    const raw = {
+      schemaVersion: SCHEMA_VERSION,
+      settings: { ...DEFAULTS },
+      soundPrefs: { "vault:a.mp3": { volume: 0.5, loop: true, fadeInMs: 100 } },
+      playlistPrefs: {},
+      durations: {},
+    };
+    expect(deepEqual(raw, sanitizePersistedData(raw, DEFAULTS))).toBe(true);
+  });
+
+  it("sanitizing is idempotent", () => {
+    const once = sanitizePersistedData(
+      { settings: { masterVolume: 9, rootFolder: 1 }, soundPrefs: { a: { volume: 5, junk: 1 } } },
+      DEFAULTS,
+    );
+    expect(deepEqual(once, sanitizePersistedData(once, DEFAULTS))).toBe(true);
+  });
+});

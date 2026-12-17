@@ -29,6 +29,13 @@ import {
 } from "./util/jsonPlaylists";
 import { RescanScheduler } from "./util/rescanScheduler";
 import { DeferredWriter } from "./util/deferredWriter";
+import {
+  SCHEMA_VERSION,
+  deepEqual,
+  pruneEmptyEntries,
+  sanitizePersistedData,
+} from "./util/persistedData";
+import { isSettingPathAffected, renameKeys } from "./util/prefKeys";
 import { RescanFilterConfig, VaultChangeKind, shouldRescanForChange } from "./util/rescanFilter";
 import { JsonPlaylistEditorModal } from "./ui/JsonPlaylistEditorModal";
 import { NoteButtonDesignerModal } from "./ui/NoteButtonDesignerModal";
@@ -72,6 +79,7 @@ interface DurationJob {
 }
 
 interface PersistedData {
+  schemaVersion?: number;
   settings?: SoundboardSettings;
   soundPrefs?: Record<string, SoundPrefs>;
   playlistPrefs?: Record<string, PlaylistPrefs>;
@@ -206,6 +214,11 @@ export default class BetterSoundboardPlugin extends Plugin {
       },
     },
   );
+  /** Version of the data.json layout (never lowered below what the file had). */
+  private schemaVersion = SCHEMA_VERSION;
+
+  /** False until the first scan has completed, so views keep their saved folder selection. */
+  libraryLoaded = false;
   // Error messages already shown as a Notice since the last successful rescan.
   private shownRescanErrors = new Set<string>();
 
@@ -383,28 +396,9 @@ export default class BetterSoundboardPlugin extends Plugin {
     this.registerEvent(this.app.vault.on("modify", (file) => onVaultChange("modify", file)));
     this.registerEvent(
       this.app.vault.on("rename", (file: TAbstractFile, oldPath: string) => {
-        if (file instanceof TFile) {
-          const newPath = file.path;
-
-          const sp = this.soundPrefs[oldPath];
-          if (sp) {
-            this.soundPrefs[newPath] = sp;
-            delete this.soundPrefs[oldPath];
-          }
-
-          const pp = this.playlistPrefs[oldPath];
-          if (pp) {
-            this.playlistPrefs[newPath] = pp;
-            delete this.playlistPrefs[oldPath];
-          }
-
-          const dur = this.durations[oldPath];
-          if (dur) {
-            this.durations[newPath] = dur;
-            delete this.durations[oldPath];
-          }
-
-          void this.saveSettings();
+        const isFolder = file instanceof TFolder;
+        if (isFolder || file instanceof TFile) {
+          this.migrateRenamedPath(oldPath, file.path, isFolder);
         }
         onVaultChange("rename", file, oldPath);
       }),
@@ -424,8 +418,8 @@ export default class BetterSoundboardPlugin extends Plugin {
 
     // Flush deferred writes when the window is hidden or closed, since
     // onunload is not guaranteed to be awaited.
-    this.registerDomEvent(document, "visibilitychange", () => {
-      if (document.visibilityState === "hidden") void this.persistWriter.flushIfPending();
+    this.registerDomEvent(activeDocument, "visibilitychange", () => {
+      if (activeDocument.visibilityState === "hidden") void this.persistWriter.flushIfPending();
     });
     this.registerDomEvent(window, "pagehide", () => {
       void this.persistWriter.flushIfPending();
@@ -752,6 +746,7 @@ export default class BetterSoundboardPlugin extends Plugin {
           byFolder: {},
           allSingles: [],
         };
+        this.libraryLoaded = true;
         this.refreshViews();
         if (Platform.isDesktopApp) this.shownRescanErrors.clear();
         if (!Platform.isDesktopApp) {
@@ -787,6 +782,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       if (requestId !== this.rescanRequestId || this.unloaded) return;
 
       this.library = library;
+      this.libraryLoaded = true;
       this.shownRescanErrors.clear();
       this.refreshViews();
     } catch (err) {
@@ -862,6 +858,41 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   // ===== Per-sound / per-playlist prefs =====
   
+  /**
+   * Keeps per-sound and per-playlist preferences attached to a renamed file or
+   * folder. Sound and playlist keys are "<location>:<path>" (vault renames only
+   * concern the "vault" location); durations are keyed by the plain path.
+   */
+  private migrateRenamedPath(oldPath: string, newPath: string, isFolder: boolean) {
+    const oldKey = `vault:${oldPath}`;
+    const newKey = `vault:${newPath}`;
+
+    const movedSounds = renameKeys(this.soundPrefs, oldKey, newKey, isFolder);
+    const movedPlaylists = renameKeys(this.playlistPrefs, oldKey, newKey, isFolder);
+    const movedDurations =
+      this.settings.soundLibraryLocation === "vault" &&
+      renameKeys(this.durations, oldPath, newPath, isFolder);
+    const movedViewModes = renameKeys(this.settings.folderViewModes ?? {}, oldPath, newPath, isFolder);
+    if (movedSounds || movedPlaylists || movedDurations || movedViewModes) {
+      void this.saveSettings();
+      this.refreshViews();
+    }
+
+    // The folder settings are not rewritten automatically: tell the user instead.
+    if (isFolder && this.settings.soundLibraryLocation === "vault") {
+      const s = this.settings;
+      const affected =
+        isSettingPathAffected(s.rootFolder ?? "", oldPath) ||
+        (s.rootFolder?.trim() ? false : (s.folders ?? []).some((f) => isSettingPathAffected(f, oldPath))) ||
+        (s.thumbnailFolderEnabled && isSettingPathAffected(s.thumbnailFolderPath ?? "", oldPath));
+      if (affected) {
+        new Notice(
+          `Better Soundboard: the folder "${oldPath}" was renamed. Update the folder paths in the plugin settings.`,
+        );
+      }
+    }
+  }
+
   getPreferenceKey(path: string): string {
     const location = this.settings.soundLibraryLocation;
     return `${location}:${path}`;
@@ -900,11 +931,21 @@ export default class BetterSoundboardPlugin extends Plugin {
   // ===== Persistence =====
 
   async loadAll() {
-    const data = (await this.loadData()) as PersistedData | null;
-    this.settings = { ...DEFAULT_SETTINGS, ...(data?.settings ?? {}) };
-    this.soundPrefs = data?.soundPrefs ?? {};
-    this.playlistPrefs = data?.playlistPrefs ?? {};
-    this.durations = data?.durations ?? {};
+    const raw: unknown = await this.loadData();
+    const data = sanitizePersistedData<
+      SoundboardSettings,
+      SoundPrefs,
+      PlaylistPrefs,
+      DurationEntry
+    >(raw, DEFAULT_SETTINGS);
+    this.settings = data.settings;
+    this.soundPrefs = data.soundPrefs;
+    this.playlistPrefs = data.playlistPrefs;
+    this.durations = data.durations;
+
+    // Write the cleaned-up file back once if anything had to be fixed or upgraded.
+    this.schemaVersion = data.schemaVersion;
+    if (raw && !deepEqual(raw, data)) this.requestSave();
   }
 
   /** Immediate, serialised write (explicit validations, structural settings). */
@@ -920,9 +961,10 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   private async persistNow(): Promise<void> {
     const data: PersistedData = {
+      schemaVersion: this.schemaVersion,
       settings: this.settings,
-      soundPrefs: this.soundPrefs,
-      playlistPrefs: this.playlistPrefs,
+      soundPrefs: pruneEmptyEntries(this.soundPrefs),
+      playlistPrefs: pruneEmptyEntries(this.playlistPrefs),
       durations: this.durations,
     };
     await this.saveData(data);
@@ -1014,7 +1056,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     const source = playlist.definitionFile;
     const text = isExternalAudioFile(source)
       ? await readExternalFileText(source.absolutePath)
-      : await this.app.vault.read(source);
+      : await this.app.vault.cachedRead(source);
 
     return parseJsonPlaylistDocument(text, playlist.path);
   }

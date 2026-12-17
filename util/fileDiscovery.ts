@@ -298,7 +298,7 @@ async function loadVaultJsonPlaylists(
   for (const file of playlistFiles) {
     try {
       const document = parseJsonPlaylistDocument(
-        await app.vault.read(file),
+        await app.vault.cachedRead(file),
         file.path,
       );
 

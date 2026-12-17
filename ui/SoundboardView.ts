@@ -216,7 +216,8 @@ export default class SoundboardView extends ItemView {
     const rowControls = toolbar.createDiv({ cls: "bsb-toolbar-row" });
 
     const topFolders = library?.topFolders ?? [];
-	this.normalizeViewStateForAvailableFolders(topFolders);
+	// Before the first scan the folder list is empty: keep the saved selection.
+	if (this.plugin.libraryLoaded) this.normalizeViewStateForAvailableFolders(topFolders);
 	
     const rootFolder = library?.rootFolder;
     const rootRegex =
