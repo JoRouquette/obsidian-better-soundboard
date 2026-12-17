@@ -1,5 +1,5 @@
 import { App, Modal, Notice, setIcon } from "obsidian";
-import type TTRPGSoundboardPlugin from "../main";
+import type BetterSoundboardPlugin from "../main";
 import type { LibraryFile } from "../util/externalFiles";
 import type { PlaylistInfo } from "../util/fileDiscovery";
 import { VaultImagePickerModal } from "./VaultImagePickerModal";
@@ -15,7 +15,7 @@ interface TrackTreeNode {
 }
 
 export class JsonPlaylistEditorModal extends Modal {
-  private plugin: TTRPGSoundboardPlugin;
+  private plugin: BetterSoundboardPlugin;
   private loadedPlaylistPath?: string;
 
   private nameInput!: HTMLInputElement;
@@ -34,7 +34,7 @@ export class JsonPlaylistEditorModal extends Modal {
 
   constructor(
     app: App,
-    plugin: TTRPGSoundboardPlugin,
+    plugin: BetterSoundboardPlugin,
     existingPlaylistPath?: string,
   ) {
     super(app);
@@ -46,7 +46,7 @@ export class JsonPlaylistEditorModal extends Modal {
   async onOpen(): Promise<void> {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.addClass("ttrpg-sb-playlist-editor");
+    contentEl.addClass("bsb-playlist-editor");
 
     const folders = this.plugin.library.topFolders;
 
@@ -68,18 +68,18 @@ export class JsonPlaylistEditorModal extends Modal {
   }
 
   onClose(): void {
-    this.contentEl.removeClass("ttrpg-sb-playlist-editor");
+    this.contentEl.removeClass("bsb-playlist-editor");
   }
 
   private renderForm(folders: string[]) {
     const { contentEl } = this;
 
     const metadata = contentEl.createDiv({
-      cls: "ttrpg-sb-playlist-editor-meta",
+      cls: "bsb-playlist-editor-meta",
     });
 
     const nameRow = metadata.createDiv({
-      cls: "ttrpg-sb-playlist-editor-field",
+      cls: "bsb-playlist-editor-field",
     });
     nameRow.createSpan({ text: "Playlist name" });
     this.nameInput = nameRow.createEl("input", {
@@ -88,7 +88,7 @@ export class JsonPlaylistEditorModal extends Modal {
     });
 
     const targetRow = metadata.createDiv({
-      cls: "ttrpg-sb-playlist-editor-field",
+      cls: "bsb-playlist-editor-field",
     });
     targetRow.createSpan({ text: "Save in category" });
     this.targetFolderSelect = this.createFolderSelect(
@@ -98,7 +98,7 @@ export class JsonPlaylistEditorModal extends Modal {
     );
 
     const existingRow = metadata.createDiv({
-      cls: "ttrpg-sb-playlist-editor-field",
+      cls: "bsb-playlist-editor-field",
     });
     existingRow.createSpan({ text: "Load existing JSON playlist" });
     this.existingPlaylistSelect = existingRow.createEl("select");
@@ -135,7 +135,7 @@ export class JsonPlaylistEditorModal extends Modal {
     };
 
     const sourceRow = metadata.createDiv({
-      cls: "ttrpg-sb-playlist-editor-field",
+      cls: "bsb-playlist-editor-field",
     });
     sourceRow.createSpan({ text: "Source category" });
     this.sourceFolderSelect = this.createFolderSelect(
@@ -148,12 +148,12 @@ export class JsonPlaylistEditorModal extends Modal {
     };
 		
     const coverRow = metadata.createDiv({
-      cls: "ttrpg-sb-playlist-editor-field ttrpg-sb-playlist-editor-cover-field",
+      cls: "bsb-playlist-editor-field bsb-playlist-editor-cover-field",
     });
     coverRow.createSpan({ text: "Cover image (optional)" });
 
     const coverControls = coverRow.createDiv({
-      cls: "ttrpg-sb-playlist-editor-cover-controls",
+      cls: "bsb-playlist-editor-cover-controls",
     });
 
     this.coverPathInput = coverControls.createEl("input", {
@@ -186,31 +186,31 @@ export class JsonPlaylistEditorModal extends Modal {
     };
 
     const columns = contentEl.createDiv({
-      cls: "ttrpg-sb-playlist-editor-columns",
+      cls: "bsb-playlist-editor-columns",
     });
 
     const sourceColumn = columns.createDiv({
-      cls: "ttrpg-sb-playlist-editor-column",
+      cls: "bsb-playlist-editor-column",
     });
     sourceColumn.createEl("h3", { text: "Available tracks" });
     this.sourceListEl = sourceColumn.createDiv({
-      cls: "ttrpg-sb-playlist-editor-list",
+      cls: "bsb-playlist-editor-list",
     });
 
     const selectedColumn = columns.createDiv({
-      cls: "ttrpg-sb-playlist-editor-column",
+      cls: "bsb-playlist-editor-column",
     });
     const selectedHeading = selectedColumn.createDiv({
-      cls: "ttrpg-sb-playlist-editor-selected-heading",
+      cls: "bsb-playlist-editor-selected-heading",
     });
     selectedHeading.createEl("h3", { text: "Playlist tracks" });
     this.selectedCountEl = selectedHeading.createSpan();
     this.selectedListEl = selectedColumn.createDiv({
-      cls: "ttrpg-sb-playlist-editor-list",
+      cls: "bsb-playlist-editor-list",
     });
 
     const actions = contentEl.createDiv({
-      cls: "ttrpg-sb-playlist-editor-actions",
+      cls: "bsb-playlist-editor-actions",
     });
 
     this.deleteButton = actions.createEl("button", {
@@ -349,7 +349,7 @@ export class JsonPlaylistEditorModal extends Modal {
 
     if (!files.length) {
       this.sourceListEl.createDiv({
-        cls: "ttrpg-sb-playlist-editor-empty",
+        cls: "bsb-playlist-editor-empty",
         text: "No audio files found in this category.",
       });
       return;
@@ -406,12 +406,12 @@ export class JsonPlaylistEditorModal extends Modal {
       a.localeCompare(b),
     )) {
       const details = parent.createEl("details", {
-        cls: "ttrpg-sb-playlist-editor-folder",
+        cls: "bsb-playlist-editor-folder",
       });
       details.createEl("summary", { text: name });
 
       const children = details.createDiv({
-        cls: "ttrpg-sb-playlist-editor-folder-children",
+        cls: "bsb-playlist-editor-folder-children",
       });
       this.renderTrackTreeNode(children, child);
     }
@@ -419,11 +419,11 @@ export class JsonPlaylistEditorModal extends Modal {
 
   private renderAvailableTrack(parent: HTMLElement, file: LibraryFile) {
     const row = parent.createDiv({
-      cls: "ttrpg-sb-playlist-editor-track-row",
+      cls: "bsb-playlist-editor-track-row",
     });
 
     row.createSpan({
-      cls: "ttrpg-sb-playlist-editor-track-name",
+      cls: "bsb-playlist-editor-track-name",
       text: file.basename,
       title: file.path,
     });
@@ -468,7 +468,7 @@ export class JsonPlaylistEditorModal extends Modal {
 
     if (!this.selectedTracks.length) {
       this.selectedListEl.createDiv({
-        cls: "ttrpg-sb-playlist-editor-empty",
+        cls: "bsb-playlist-editor-empty",
         text: "Add tracks from the source list.",
       });
       return;
@@ -476,18 +476,18 @@ export class JsonPlaylistEditorModal extends Modal {
 
     this.selectedTracks.forEach((entry, index) => {
       const row = this.selectedListEl.createDiv({
-        cls: "ttrpg-sb-playlist-editor-track-row",
+        cls: "bsb-playlist-editor-track-row",
       });
 
       row.createSpan({
-        cls: "ttrpg-sb-playlist-editor-track-index",
+        cls: "bsb-playlist-editor-track-index",
         text: `${index + 1}.`,
       });
 
       row.createSpan({
         cls: entry.file
-          ? "ttrpg-sb-playlist-editor-track-name"
-          : "ttrpg-sb-playlist-editor-track-name is-missing",
+          ? "bsb-playlist-editor-track-name"
+          : "bsb-playlist-editor-track-name is-missing",
         text: entry.file
           ? entry.file.basename
           : `Missing: ${entry.storedPath}`,
@@ -555,7 +555,7 @@ export class JsonPlaylistEditorModal extends Modal {
     label: string,
   ): HTMLButtonElement {
     const button = parent.createEl("button", {
-      cls: "ttrpg-sb-icon-btn",
+      cls: "bsb-icon-btn",
       attr: {
         type: "button",
         "aria-label": label,

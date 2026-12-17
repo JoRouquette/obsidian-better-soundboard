@@ -1,5 +1,5 @@
 import { App, FuzzySuggestModal } from "obsidian";
-import type TTRPGSoundboardPlugin from "../main";
+import type BetterSoundboardPlugin from "../main";
 import type { LibraryFile } from "../util/externalFiles";
 
 export interface QuickPlayItem {
@@ -9,12 +9,12 @@ export interface QuickPlayItem {
 }
 
 export class QuickPlayModal extends FuzzySuggestModal<QuickPlayItem> {
-  private plugin: TTRPGSoundboardPlugin;
+  private plugin: BetterSoundboardPlugin;
   private items: QuickPlayItem[];
 
   constructor(
     app: App,
-    plugin: TTRPGSoundboardPlugin,
+    plugin: BetterSoundboardPlugin,
     items: QuickPlayItem[],
   ) {
     super(app);

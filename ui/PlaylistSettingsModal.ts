@@ -1,11 +1,11 @@
 import { App, Modal, Setting } from "obsidian";
-import type TTRPGSoundboardPlugin from "../main";
+import type BetterSoundboardPlugin from "../main";
 
 export class PlaylistSettingsModal extends Modal {
-  plugin: TTRPGSoundboardPlugin;
+  plugin: BetterSoundboardPlugin;
   folderPath: string;
 
-  constructor(app: App, plugin: TTRPGSoundboardPlugin, folderPath: string) {
+  constructor(app: App, plugin: BetterSoundboardPlugin, folderPath: string) {
     super(app);
     this.plugin = plugin;
     this.folderPath = folderPath;

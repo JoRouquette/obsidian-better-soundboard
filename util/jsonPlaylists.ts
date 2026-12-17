@@ -1,4 +1,4 @@
-export const JSON_PLAYLIST_FORMAT = "ttrpg-soundboard-playlist";
+export const JSON_PLAYLIST_FORMAT = "bsb-playlist";
 export const JSON_PLAYLIST_VERSION = 1;
 export const JSON_PLAYLIST_SUFFIX = ".playlist.json";
 

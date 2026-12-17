@@ -7,7 +7,7 @@ import {
   type SettingDefinition,
   type SettingDefinitionItem,
 } from "obsidian";
-import type TTRPGSoundboardPlugin from "./main";
+import type BetterSoundboardPlugin from "./main";
 import { StyleSettingsModal } from "./ui/StyleSettingsModal";
 
 type DistributiveOmit<T, K extends PropertyKey> =
@@ -139,9 +139,9 @@ export const DEFAULT_SETTINGS: SoundboardSettings = {
 };
 
 export class SoundboardSettingTab extends PluginSettingTab {
-  plugin: TTRPGSoundboardPlugin;
+  plugin: BetterSoundboardPlugin;
 
-  constructor(app: App, plugin: TTRPGSoundboardPlugin) {
+  constructor(app: App, plugin: BetterSoundboardPlugin) {
     super(app, plugin);
     this.plugin = plugin;
   }

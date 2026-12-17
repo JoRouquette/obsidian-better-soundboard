@@ -1,22 +1,22 @@
 import { ItemView, setIcon, WorkspaceLeaf } from "obsidian";
-import type TTRPGSoundboardPlugin from "../main";
+import type BetterSoundboardPlugin from "../main";
 import type { PlaylistInfo } from "../util/fileDiscovery";
 import type { LibraryFile } from "../util/externalFiles";
 
-export const VIEW_TYPE_TTRPG_NOWPLAYING = "ttrpg-soundboard-nowplaying";
+export const VIEW_TYPE_BSB_NOWPLAYING = "bsb-nowplaying";
 
 export default class NowPlayingView extends ItemView {
-  plugin: TTRPGSoundboardPlugin;
+  plugin: BetterSoundboardPlugin;
   private playingPaths = new Set<string>();
   private unsubEngine?: () => void;
 
-  constructor(leaf: WorkspaceLeaf, plugin: TTRPGSoundboardPlugin) {
+  constructor(leaf: WorkspaceLeaf, plugin: BetterSoundboardPlugin) {
     super(leaf);
     this.plugin = plugin;
   }
 
   getViewType() {
-    return VIEW_TYPE_TTRPG_NOWPLAYING;
+    return VIEW_TYPE_BSB_NOWPLAYING;
   }
 
   getDisplayText() {
@@ -28,7 +28,7 @@ export default class NowPlayingView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
-    this.contentEl.addClass("ttrpg-sb-view");
+    this.contentEl.addClass("bsb-view");
 
     this.playingPaths = new Set(this.plugin.engine.getPlayingFilePaths());
 
@@ -41,7 +41,7 @@ export default class NowPlayingView extends ItemView {
   }
 
   async onClose(): Promise<void> {
-    this.contentEl.removeClass("ttrpg-sb-view");
+    this.contentEl.removeClass("bsb-view");
     this.unsubEngine?.();
     this.unsubEngine = undefined;
   }
@@ -59,7 +59,7 @@ export default class NowPlayingView extends ItemView {
     const { contentEl } = this;
     contentEl.empty();
 
-    const grid = contentEl.createDiv({ cls: "ttrpg-sb-now-grid" });
+    const grid = contentEl.createDiv({ cls: "bsb-now-grid" });
 
     if (this.playingPaths.size === 0) {
       grid.createDiv({ text: "No sounds are playing." });
@@ -82,14 +82,14 @@ export default class NowPlayingView extends ItemView {
     const activePlaylistPath = this.plugin.getActivePlaylistPathForTrackPath(path);
     const isAmbience = this.plugin.isAmbiencePath(path);
 
-    const card = grid.createDiv({ cls: "ttrpg-sb-now-card" });
+    const card = grid.createDiv({ cls: "bsb-now-card" });
     if (isPaused) card.addClass("paused");
     if (activePlaylistPath) card.addClass("playlist");
     else if (isAmbience) card.addClass("ambience");
 
-    card.createDiv({ cls: "ttrpg-sb-now-title", text: name });
+    card.createDiv({ cls: "bsb-now-title", text: name });
 
-    const controls = card.createDiv({ cls: "ttrpg-sb-now-controls" });
+    const controls = card.createDiv({ cls: "bsb-now-controls" });
 
     if (activePlaylistPath) {
       const playlist = this.findPlaylistByPath(activePlaylistPath);
@@ -109,7 +109,7 @@ export default class NowPlayingView extends ItemView {
     isPaused: boolean,
   ) {
     const stopBtn = controls.createEl("button", {
-      cls: "ttrpg-sb-stop playing",
+      cls: "bsb-stop playing",
       text: "Stop",
     });
     stopBtn.onclick = async () => {
@@ -119,7 +119,7 @@ export default class NowPlayingView extends ItemView {
     };
 
     const pauseBtn = controls.createEl("button", {
-      cls: "ttrpg-sb-stop",
+      cls: "bsb-stop",
       text: isPaused ? "Resume" : "Pause",
     });
     pauseBtn.onclick = async () => {
@@ -133,7 +133,7 @@ export default class NowPlayingView extends ItemView {
 
     const volSlider = controls.createEl("input", {
       type: "range",
-      cls: "ttrpg-sb-inline-volume",
+      cls: "bsb-inline-volume",
     });
     volSlider.min = "0";
     volSlider.max = "1";
@@ -158,7 +158,7 @@ export default class NowPlayingView extends ItemView {
     isPaused: boolean,
   ) {
     const prevBtn = controls.createEl("button", {
-      cls: "ttrpg-sb-icon-btn",
+      cls: "bsb-icon-btn",
       attr: {
         type: "button",
         "aria-label": "Previous track",
@@ -170,7 +170,7 @@ export default class NowPlayingView extends ItemView {
     };
 
     const pauseBtn = controls.createEl("button", {
-      cls: "ttrpg-sb-icon-btn",
+      cls: "bsb-icon-btn",
       attr: {
         type: "button",
         "aria-label": isPaused ? "Resume playlist" : "Pause playlist",
@@ -187,7 +187,7 @@ export default class NowPlayingView extends ItemView {
     };
 
     const stopBtn = controls.createEl("button", {
-      cls: "ttrpg-sb-icon-btn",
+      cls: "bsb-icon-btn",
       attr: {
         type: "button",
         "aria-label": "Stop playlist",
@@ -199,7 +199,7 @@ export default class NowPlayingView extends ItemView {
     };
 
     const nextBtn = controls.createEl("button", {
-      cls: "ttrpg-sb-icon-btn",
+      cls: "bsb-icon-btn",
       attr: {
         type: "button",
         "aria-label": "Next track",
@@ -212,7 +212,7 @@ export default class NowPlayingView extends ItemView {
 
     const volSlider = controls.createEl("input", {
       type: "range",
-      cls: "ttrpg-sb-inline-volume",
+      cls: "bsb-inline-volume",
     });
     volSlider.min = "0";
     volSlider.max = "1";

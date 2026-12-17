@@ -326,7 +326,7 @@ async function loadVaultJsonPlaylists(
       });
     } catch (err) {
       console.warn(
-        `TTRPG Soundboard: ignored invalid JSON playlist "${file.path}".`,
+        `Better Soundboard: ignored invalid JSON playlist "${file.path}".`,
         err,
       );
     }
@@ -680,7 +680,7 @@ async function loadExternalJsonPlaylists(
       });
     } catch (err) {
       console.warn(
-        `TTRPG Soundboard: ignored invalid JSON playlist "${entry.absolutePath}".`,
+        `Better Soundboard: ignored invalid JSON playlist "${entry.absolutePath}".`,
         err,
       );
     }

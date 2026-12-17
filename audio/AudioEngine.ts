@@ -477,7 +477,7 @@ export class AudioEngine {
     const id = this.createId();
 
     const element = this.app.workspace.containerEl.createEl("audio");
-    element.addClass("ttrpg-sb-media-element");
+    element.addClass("bsb-media-element");
     element.preload = "auto";
     element.src = getLibraryFileResourcePath(this.app, file);
     const loopDelaySeconds = this.normalizeLoopDelaySeconds(opts.loopDelaySeconds);
@@ -601,7 +601,7 @@ export class AudioEngine {
     const id = this.createId();
     const element = this.app.workspace.containerEl.createEl("audio");
 
-    element.addClass("ttrpg-sb-media-element");
+    element.addClass("bsb-media-element");
     element.setAttr("aria-hidden", "true");
     element.preload = "auto";
     element.src = getLibraryFileResourcePath(this.app, file);
@@ -771,7 +771,7 @@ export class AudioEngine {
       try {
         await this.loadBuffer(f);
       } catch (err) {
-        console.error("TTRPG Soundboard: preload failed", f.path, err);
+        console.error("Better Soundboard: preload failed", f.path, err);
       }
     }
   }

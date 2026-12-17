@@ -110,7 +110,7 @@ Example content:
 
 ```json
 {
-  "format": "ttrpg-soundboard-playlist",
+  "format": "bsb-playlist",
   "version": 1,
   "name": "Battle at the ruins",
 	"cover": "Soundbar/Thumbnails/Battle at the ruins.png",
@@ -170,22 +170,22 @@ You can trigger sounds directly from notes.
 
 Single sound:
 - Text button:
-  - `[Rain](ttrpg-sound:Soundbar/Dorf/Ambience/Rain.ogg)`
+  - `[Rain](bsb-sound:Soundbar/Dorf/Ambience/Rain.ogg)`
 - Exclusive sound button:
-  - `[Battle Theme](ttrpg-exclusive-sound:Soundbar/Music/Battle Theme.ogg)`
+  - `[Battle Theme](bsb-exclusive-sound:Soundbar/Music/Battle Theme.ogg)`
   - Stops all currently playing sounds before starting this sound.
 - Optional image button:
-  - `[Rain](ttrpg-sound:Soundbar/Dorf/Ambience/Rain.ogg "Soundbar/Thumbnails/rain.png")`
-  - `[Rain](ttrpg-sound:Soundbar/Dorf/Ambience/Rain.ogg "Soundbar/Thumbnails/rain.png | 64")`
+  - `[Rain](bsb-sound:Soundbar/Dorf/Ambience/Rain.ogg "Soundbar/Thumbnails/rain.png")`
+  - `[Rain](bsb-sound:Soundbar/Dorf/Ambience/Rain.ogg "Soundbar/Thumbnails/rain.png | 64")`
     - The optional number after `|` is the image height in pixels for this
       button only. Without it, the global note-button icon size is used.
 
 Playlist:
-- `[BossFight](ttrpg-playlist:Soundbar/Dungeon/BossFight#1-4)`
-- `[BossFight](ttrpg-exclusive-playlist:Soundbar/Dungeon/BossFight#1-4)`
+- `[BossFight](bsb-playlist:Soundbar/Dungeon/BossFight#1-4)`
+- `[BossFight](bsb-exclusive-playlist:Soundbar/Dungeon/BossFight#1-4)`
   - Stops all currently playing sounds before starting the playlist.
 - Playlists may also use an optional image:
-  - `[BossFight](ttrpg-playlist:Soundbar/Dungeon/BossFight "Soundbar/Thumbnails/boss.png | 72")`
+  - `[BossFight](bsb-playlist:Soundbar/Dungeon/BossFight "Soundbar/Thumbnails/boss.png | 72")`
 - `#N` plays a single track, `#A-B` plays a range.
 - Multiple track selections can be combined with commas:
   - `#1,3,5-7`
