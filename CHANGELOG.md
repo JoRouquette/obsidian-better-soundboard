@@ -1,9 +1,3 @@
-## 1.0.0 (2026-12-17)
-
-### Bug Fixes
-
-* resolve merge for mobile fallback CSS ([ec1daf0](https://github.com/JoRouquette/obsidian-better-soundboard/commit/ec1daf0b3a898cb26a2ccef6d1669721dc06751b))
-
 ## 1.4.0 (Unreleased yet)
 
 - Prevented sounds from starting after they were stopped while still loading or decoding.
