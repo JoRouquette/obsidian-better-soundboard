@@ -1,3 +1,13 @@
+## [2.1.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/2.0.0...2.1.0) (2026-12-17)
+
+### Features
+
+* **library:** ne rescanner que sur les evenements utiles, ajouter un bouton de rechargement ([4816af6](https://github.com/JoRouquette/obsidian-better-soundboard/commit/4816af69d5969e62d2d86ee003630741b3f29a2d))
+
+### Performance Improvements
+
+* **settings:** differer l'ecriture de data.json pour les curseurs et les durees ([c886b4a](https://github.com/JoRouquette/obsidian-better-soundboard/commit/c886b4aa12c89be4b745e7a01fff6a6c0e045d58))
+
 ## [2.0.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/1.4.2...2.0.0) (2026-12-17)
 
 ### ⚠ BREAKING CHANGES
