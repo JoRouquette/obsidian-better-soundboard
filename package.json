@@ -1,6 +1,6 @@
 {
   "name": "better-soundboard",
-  "version": "1.0.0",
+  "version": "1.4.2",
   "private": true,
   "description": "Soundboard plugin for Obsidian, designed for tabletop RPGs (fork of Jareika's TTRPG Tools - Soundboard)",
   "main": "main.js",
