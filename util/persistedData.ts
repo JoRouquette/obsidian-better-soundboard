@@ -21,6 +21,7 @@ const ENUMS: Record<string, readonly string[]> = {
 
 const RANGES: Record<string, readonly [number, number]> = {
   masterVolume: [0, 1],
+  duckLevel: [0, 1],
   ambienceVolume: [0, 1],
   defaultFadeInMs: [0, Number.POSITIVE_INFINITY],
   defaultFadeOutMs: [0, Number.POSITIVE_INFINITY],
