@@ -58,6 +58,8 @@ export interface SoundboardSettings {
   soundTags: SoundTag[];
   /** Starting an ambience from the sidebar stops the other ambiences. */
   replaceAmbience: boolean;
+  /** The sounds under an "Ambience" folder received the Ambience tag (done once). */
+  ambienceFoldersMigrated: boolean;
   simpleView: boolean; // global default: true = simple list
   folderViewModes: Record<string, "grid" | "simple">; // folderPath -> mode
   tileSizingMode: TileSizingMode; // fixed height or aspect ratio based sizing
@@ -101,6 +103,7 @@ export const DEFAULT_SETTINGS: SoundboardSettings = {
   mediaElementThresholdMB: 25,
   soundTags: [],
   replaceAmbience: true,
+  ambienceFoldersMigrated: false,
   simpleView: false,
   folderViewModes: {},
   tileSizingMode: "fixed-height",

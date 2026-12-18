@@ -159,3 +159,38 @@ export function applyEventWithInstances(
       : applyEvent(entries, event);
   return update(next, event.filePath, (entry) => ({ ...entry, instances: count }));
 }
+
+/** Name shown for a path: the file name without its extension. */
+function nameOfPath(path: string): string {
+  const file = path.split("/").pop() ?? path;
+  const dot = file.lastIndexOf(".");
+  return dot > 0 ? file.slice(0, dot) : file;
+}
+
+/**
+ * Follows a renamed or moved sound (or folder) so a dock row keeps pointing at its
+ * file. A row whose new path is already in the dock is dropped.
+ */
+export function renameEntries(
+  entries: readonly DockEntry[],
+  oldPath: string,
+  newPath: string,
+  isFolder: boolean,
+): DockEntry[] {
+  if (oldPath === newPath) return [...entries];
+  const out: DockEntry[] = [];
+  for (const entry of entries) {
+    let target: string | undefined;
+    if (entry.path === oldPath) target = newPath;
+    else if (isFolder && entry.path.startsWith(`${oldPath}/`)) {
+      target = `${newPath}${entry.path.slice(oldPath.length)}`;
+    }
+    if (target === undefined) {
+      out.push(entry);
+      continue;
+    }
+    if (out.some((other) => other.path === target) || entries.some((other) => other.path === target)) continue;
+    out.push({ ...entry, path: target, name: nameOfPath(target) });
+  }
+  return out;
+}

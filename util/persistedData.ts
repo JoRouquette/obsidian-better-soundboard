@@ -10,7 +10,22 @@
 import { sanitizeCollections, type Collections } from "./collections";
 import { keepKnownTags, sanitizeTags } from "./soundTags";
 
-export const SCHEMA_VERSION = 1;
+/**
+ * 2: tags, collections and the cleanup of the per-sound fields. A file written by
+ * an older version is copied to data.json.bak once, before it is rewritten.
+ */
+export const SCHEMA_VERSION = 2;
+
+/** Top-level keys this version writes itself; any other key of the file is kept as it is. */
+const KNOWN_TOP_KEYS = new Set([
+  "schemaVersion",
+  "settings",
+  "soundPrefs",
+  "playlistPrefs",
+  "durations",
+  "collections",
+  "unknownKeys",
+]);
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -216,6 +231,23 @@ export interface SanitizedData<S, SP extends object, PP extends object, D extend
   playlistPrefs: Record<string, PP>;
   durations: Record<string, D>;
   collections: Collections;
+  /** Top-level keys written by another version: kept untouched so a downgrade loses nothing. */
+  unknownKeys: Record<string, unknown>;
+}
+
+/** True when the file comes from an older schema and holds data worth a copy before the rewrite. */
+export function needsBackup(raw: unknown): boolean {
+  if (!isRecord(raw) || Object.keys(raw).length === 0) return false;
+  const version = isFiniteNumber(raw.schemaVersion) ? raw.schemaVersion : 0;
+  return version < SCHEMA_VERSION;
+}
+
+/** The object written to data.json: the sanitized sections plus the keys this version does not know. */
+export function toPersistedObject<S, SP extends object, PP extends object, D extends DurationLike>(
+  data: SanitizedData<S, SP, PP, D>,
+): Record<string, unknown> {
+  const { unknownKeys, ...known } = data;
+  return { ...unknownKeys, ...known };
 }
 
 /** Turns whatever `loadData()` returned into a complete, valid data set. */
@@ -230,6 +262,10 @@ export function sanitizePersistedData<
 
   const settings = mergeWithDefaults(defaultSettings, source.settings);
   const tags = sanitizeTags((settings as { soundTags?: unknown }).soundTags);
+  const unknownKeys: Record<string, unknown> = {};
+  for (const key of Object.keys(source)) {
+    if (!KNOWN_TOP_KEYS.has(key) && !FORBIDDEN_KEYS.has(key)) unknownKeys[key] = source[key];
+  }
 
   return {
     schemaVersion: Math.max(previous, SCHEMA_VERSION),
@@ -239,8 +275,10 @@ export function sanitizePersistedData<
     playlistPrefs: sanitizePlaylistPrefs<PP>(source.playlistPrefs),
     durations: sanitizeDurations<D>(source.durations),
     collections: sanitizeCollections(source.collections),
+    unknownKeys,
   };
 }
+
 /** Structural equality that ignores key order (used to detect real corrections). */
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;

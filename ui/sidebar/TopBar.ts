@@ -125,6 +125,11 @@ export class TopBar {
     this.setOrder(init.order);
   }
 
+  /** Opens or folds the Mix band, for a layout restored after the bar was built. */
+  setMixOpen(open: boolean): void {
+    this.mixEl.open = open;
+  }
+
   /** Rebuilds the sliders of the Mix band; the band is hidden when there is no tag. */
   setMix(tags: readonly SoundTag[]): void {
     this.mixBody.empty();
@@ -183,8 +188,8 @@ export class TopBar {
     this.lockBtn.toggleClass("is-active", locked);
     this.lockBtn.setAttr("aria-pressed", String(locked));
     const label = locked
-      ? "Locked: Stop all, Clear and Close are off"
-      : "Lock Stop all, Clear and Close";
+      ? "Locked: Stop all, Clear and Close are off, and no sound is cut by exclusive playback or ambience replacement"
+      : "Lock Stop all, Clear and Close, and keep every playing sound";
     this.lockBtn.setAttr("aria-label", label);
     this.lockBtn.setAttr("title", label);
     this.stopAllBtn.disabled = locked;

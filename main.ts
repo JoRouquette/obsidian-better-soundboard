@@ -28,9 +28,12 @@ import {
 } from "./util/jsonPlaylists";
 import { RescanScheduler } from "./util/rescanScheduler";
 import { DeferredWriter } from "./util/deferredWriter";
+import { legacyAmbienceVolume, migrateAmbienceFolders } from "./util/legacyAmbience";
 import {
   SCHEMA_VERSION,
   deepEqual,
+  needsBackup,
+  toPersistedObject,
   pruneEmptyEntries,
   sanitizePersistedData,
 } from "./util/persistedData";
@@ -60,6 +63,7 @@ import { RescanFilterConfig, VaultChangeKind, shouldRescanForChange } from "./ut
 import { JsonPlaylistEditorModal } from "./ui/JsonPlaylistEditorModal";
 import { NoteButtonDesignerModal } from "./ui/NoteButtonDesignerModal";
 import {
+  ambiencesToReplace,
   categoryOf,
   effectiveVolume,
   keepKnownTags,
@@ -250,6 +254,9 @@ export default class BetterSoundboardPlugin extends Plugin {
   );
   /** Version of the data.json layout (never lowered below what the file had). */
   private schemaVersion = SCHEMA_VERSION;
+  /** Top-level keys of data.json written by another version, written back untouched. */
+  private unknownDataKeys: Record<string, unknown> = {};
+  private legacyFolderRule = false;
 
   /** False until the first scan has completed, so views keep their saved folder selection. */
   libraryLoaded = false;
@@ -353,7 +360,12 @@ export default class BetterSoundboardPlugin extends Plugin {
       id: "stop-all-sounds",
       name: "Stop all sounds",
       callback: () => {
-        void this.stopAllPlayback();
+        if (this.lockActive) {
+          new Notice("Better Soundboard: the lock is on, Stop all is off.");
+          return;
+        }
+        // The command keeps the default fade; only the sidebar button uses the short one.
+        void this.stopAllPlayback(this.settings.defaultFadeOutMs);
       },
     });
 
@@ -600,12 +612,32 @@ export default class BetterSoundboardPlugin extends Plugin {
       // A scene already cut the other sounds once: its own sounds must not cut each other.
       await this.engine.stopByFile(file, 0);
     } else if (forceExclusive || this.settings.exclusivePlayback) {
-      await this.engine.stopAll(this.settings.defaultFadeOutMs);
+      // The lock protects the playing sounds from every implicit cut.
+      if (!this.lockActive) await this.engine.stopAll(this.settings.defaultFadeOutMs);
     } else if (!this.settings.allowOverlap) {
       await this.engine.stopByFile(file, 0);
     }
 
     return this.isPlaybackStartAllowed(stopGeneration);
+  }
+
+  /**
+   * The other ambiences leave when an ambience starts: they fade out as the new one
+   * fades in. Nothing leaves while the lock is on or when the setting is off.
+   */
+  replaceOtherAmbiences(startedPath: string): void {
+    if (!this.settings.replaceAmbience || this.lockActive) return;
+    // The sound was cut while it loaded (Stop all): nothing replaces the others.
+    if (this.engine.getPathPlaybackState(startedPath) === "none") return;
+    const running = this.engine.getPlayingFilePaths().map((path) => ({ path, state: "playing" }));
+    const leaving = ambiencesToReplace(running, startedPath, (path) => this.getCategoryForPath(path));
+    for (const path of leaving) {
+      const other = this.findLibraryFileByPath(path);
+      if (!other) continue;
+      this.engine.stopByFile(other, singleFadeOutMs(this.settings)).catch((err: unknown) => {
+        console.error("Better Soundboard: could not replace an ambience:", err);
+      });
+    }
   }
 
   /** Sends the master volume to the engine, lowered while the duck is on. */
@@ -640,10 +672,24 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   /**
-   * Pauses or resumes every sound, for the sidebar button and the external
-   * command. A second click on Pause during the fade cuts the sound at once.
+   * Pauses or resumes every sound. The sidebar button (`fromButton`) uses the short
+   * fades and a second click on Pause during the fade cuts the sound at once; the
+   * external command keeps the default fades and does nothing special on a double call.
    */
-  async togglePauseAll(): Promise<void> {
+  async togglePauseAll(fromButton = false): Promise<void> {
+    if (!fromButton) {
+      // External command: the plain toggle with the default fades, safe to call twice.
+      const state = this.engine.getGlobalPlaybackState();
+      if (state === "none") {
+        new Notice("No sounds are currently playing.");
+        return;
+      }
+      if (state === "paused") await this.engine.resumeAll(this.settings.defaultFadeInMs);
+      else await this.engine.pauseAll(this.settings.defaultFadeOutMs);
+      this.notifyControlsActionStateChanged();
+      return;
+    }
+
     const now = Date.now();
     const fadeMs = stopAllFadeOutMs(this.settings);
     const step = nextPauseStep(
@@ -859,6 +905,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       this.library = library;
       this.libraryLoaded = true;
       this.shownRescanErrors.clear();
+      this.migrateLegacyAmbience();
       this.refreshViews();
     } catch (err) {
       if (requestId !== this.rescanRequestId) return;
@@ -872,6 +919,39 @@ export default class BetterSoundboardPlugin extends Plugin {
       this.refreshViews();
       this.noticeOnce("load-error", `Could not load sound library. ${error.message}`);
     }
+  }
+
+  /**
+   * Once, when the library is known: the sounds under an "Ambience" folder get the
+   * Ambience tag, so they keep behaving as ambiences now that folders no longer decide.
+   */
+  private migrateLegacyAmbience(): void {
+    if (this.settings.ambienceFoldersMigrated) return;
+    if (!this.legacyFolderRule) {
+      // A new install never had the folder rule: nothing to migrate.
+      this.settings.ambienceFoldersMigrated = true;
+      this.requestSave();
+      return;
+    }
+    const files = this.getAllAudioFilesInLibrary();
+    if (files.length === 0) return;
+
+    const result = migrateAmbienceFolders({
+      tags: this.settings.soundTags,
+      prefs: this.soundPrefs,
+      paths: files.map((file) => file.path),
+      keyOf: (path) => this.getPreferenceKey(path),
+      volume: legacyAmbienceVolume(this.settings),
+    });
+    this.settings.ambienceFoldersMigrated = true;
+    if (result.tagged > 0) {
+      this.settings.soundTags = result.tags;
+      this.soundPrefs = result.prefs;
+      new Notice(
+        `Better Soundboard: ${result.tagged} sound(s) in an Ambience folder now carry the Ambience tag.`,
+      );
+    }
+    this.requestSave();
   }
 
   /** Explicit user reload (button, command): always reports a failure again. */
@@ -953,6 +1033,10 @@ export default class BetterSoundboardPlugin extends Plugin {
       const moved = renameInCollections(this.collections, oldPath, newPath, isFolder);
       movedCollections = moved.changed;
       this.collections = moved.collections;
+      // A row of the dock follows the file, in every open sidebar.
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
+        if (leaf.view instanceof SidebarView) leaf.view.renameDockPath(oldPath, newPath, isFolder);
+      }
     }
     if (movedSounds || movedPlaylists || movedDurations || movedViewModes || movedCollections) {
       void this.saveSettings();
@@ -1020,10 +1104,30 @@ export default class BetterSoundboardPlugin extends Plugin {
     this.playlistPrefs = data.playlistPrefs;
     this.durations = data.durations;
     this.collections = data.collections;
+    this.unknownDataKeys = data.unknownKeys;
+    // A file of an older schema had folder-based ambiences: only then are the folders migrated.
+    this.legacyFolderRule = needsBackup(raw);
 
     // Write the cleaned-up file back once if anything had to be fixed or upgraded.
+    // A file from an older schema is copied first: the cleanup drops fields for good.
     this.schemaVersion = data.schemaVersion;
-    if (raw && !deepEqual(raw, data)) this.requestSave();
+    if (needsBackup(raw)) await this.backupDataFile(raw);
+    if (raw && !deepEqual(raw, toPersistedObject(data))) this.requestSave();
+  }
+
+  /** Copies the file as it was read to data.json.bak, once; an existing copy is never replaced. */
+  private async backupDataFile(raw: unknown): Promise<void> {
+    try {
+      const adapter = this.app.vault.adapter;
+      const dir = this.manifest.dir;
+      if (!dir) return;
+      const target = `${dir}/data.json.bak`;
+      if (await adapter.exists(target)) return;
+      await adapter.write(target, JSON.stringify(raw, null, 2));
+    } catch (err) {
+      console.error("Better Soundboard: could not back up data.json:", err);
+      new Notice("Better Soundboard: could not copy data.json before updating it.");
+    }
   }
 
   /** Immediate, serialised write (explicit validations, structural settings). */
@@ -1038,7 +1142,8 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   private async persistNow(): Promise<void> {
-    const data: PersistedData = {
+    const data: PersistedData & Record<string, unknown> = {
+      ...this.unknownDataKeys,
       schemaVersion: this.schemaVersion,
       settings: this.settings,
       soundPrefs: pruneEmptyEntries(this.soundPrefs),
@@ -1655,6 +1760,22 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   async playFromQuickPicker(file: LibraryFile) {
     const path = file.path;
+
+    // With the sidebar open, the sound follows the same rules and gets its row in the dock.
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
+      if (leaf.view instanceof SidebarView) {
+        // The sidebar does not index every sound (root files, JSON playlist tracks): then fall through.
+        if (await leaf.view.playPath(path)) return;
+        break;
+      }
+    }
+
+    // A music or an ambience does not start twice; an effect can overlap itself.
+    if (this.getCategoryForPath(path) !== "effect" && this.engine.getPathInstanceCount(path) > 0) {
+      new Notice(`Better Soundboard: ${file.basename} is already playing.`);
+      return;
+    }
+
     const effective = this.getEffectiveVolumeForPath(path);
     const fadeInMs = this.getFadeInMsForPath(path);
 
@@ -1667,6 +1788,8 @@ export default class BetterSoundboardPlugin extends Plugin {
       loop: this.getEffectiveLoopForPath(path),
       fadeInMs,
     });
+    this.replaceOtherAmbiences(path);
+    this.recordRecent(path);
   }
 
   // ===== Playlist runtime control (for UI + playlist note buttons) =====
@@ -1718,7 +1841,8 @@ export default class BetterSoundboardPlugin extends Plugin {
       return;
     }
 	
-    if (forceExclusive) {
+    // The lock protects the playing sounds from every implicit cut.
+    if (forceExclusive && !this.lockActive) {
       await this.engine.stopAll(fadeOutMs);
     }
 
@@ -1880,7 +2004,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     const fadeInMs = pref.fadeInMs ?? this.settings.defaultFadeInMs;
 		const loopSingleTrack = !!pref.randomSingleTrackLoop;
 	
-    if (this.settings.exclusivePlayback) {
+    if (this.settings.exclusivePlayback && !this.lockActive) {
       await this.engine.stopAll(pref.fadeOutMs ?? this.settings.defaultFadeOutMs);
     }
 
@@ -2428,6 +2552,7 @@ export default class BetterSoundboardPlugin extends Plugin {
         loop: this.getEffectiveLoopForPath(path),
         fadeInMs: this.getFadeInMsForPath(path),
       });
+      this.replaceOtherAmbiences(path);
     }
 
     this.updateNoteButtonsPlayingState();
