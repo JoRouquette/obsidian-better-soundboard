@@ -2,6 +2,7 @@ import { App, Modal, Notice, setIcon } from "obsidian";
 import type BetterSoundboardPlugin from "../main";
 import type { LibraryFile } from "../util/externalFiles";
 import type { PlaylistInfo } from "../util/fileDiscovery";
+import { singleFadeOutMs } from "../util/fades";
 import { VaultImagePickerModal } from "./VaultImagePickerModal";
 
 interface PlaylistEditorTrack {
@@ -448,11 +449,7 @@ export class JsonPlaylistEditorModal extends Modal {
 
     const stopButton = this.createIconButton(row, "square", "Stop track");
     stopButton.onclick = () => {
-      const pref = this.plugin.getSoundPref(file.path);
-      void this.plugin.engine.stopByFile(
-        file,
-        pref.fadeOutMs ?? this.plugin.settings.defaultFadeOutMs,
-      );
+      void this.plugin.engine.stopByFile(file, singleFadeOutMs(this.plugin.settings));
     };
   }
 
@@ -519,11 +516,7 @@ export class JsonPlaylistEditorModal extends Modal {
 
         const stopButton = this.createIconButton(row, "square", "Stop track");
         stopButton.onclick = () => {
-          const pref = this.plugin.getSoundPref(entry.file!.path);
-          void this.plugin.engine.stopByFile(
-            entry.file!,
-            pref.fadeOutMs ?? this.plugin.settings.defaultFadeOutMs,
-          );
+          void this.plugin.engine.stopByFile(entry.file!, singleFadeOutMs(this.plugin.settings));
         };
       }
 

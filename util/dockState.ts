@@ -12,6 +12,8 @@ export interface DockEntry {
   loop: boolean;
   /** Linear volume between 0 and 1. */
   volume: number;
+  /** Playbacks of the sound that are running or paused: an effect can overlap itself. */
+  instances: number;
 }
 
 export interface DockEngineEvent {
@@ -63,6 +65,7 @@ export function addEntry(
       state: "playing",
       loop: added.loop ?? false,
       volume: clampVolume(added.volume ?? 1),
+      instances: 1,
     },
   ];
 }
@@ -116,6 +119,14 @@ export function applyEvent(
   }
 }
 
+/**
+ * True when the loop button changes a sound that is running or paused. On a
+ * stopped or finished row the choice is kept for the next start.
+ */
+export function loopAppliesNow(entry: DockEntry): boolean {
+  return entry.state === "playing" || entry.state === "paused";
+}
+
 /** What the play/pause button of a row must do next. */
 export type DockToggleAction = "pause" | "resume" | "restart";
 
@@ -123,4 +134,63 @@ export function toggleAction(entry: DockEntry): DockToggleAction {
   if (entry.state === "playing") return "pause";
   if (entry.state === "paused") return "resume";
   return "restart";
+}
+
+/**
+ * Applies an engine event with the number of playbacks of the sound that are
+ * left once the event happened. A stop with other playbacks still running
+ * leaves the row as it is: only a sound with no playback left is stopped.
+ */
+export function applyEventWithInstances(
+  entries: readonly DockEntry[],
+  event: DockEngineEvent,
+  remaining: number,
+  allPaused = false,
+): DockEntry[] {
+  if (!hasEntry(entries, event.filePath)) return [...entries];
+  const count = Math.max(0, Math.floor(Number.isFinite(remaining) ? remaining : 0));
+  // A stop with other playbacks left: the row shows what those do (all paused, or playing).
+  const next =
+    event.type === "stop" && count > 0
+      ? update(entries, event.filePath, (entry) => ({
+          ...entry,
+          state: allPaused ? "paused" : "playing",
+        }))
+      : applyEvent(entries, event);
+  return update(next, event.filePath, (entry) => ({ ...entry, instances: count }));
+}
+
+/** Name shown for a path: the file name without its extension. */
+function nameOfPath(path: string): string {
+  const file = path.split("/").pop() ?? path;
+  const dot = file.lastIndexOf(".");
+  return dot > 0 ? file.slice(0, dot) : file;
+}
+
+/**
+ * Follows a renamed or moved sound (or folder) so a dock row keeps pointing at its
+ * file. A row whose new path is already in the dock is dropped.
+ */
+export function renameEntries(
+  entries: readonly DockEntry[],
+  oldPath: string,
+  newPath: string,
+  isFolder: boolean,
+): DockEntry[] {
+  if (oldPath === newPath) return [...entries];
+  const out: DockEntry[] = [];
+  for (const entry of entries) {
+    let target: string | undefined;
+    if (entry.path === oldPath) target = newPath;
+    else if (isFolder && entry.path.startsWith(`${oldPath}/`)) {
+      target = `${newPath}${entry.path.slice(oldPath.length)}`;
+    }
+    if (target === undefined) {
+      out.push(entry);
+      continue;
+    }
+    if (out.some((other) => other.path === target) || entries.some((other) => other.path === target)) continue;
+    out.push({ ...entry, path: target, name: nameOfPath(target) });
+  }
+  return out;
 }

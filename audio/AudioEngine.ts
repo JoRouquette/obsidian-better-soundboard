@@ -1,4 +1,5 @@
 import { App } from "obsidian";
+import { PendingFade } from "../util/pendingFade";
 import {
   getLibraryFileResourcePath,
   LibraryFile,
@@ -40,6 +41,9 @@ export type PlaybackEvent =
       id: string;
     };
 
+/** Time taken to reach a new volume while a sound plays, to avoid a click. */
+const VOLUME_RAMP_SECONDS = 0.04;
+
 type WindowWithWebAudio = Window & { webkitAudioContext?: typeof AudioContext };
 
 interface PlaybackRecordBase {
@@ -52,6 +56,10 @@ interface PlaybackRecordBase {
   loopDelaySeconds: number[];
   loopDelayIndex: number;
   loopTimer: number | null;
+  /** Fade out of a pause that has not ended yet. */
+  pauseFade?: PendingFade;
+  /** Fading out before a stop: a volume change must not bring the sound back. */
+  leaving?: boolean;
 }
 
 interface GainPlaybackRecordBase extends PlaybackRecordBase {
@@ -134,11 +142,23 @@ export class AudioEngine {
 
   // ===== Master volume / cache config =====
 
-  setMasterVolume(v: number) {
+  /**
+   * Sets the master volume. With `rampMs` the Web Audio master gain moves
+   * smoothly; sounds played through a bare media element jump at once.
+   */
+  setMasterVolume(v: number, rampMs = 0) {
     this.masterVolume = this.clamp01(v);
 
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setValueAtTime(this.masterVolume, this.ctx.currentTime);
+      const gain = this.masterGain.gain;
+      const now = this.ctx.currentTime;
+      gain.cancelScheduledValues(now);
+      if (rampMs > 0) {
+        gain.setValueAtTime(gain.value, now);
+        gain.linearRampToValueAtTime(this.masterVolume, now + rampMs / 1000);
+      } else {
+        gain.setValueAtTime(this.masterVolume, now);
+      }
     }
 
     for (const rec of this.playing.values()) {
@@ -760,6 +780,32 @@ export class AudioEngine {
     await Promise.all(ids.map((id) => this.stopById(id, { fadeOutMs })));
   }
 
+  /**
+   * Applies a new loop flag to every running instance of the file, without
+   * restarting it. An instance that is not started yet keeps the flag it was
+   * given by play().
+   */
+  setLoopByFile(file: LibraryFile, loop: boolean): void {
+    for (const rec of this.playing.values()) {
+      if (rec.file.path !== file.path) continue;
+      rec.loop = loop;
+      if (!loop) this.cancelLoopTimer(rec);
+      const noDelay = rec.loopDelaySeconds.length === 0;
+      if (rec.kind === "buffer") {
+        if (!rec.source) continue;
+        rec.source.loop = loop && noDelay;
+        if (loop && rec.loopEndTrimSeconds > 0) {
+          rec.source.loopStart = 0;
+          rec.source.loopEnd = Math.max(0.001, rec.buffer.duration - rec.loopEndTrimSeconds);
+        }
+      } else if (rec.kind === "media") {
+        rec.element.loop = loop && noDelay;
+      } else {
+        rec.element.loop = loop && noDelay && rec.loopEndTrimSeconds <= 0;
+      }
+    }
+  }
+
   async preload(files: LibraryFile[]) {
     if (this.iosLockscreenCompatibilityMode) {
       return;
@@ -789,77 +835,56 @@ export class AudioEngine {
     const fadeMs = Math.max(0, fadeOutMs);
 
     await Promise.all(
-      targets.map(
-        (rec) =>
-          new Promise<void>((resolve) => {
-            if (rec.kind === "media-direct") {
-              if (fadeMs > 0) {
-                this.animateDirectRecordToRaw(rec, 0, fadeMs, () => {
-                  this.pauseRecord(rec);
-                  this.emit({
-                    type: "pause",
-                    filePath: rec.file.path,
-                    id: rec.id,
-                  });
-                  resolve();
-                });
-              } else {
-                this.pauseRecord(rec);
-                this.emit({
-                  type: "pause",
-                  filePath: rec.file.path,
-                  id: rec.id,
-                });
-                resolve();
-              }
-              return;
-            }
+      targets.map((rec) => {
+        // A second pause on a sound that is still fading out takes over: the
+        // first one is cancelled, so its timer cannot act later.
+        const pending = (rec.pauseFade ??= new PendingFade());
+        pending.cancel();
 
-            if (!this.ctx) {
-              this.pauseRecord(rec);
-              this.emit({
-                type: "pause",
-                filePath: rec.file.path,
-                id: rec.id,
-              });
-              resolve();
-              return;
-            }
+        const pauseNow = () => {
+          const wasPlaying = rec.state === "playing";
+          this.pauseRecord(rec);
+          if (wasPlaying) {
+            this.emit({
+              type: "pause",
+              filePath: rec.file.path,
+              id: rec.id,
+            });
+          }
+        };
 
-            const fadeSec = fadeMs / 1000;
+        if (rec.kind === "media-direct") {
+          if (fadeMs <= 0) {
+            pauseNow();
+            return Promise.resolve();
+          }
+          const done = pending.begin();
+          this.animateDirectRecordToRaw(rec, 0, fadeMs, () => {
+            pauseNow();
+            pending.end();
+          });
+          return done;
+        }
 
-            if (fadeSec > 0) {
-              const n = this.ctx.currentTime;
-              const cur =
-                rec.lastVolume === 0 ? 0 : rec.gain.gain.value;
+        if (!this.ctx || fadeMs <= 0) {
+          pauseNow();
+          return Promise.resolve();
+        }
 
-              rec.gain.gain.cancelScheduledValues(n);
-              rec.gain.gain.setValueAtTime(cur, n);
-              rec.gain.gain.linearRampToValueAtTime(0, n + fadeSec);
+        const n = this.ctx.currentTime;
+        const cur = rec.lastVolume === 0 ? 0 : rec.gain.gain.value;
 
-              window.setTimeout(() => {
-                this.pauseRecord(rec);
-                this.emit({
-                  type: "pause",
-                  filePath: rec.file.path,
-                  id: rec.id,
-                });
-                resolve();
-              }, Math.max(1, fadeMs));
-            } else {
-              this.pauseRecord(rec);
-              this.emit({
-                type: "pause",
-                filePath: rec.file.path,
-                id: rec.id,
-              });
-              resolve();
-            }
-          }),
-      ),
+        rec.gain.gain.cancelScheduledValues(n);
+        rec.gain.gain.setValueAtTime(cur, n);
+        rec.gain.gain.linearRampToValueAtTime(0, n + fadeMs / 1000);
+
+        const done = pending.begin();
+        pending.after(fadeMs, pauseNow);
+        return done;
+      }),
     );
   }
-  
+
   /**
    * Pauses every currently playing sound. Already paused sounds remain paused.
    */
@@ -1002,10 +1027,14 @@ export class AudioEngine {
       }
 
       if (!this.ctx) continue;
+      rec.lastVolume = v;
+      // A sound fading out (pause or stop) keeps its fade: a resume goes back up to lastVolume.
+      if (rec.leaving || rec.pauseFade?.active) continue;
+      // Short ramp from the current gain: no jump, and a fade in goes on towards the new volume.
       const now = this.ctx.currentTime;
       rec.gain.gain.cancelScheduledValues(now);
-      rec.gain.gain.setValueAtTime(v, now);
-      rec.lastVolume = v;
+      rec.gain.gain.setValueAtTime(rec.gain.gain.value, now);
+      rec.gain.gain.linearRampToValueAtTime(v, now + VOLUME_RAMP_SECONDS);
     }
   }
 
@@ -1017,6 +1046,15 @@ export class AudioEngine {
     const set = new Set<string>();
     for (const v of this.playing.values()) set.add(v.file.path);
     return [...set];
+  }
+
+  /** Number of active playbacks (playing or paused) of a path: an effect can overlap itself. */
+  getPathInstanceCount(path: string): number {
+    let count = 0;
+    for (const rec of this.playing.values()) {
+      if (rec.file.path === path) count++;
+    }
+    return count;
   }
 
   /**
@@ -1040,6 +1078,48 @@ export class AudioEngine {
     if (hasPlaying && !hasPaused) return "playing";
     if (!hasPlaying && hasPaused) return "paused";
     return "mixed";
+  }
+
+  /**
+   * Progress of the first active playback of a path, for the remaining time of
+   * the dock. Read-only: it changes nothing. Null when the path does not play
+   * or when the length is not known (a stream, a file still loading).
+   */
+  getPathProgress(path: string): { elapsedSeconds: number; durationSeconds: number } | null {
+    // An effect can overlap itself: follow the one that plays, else the oldest.
+    let rec: PlaybackRecord | undefined;
+    for (const candidate of this.playing.values()) {
+      if (candidate.file.path !== path) continue;
+      if (!rec) rec = candidate;
+      if (candidate.state === "playing") {
+        rec = candidate;
+        break;
+      }
+    }
+    if (rec) {
+      let elapsed: number;
+      let duration: number;
+      // The end trim only cuts a sound that loops.
+      if (rec.kind === "buffer") {
+        const ctx = this.ctx;
+        duration = rec.buffer.duration - (rec.loop ? rec.loopEndTrimSeconds : 0);
+        elapsed =
+          rec.state === "playing" && rec.source && ctx
+            ? rec.offset + Math.max(0, ctx.currentTime - rec.startTime)
+            : rec.offset;
+      } else {
+        duration =
+          rec.element.duration -
+          (rec.kind === "media-direct" && rec.loop ? rec.loopEndTrimSeconds : 0);
+        elapsed = rec.element.currentTime;
+      }
+      if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(elapsed)) return null;
+      return {
+        elapsedSeconds: Math.min(duration, Math.max(0, elapsed)),
+        durationSeconds: duration,
+      };
+    }
+    return null;
   }
 
   /**
@@ -1289,6 +1369,7 @@ export class AudioEngine {
 
     this.playing.delete(id);
 	this.cancelLoopTimer(rec);
+    rec.pauseFade?.cancel();
 
     const fadeOutMs =
       rec.kind !== "buffer" && !rec.started
@@ -1335,11 +1416,14 @@ export class AudioEngine {
     }
 
     const fadeOut = fadeOutMs / 1000;
+    // Already fading out to a stop: a second stop with a fade waits for the first one.
+    if (fadeOut > 0 && rec.leaving) return Promise.resolve();
 
     return new Promise<void>((resolve) => {
       const n = ctx.currentTime;
 
       if (fadeOut > 0) {
+        rec.leaving = true;
         rec.gain.gain.cancelScheduledValues(n);
         const cur = rec.gain.gain.value;
         rec.gain.gain.setValueAtTime(cur, n);
@@ -1370,6 +1454,7 @@ export class AudioEngine {
 
   private cleanupRecord(rec: PlaybackRecord) {
     this.cancelLoopTimer(rec);
+    rec.pauseFade?.cancel();
 
     if (rec.kind === "buffer") {
       try {

@@ -3,11 +3,13 @@ import {
   SCHEMA_VERSION,
   deepEqual,
   mergeWithDefaults,
+  needsBackup,
   pruneEmptyEntries,
   sanitizeDurations,
   sanitizePersistedData,
   sanitizePlaylistPrefs,
   sanitizeSoundPrefs,
+  toPersistedObject,
 } from "../util/persistedData";
 
 const DEFAULTS = {
@@ -16,6 +18,7 @@ const DEFAULTS = {
   includeRootFiles: false,
   folders: ["TTRPG Sounds"],
   masterVolume: 1,
+  duckLevel: 0.3,
   tileHeightPx: 100,
   tileSizingMode: "fixed-height",
   folderViewModes: {} as Record<string, string>,
@@ -30,6 +33,13 @@ describe("mergeWithDefaults", () => {
     for (const raw of [null, undefined, [], "x", 42, {}]) {
       expect(mergeWithDefaults(DEFAULTS, raw)).toEqual(DEFAULTS);
     }
+  });
+
+  it("keeps the duck level inside 0..1 and falls back to the default", () => {
+    expect(mergeWithDefaults(DEFAULTS, { duckLevel: 5 }).duckLevel).toBe(1);
+    expect(mergeWithDefaults(DEFAULTS, { duckLevel: -1 }).duckLevel).toBe(0);
+    expect(mergeWithDefaults(DEFAULTS, { duckLevel: "low" }).duckLevel).toBe(0.3);
+    expect(mergeWithDefaults(DEFAULTS, { masterVolume: 0.5 }).duckLevel).toBe(0.3);
   });
 
   it("does not share references with the defaults", () => {
@@ -99,14 +109,9 @@ describe("mergeWithDefaults", () => {
 describe("preference maps", () => {
   it("keeps valid fields, clamps volume and drops invalid ones", () => {
     const prefs = sanitizeSoundPrefs({
-      "vault:a.mp3": { volume: 3, loop: true, fadeInMs: -5, crossfadeMs: "x", loopDelaySeconds: [1, 2] },
+      "vault:a.mp3": { volume: 3, loop: "yes", unknown: 1 },
     });
-    expect(prefs["vault:a.mp3"]).toEqual({
-      volume: 1,
-      loop: true,
-      fadeInMs: 0,
-      loopDelaySeconds: [1, 2],
-    });
+    expect(prefs["vault:a.mp3"]).toEqual({ volume: 1 });
   });
 
   it("drops entries that end up empty and non-object entries", () => {
@@ -114,11 +119,35 @@ describe("preference maps", () => {
     expect(Object.keys(prefs)).toEqual(["e"]);
   });
 
-  it("coerces and filters loopDelaySeconds like the runtime does", () => {
-    expect(sanitizeSoundPrefs({ a: { loopDelaySeconds: [1, "x", "2", -1] } })).toEqual({
-      a: { loopDelaySeconds: [1, 2] },
+  it("drops the per-sound fields removed by the cleanup and keeps loop and volume", () => {
+    const old = {
+      "vault:a.mp3": {
+        loop: true,
+        volume: 0.4,
+        fadeInMs: 2000,
+        fadeOutMs: 1500,
+        crossfadeMs: 800,
+        loopDelaySeconds: [1, 2],
+      },
+      "vault:b.mp3": { fadeInMs: 100, loopDelaySeconds: [3] },
+    };
+    expect(sanitizeSoundPrefs(old)).toEqual({ "vault:a.mp3": { loop: true, volume: 0.4 } });
+  });
+
+  it("loads a data.json of the previous version without losing what stays", () => {
+    const raw = {
+      schemaVersion: SCHEMA_VERSION,
+      settings: { ...DEFAULTS, masterVolume: 0.3 },
+      soundPrefs: { "vault:a.mp3": { volume: 0.5, loop: true, fadeOutMs: 900, crossfadeMs: 300 } },
+      playlistPrefs: { "vault:Music": { shuffle: true, fadeInMs: 500, fadeOutMs: 700 } },
+      durations: {},
+    };
+    const loaded = sanitizePersistedData(raw, DEFAULTS);
+    expect(loaded.soundPrefs).toEqual({ "vault:a.mp3": { volume: 0.5, loop: true } });
+    expect(loaded.playlistPrefs).toEqual({
+      "vault:Music": { shuffle: true, fadeInMs: 500, fadeOutMs: 700 },
     });
-    expect(sanitizeSoundPrefs({ a: { loopDelaySeconds: "1" } })).toEqual({});
+    expect(loaded.settings.masterVolume).toBe(0.3);
   });
 
   it("handles playlist fields", () => {
@@ -201,11 +230,12 @@ describe("deepEqual and stability", () => {
     const raw = {
       schemaVersion: SCHEMA_VERSION,
       settings: { ...DEFAULTS },
-      soundPrefs: { "vault:a.mp3": { volume: 0.5, loop: true, fadeInMs: 100 } },
+      soundPrefs: { "vault:a.mp3": { volume: 0.5, loop: true } },
       playlistPrefs: {},
       durations: {},
+      collections: { favorites: [], recents: [], scenes: [], dockPaths: [] },
     };
-    expect(deepEqual(raw, sanitizePersistedData(raw, DEFAULTS))).toBe(true);
+    expect(deepEqual(raw, toPersistedObject(sanitizePersistedData(raw, DEFAULTS)))).toBe(true);
   });
 
   it("sanitizing is idempotent", () => {
@@ -214,5 +244,117 @@ describe("deepEqual and stability", () => {
       DEFAULTS,
     );
     expect(deepEqual(once, sanitizePersistedData(once, DEFAULTS))).toBe(true);
+  });
+});
+describe("tags in data.json", () => {
+  const WITH_TAGS = { ...DEFAULTS, soundTags: [] as unknown[], replaceAmbience: true };
+
+  it("reads tag definitions and drops invalid ones", () => {
+    const merged = mergeWithDefaults(WITH_TAGS, {
+      soundTags: [{ id: "a", name: "Rain", type: "ambience", volume: 0.5 }, { id: "", name: "x" }, 3],
+    });
+    expect(merged.soundTags).toEqual([{ id: "a", name: "Rain", type: "ambience", volume: 0.5 }]);
+    expect(mergeWithDefaults(WITH_TAGS, { soundTags: "nope" }).soundTags).toEqual([]);
+    expect(mergeWithDefaults(WITH_TAGS, {}).replaceAmbience).toBe(true);
+  });
+
+  it("keeps the tags of a sound as a clean list of strings", () => {
+    const prefs = sanitizeSoundPrefs({
+      one: { tags: ["a", "a", "b", 3, ""], volume: 0.5 },
+      two: { tags: "a" },
+      three: { tags: [] },
+    });
+    expect(prefs).toEqual({ one: { tags: ["a", "b"], volume: 0.5 } });
+  });
+
+  it("drops from the sounds the tags that no longer exist", () => {
+    const data = sanitizePersistedData(
+      {
+        settings: { soundTags: [{ id: "a", name: "Rain", type: "ambience", volume: 1 }] },
+        soundPrefs: {
+          one: { tags: ["gone", "a"] },
+          two: { tags: ["gone"], loop: true },
+        },
+      },
+      WITH_TAGS,
+    );
+    expect(data.soundPrefs).toEqual({ one: { tags: ["a"] }, two: { loop: true } });
+  });
+
+  it("loads an old data.json without tags and keeps everything else", () => {
+    const data = sanitizePersistedData(
+      {
+        settings: { masterVolume: 0.4, ambienceVolume: 0.7 },
+        soundPrefs: { one: { loop: true, volume: 0.5 } },
+      },
+      WITH_TAGS,
+    );
+    expect(data.settings.soundTags).toEqual([]);
+    expect(data.settings.masterVolume).toBe(0.4);
+    expect(data.soundPrefs).toEqual({ one: { loop: true, volume: 0.5 } });
+  });
+});
+
+describe("collections in data.json", () => {
+  it("an old file without collections gets empty ones", () => {
+    const d = sanitizePersistedData({ settings: {}, soundPrefs: {} }, DEFAULTS);
+    expect(d.collections).toEqual({ favorites: [], recents: [], scenes: [], dockPaths: [] });
+  });
+
+  it("keeps valid favourites, scenes and dock, and drops the garbage", () => {
+    const d = sanitizePersistedData(
+      {
+        collections: {
+          favorites: ["a.mp3", 4, "a.mp3"],
+          recents: "nope",
+          scenes: [{ id: "scene-1", name: "Tavern", paths: ["a.mp3"] }, { id: 3 }],
+          dockPaths: ["b.mp3"],
+        },
+      },
+      DEFAULTS,
+    );
+    expect(d.collections).toEqual({
+      favorites: ["a.mp3"],
+      recents: [],
+      scenes: [{ id: "scene-1", name: "Tavern", paths: ["a.mp3"] }],
+      dockPaths: ["b.mp3"],
+    });
+  });
+});
+
+describe("schema 2: backup and unknown keys", () => {
+  it("asks for a backup of a file from an older schema that holds data", () => {
+    expect(needsBackup({ schemaVersion: 1, settings: { masterVolume: 0.5 } })).toBe(true);
+    expect(needsBackup({ settings: {} })).toBe(true);
+  });
+
+  it("asks for no backup for a current, empty or unusable file", () => {
+    expect(needsBackup({ schemaVersion: SCHEMA_VERSION, settings: {} })).toBe(false);
+    expect(needsBackup({ schemaVersion: 99 })).toBe(false);
+    expect(needsBackup({})).toBe(false);
+    expect(needsBackup(null)).toBe(false);
+    expect(needsBackup("text")).toBe(false);
+  });
+
+  it("keeps the top-level keys it does not know, written back as they were", () => {
+    const raw = {
+      schemaVersion: SCHEMA_VERSION,
+      settings: { ...DEFAULTS },
+      soundPrefs: {},
+      playlistPrefs: {},
+      durations: {},
+      collections: { favorites: [], recents: [], scenes: [], dockPaths: [] },
+      futureFeature: { enabled: true },
+    };
+    const loaded = sanitizePersistedData(raw, DEFAULTS);
+    expect(loaded.unknownKeys).toEqual({ futureFeature: { enabled: true } });
+    const written = toPersistedObject(loaded);
+    expect(written.futureFeature).toEqual({ enabled: true });
+    expect(deepEqual(raw, written)).toBe(true);
+  });
+
+  it("never keeps a dangerous key", () => {
+    const raw: unknown = JSON.parse('{"__proto__": {"x": 1}, "constructor": 2, "ok": 3}');
+    expect(sanitizePersistedData(raw, DEFAULTS).unknownKeys).toEqual({ ok: 3 });
   });
 });

@@ -79,11 +79,15 @@ function matches(text: string, needle: string): boolean {
   return text.toLowerCase().includes(needle);
 }
 
-function filterNode(node: FolderNode, needle: string): FolderNode | null {
+type ExtraText = (file: TreeFile) => string;
+
+function filterNode(node: FolderNode, needle: string, extra?: ExtraText): FolderNode | null {
   const children = node.children
-    .map((child) => filterNode(child, needle))
+    .map((child) => filterNode(child, needle, extra))
     .filter((child): child is FolderNode => child !== null);
-  const matchingFiles = node.files.filter((file) => matches(file.name, needle));
+  const matchingFiles = node.files.filter(
+    (file) => matches(file.name, needle) || (extra !== undefined && matches(extra(file), needle)),
+  );
   const nameMatches = matches(node.name, needle);
 
   if (matchingFiles.length > 0) return { ...node, files: matchingFiles, children };
@@ -99,16 +103,26 @@ function filterNode(node: FolderNode, needle: string): FolderNode | null {
  * Filters the tree by file name or folder name (case insensitive).
  * Matching sounds come first: a folder with matching sounds shows only those
  * sounds. A folder that matches by its own name alone is shown in full.
+ * `extraText` adds text a sound is found by, such as the names of its tags.
  */
-export function filterTree(tree: readonly FolderNode[], query: string): FolderNode[] {
+export function filterTree(
+  tree: readonly FolderNode[],
+  query: string,
+  extraText?: ExtraText,
+): FolderNode[] {
   const needle = query.trim().toLowerCase();
   if (needle === "") return [...tree];
   return tree
-    .map((node) => filterNode(node, needle))
+    .map((node) => filterNode(node, needle, extraText))
     .filter((node): node is FolderNode => node !== null);
 }
 
 /** Paths of every folder of a tree, to open them all while a search is active. */
 export function folderPaths(tree: readonly FolderNode[]): string[] {
   return tree.flatMap((node) => [node.path, ...folderPaths(node.children)]);
+}
+
+/** Every sound of the tree, folder by folder (used by lists that are not nested). */
+export function treeFiles(tree: readonly FolderNode[]): TreeFile[] {
+  return tree.flatMap((node) => [...node.files, ...treeFiles(node.children)]);
 }

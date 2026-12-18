@@ -7,7 +7,25 @@
  * are clamped; empty preference entries are dropped.
  */
 
-export const SCHEMA_VERSION = 1;
+import { sanitizeCollections, type Collections } from "./collections";
+import { keepKnownTags, sanitizeTags } from "./soundTags";
+
+/**
+ * 2: tags, collections and the cleanup of the per-sound fields. A file written by
+ * an older version is copied to data.json.bak once, before it is rewritten.
+ */
+export const SCHEMA_VERSION = 2;
+
+/** Top-level keys this version writes itself; any other key of the file is kept as it is. */
+const KNOWN_TOP_KEYS = new Set([
+  "schemaVersion",
+  "settings",
+  "soundPrefs",
+  "playlistPrefs",
+  "durations",
+  "collections",
+  "unknownKeys",
+]);
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -21,9 +39,10 @@ const ENUMS: Record<string, readonly string[]> = {
 
 const RANGES: Record<string, readonly [number, number]> = {
   masterVolume: [0, 1],
-  ambienceVolume: [0, 1],
+  duckLevel: [0, 1],
   defaultFadeInMs: [0, Number.POSITIVE_INFINITY],
   defaultFadeOutMs: [0, Number.POSITIVE_INFINITY],
+  stopAllFadeOutMs: [0, Number.POSITIVE_INFINITY],
   mediaElementThresholdMB: [0, Number.POSITIVE_INFINITY],
   maxAudioCacheMB: [0, Number.POSITIVE_INFINITY],
   tileHeightPx: [1, Number.POSITIVE_INFINITY],
@@ -68,6 +87,8 @@ export function mergeWithDefaults<T extends object>(defaults: T, raw: unknown): 
 }
 
 function mergeValue(key: string, def: unknown, value: unknown): unknown {
+  // Tag definitions are objects: they have their own reader.
+  if (key === "soundTags") return sanitizeTags(value);
   if (value === undefined) return clone(def);
 
   if (Array.isArray(def)) {
@@ -113,15 +134,12 @@ function sanitizeStringRecord(value: Record<string, unknown>): Record<string, st
   return out;
 }
 
-type FieldKind = "boolean" | "volume" | "nonNegative" | "numberList";
+type FieldKind = "boolean" | "volume" | "nonNegative" | "stringList";
 
 const SOUND_FIELDS: Record<string, FieldKind> = {
   loop: "boolean",
   volume: "volume",
-  fadeInMs: "nonNegative",
-  fadeOutMs: "nonNegative",
-  crossfadeMs: "nonNegative",
-  loopDelaySeconds: "numberList",
+  tags: "stringList",
 };
 
 const PLAYLIST_FIELDS: Record<string, FieldKind> = {
@@ -141,10 +159,12 @@ function sanitizeField(kind: FieldKind, value: unknown): unknown {
       return isFiniteNumber(value) ? clamp(value, [0, 1]) : undefined;
     case "nonNegative":
       return isFiniteNumber(value) ? Math.max(0, value) : undefined;
-    case "numberList":
-      return Array.isArray(value)
-        ? (value as unknown[]).map((n) => Number(n)).filter((n) => Number.isFinite(n) && n >= 0)
-        : undefined;
+    case "stringList": {
+      if (!Array.isArray(value)) return undefined;
+      const ids = value.filter((v): v is string => typeof v === "string" && v !== "");
+      const unique = ids.filter((v, i) => ids.indexOf(v) === i);
+      return unique.length > 0 ? unique : undefined;
+    }
   }
 }
 
@@ -210,6 +230,24 @@ export interface SanitizedData<S, SP extends object, PP extends object, D extend
   soundPrefs: Record<string, SP>;
   playlistPrefs: Record<string, PP>;
   durations: Record<string, D>;
+  collections: Collections;
+  /** Top-level keys written by another version: kept untouched so a downgrade loses nothing. */
+  unknownKeys: Record<string, unknown>;
+}
+
+/** True when the file comes from an older schema and holds data worth a copy before the rewrite. */
+export function needsBackup(raw: unknown): boolean {
+  if (!isRecord(raw) || Object.keys(raw).length === 0) return false;
+  const version = isFiniteNumber(raw.schemaVersion) ? raw.schemaVersion : 0;
+  return version < SCHEMA_VERSION;
+}
+
+/** The object written to data.json: the sanitized sections plus the keys this version does not know. */
+export function toPersistedObject<S, SP extends object, PP extends object, D extends DurationLike>(
+  data: SanitizedData<S, SP, PP, D>,
+): Record<string, unknown> {
+  const { unknownKeys, ...known } = data;
+  return { ...unknownKeys, ...known };
 }
 
 /** Turns whatever `loadData()` returned into a complete, valid data set. */
@@ -222,14 +260,25 @@ export function sanitizePersistedData<
   const source = isRecord(raw) ? raw : {};
   const previous = isFiniteNumber(source.schemaVersion) ? source.schemaVersion : 0;
 
+  const settings = mergeWithDefaults(defaultSettings, source.settings);
+  const tags = sanitizeTags((settings as { soundTags?: unknown }).soundTags);
+  const unknownKeys: Record<string, unknown> = {};
+  for (const key of Object.keys(source)) {
+    if (!KNOWN_TOP_KEYS.has(key) && !FORBIDDEN_KEYS.has(key)) unknownKeys[key] = source[key];
+  }
+
   return {
     schemaVersion: Math.max(previous, SCHEMA_VERSION),
-    settings: mergeWithDefaults(defaultSettings, source.settings),
-    soundPrefs: sanitizeSoundPrefs<SP>(source.soundPrefs),
+    settings,
+    // A sound only keeps the tags that exist.
+    soundPrefs: keepKnownTags(sanitizeSoundPrefs<SP & { tags?: string[] }>(source.soundPrefs), tags),
     playlistPrefs: sanitizePlaylistPrefs<PP>(source.playlistPrefs),
     durations: sanitizeDurations<D>(source.durations),
+    collections: sanitizeCollections(source.collections),
+    unknownKeys,
   };
 }
+
 /** Structural equality that ignores key order (used to detect real corrections). */
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;

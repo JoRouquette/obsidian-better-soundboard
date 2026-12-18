@@ -8,6 +8,9 @@ import {
   type SettingDefinitionItem,
 } from "obsidian";
 import type BetterSoundboardPlugin from "./main";
+import type { SoundTag } from "./util/soundTags";
+import { TagsManagerModal } from "./ui/TagsManagerModal";
+import { SoundTaggingModal } from "./ui/SoundTaggingModal";
 
 type DistributiveOmit<T, K extends PropertyKey> =
   T extends unknown ? Omit<T, K> : never;
@@ -44,11 +47,19 @@ export interface SoundboardSettings {
   extensions: string[];
   defaultFadeInMs: number;
   defaultFadeOutMs: number;
+  stopAllFadeOutMs: number;
   allowOverlap: boolean;
   exclusivePlayback: boolean;
   masterVolume: number;
+  /** Share of the master volume kept while the duck button is on. */
+  duckLevel: number;
   mediaElementThresholdMB: number; // 0 disables MediaElement playback
-  ambienceVolume: number; // global ambience multiplier 0..1
+  /** Tags created by the user: each one has a type and a volume. */
+  soundTags: SoundTag[];
+  /** Starting an ambience from the sidebar stops the other ambiences. */
+  replaceAmbience: boolean;
+  /** The sounds under an "Ambience" folder received the Ambience tag (done once). */
+  ambienceFoldersMigrated: boolean;
   simpleView: boolean; // global default: true = simple list
   folderViewModes: Record<string, "grid" | "simple">; // folderPath -> mode
   tileSizingMode: TileSizingMode; // fixed height or aspect ratio based sizing
@@ -84,11 +95,15 @@ export const DEFAULT_SETTINGS: SoundboardSettings = {
   extensions: ["mp3", "ogg", "wav", "m4a", "flac"],
   defaultFadeInMs: 3000,
   defaultFadeOutMs: 3000,
+  stopAllFadeOutMs: 400,
   allowOverlap: true,
   exclusivePlayback: false,
   masterVolume: 1,
+  duckLevel: 0.3,
   mediaElementThresholdMB: 25,
-  ambienceVolume: 1,
+  soundTags: [],
+  replaceAmbience: true,
+  ambienceFoldersMigrated: false,
   simpleView: false,
   folderViewModes: {},
   tileSizingMode: "fixed-height",
@@ -249,6 +264,12 @@ export class SoundboardSettingTab extends PluginSettingTab {
             { type: "number", min: 0, step: 1 },
           ),
           this.control(
+            "Stop all fade out (ms)",
+            "stopAllFadeOutMs",
+            { type: "number", min: 0, step: 1 },
+            "Fade out of the Stop all button, kept short so that it cuts the sounds quickly.",
+          ),
+          this.control(
             "Allow retrigger overlap",
             "allowOverlap",
             { type: "toggle" },
@@ -264,6 +285,12 @@ export class SoundboardSettingTab extends PluginSettingTab {
             "Master volume",
             "masterVolume",
             { type: "slider", min: 0, max: 1, step: 0.01 },
+          ),
+          this.control(
+            "Duck level",
+            "duckLevel",
+            { type: "slider", min: 0, max: 1, step: 0.01 },
+            "Share of the master volume kept while the duck button of the sidebar is on.",
           ),
           this.control(
             "Threshold for faster large-file audio playback (mb)",
@@ -282,6 +309,40 @@ export class SoundboardSettingTab extends PluginSettingTab {
             "iosLockscreenCompatibilityMode",
             { type: "toggle" },
             "This can help if sounds become silent after screen lock. Applies to newly started sounds.",
+          ),
+        ],
+      },
+      {
+        type: "group",
+        heading: "Tags",
+        items: [
+          this.renderSetting(
+            "Manage tags",
+            "Create the tags: each has a type (ambience, music or effect) and a volume.",
+            (setting) => {
+              setting.addButton((button) =>
+                button.setButtonText("Manage tags").onClick(() => {
+                  new TagsManagerModal(this.app, this.plugin).open();
+                }),
+              );
+            },
+          ),
+          this.renderSetting(
+            "Tag the sounds",
+            "Give each sound its tags. The first tag of a sound is its main tag and sets how it behaves. You can also right click a sound in the sidebar.",
+            (setting) => {
+              setting.addButton((button) =>
+                button.setButtonText("Tag the sounds").onClick(() => {
+                  new SoundTaggingModal(this.app, this.plugin).open();
+                }),
+              );
+            },
+          ),
+          this.control(
+            "Replace the other ambiences",
+            "replaceAmbience",
+            { type: "toggle" },
+            "Starting an ambience from the sidebar fades out the other ambiences. Music and effects are left alone.",
           ),
         ],
       },
@@ -345,7 +406,8 @@ export class SoundboardSettingTab extends PluginSettingTab {
 
     switch (key) {
       case "masterVolume":
-        this.plugin.engine?.setMasterVolume(this.plugin.settings.masterVolume);
+      case "duckLevel":
+        this.plugin.applyMasterVolume();
         break;
       case "mediaElementThresholdMB":
         this.plugin.engine?.setMediaElementThresholdMB(
@@ -635,6 +697,19 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
+      .setName("Stop all fade out (ms)")
+      .setDesc("Fade out of the Stop all button, kept short so that it cuts the sounds quickly.")
+      .addText((ti) =>
+        ti
+          .setValue(String(this.plugin.settings.stopAllFadeOutMs))
+          .onChange((v) => {
+            const n = Number(v);
+            if (!Number.isNaN(n)) this.plugin.settings.stopAllFadeOutMs = n;
+            void this.plugin.saveSettings();
+          }),
+      );
+
+    new Setting(containerEl)
       .setName("Allow retrigger overlap")
       .setDesc(
         "Allow the same sound to play multiple times at once. Disable this to prevent stacking the same file by repeated clicks.",
@@ -668,7 +743,21 @@ export class SoundboardSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.masterVolume)
           .onChange((v) => {
             this.plugin.settings.masterVolume = v;
-            this.plugin.engine?.setMasterVolume(v);
+            this.plugin.applyMasterVolume();
+            this.plugin.requestSave();
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName("Duck level")
+      .setDesc("Share of the master volume kept while the duck button of the sidebar is on.")
+      .addSlider((s) =>
+        s
+          .setLimits(0, 1, 0.01)
+          .setValue(this.plugin.settings.duckLevel)
+          .onChange((v) => {
+            this.plugin.settings.duckLevel = v;
+            this.plugin.applyMasterVolume();
             this.plugin.requestSave();
           }),
       );
@@ -718,6 +807,41 @@ export class SoundboardSettingTab extends PluginSettingTab {
             this.plugin.engine?.setIOSLockscreenCompatibilityMode(v);
             void this.plugin.saveSettings();
           }),
+      );
+
+    // Tags
+    new Setting(containerEl).setName("Tags").setHeading();
+
+    new Setting(containerEl)
+      .setName("Manage tags")
+      .setDesc("Create the tags: each has a type (ambience, music or effect) and a volume.")
+      .addButton((button) =>
+        button.setButtonText("Manage tags").onClick(() => {
+          new TagsManagerModal(this.app, this.plugin).open();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName("Tag the sounds")
+      .setDesc(
+        "Give each sound its tags. The first tag of a sound is its main tag and sets how it behaves. You can also right click a sound in the sidebar.",
+      )
+      .addButton((button) =>
+        button.setButtonText("Tag the sounds").onClick(() => {
+          new SoundTaggingModal(this.app, this.plugin).open();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName("Replace the other ambiences")
+      .setDesc(
+        "Starting an ambience from the sidebar fades out the other ambiences. Music and effects are left alone.",
+      )
+      .addToggle((tg) =>
+        tg.setValue(this.plugin.settings.replaceAmbience).onChange((v) => {
+          this.plugin.settings.replaceAmbience = v;
+          void this.plugin.saveSettings();
+        }),
       );
 
     // Appearance

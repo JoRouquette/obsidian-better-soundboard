@@ -1,6 +1,6 @@
 import { setIcon } from "obsidian";
 import { SliderRegistry } from "../../util/sliderRegistry";
-import { toggleAction, type DockEntry } from "../../util/dockState";
+import { loopAppliesNow, toggleAction, type DockEntry } from "../../util/dockState";
 
 export interface DockHandlers {
   onToggle(path: string): void;
@@ -8,12 +8,15 @@ export interface DockHandlers {
   onVolume(path: string, volume: number, source: HTMLInputElement): void;
   onClose(path: string): void;
   onClear(): void;
+  /** Saves the sounds of the dock as a scene. */
+  onSaveScene(): void;
 }
 
 /** Sounds started from the list, with their own controls. */
 export class Dock {
   private readonly sliders = new SliderRegistry<HTMLInputElement>();
   private adjusting = false;
+  private locked = false;
   private pending?: readonly DockEntry[];
 
   constructor(
@@ -36,11 +39,19 @@ export class Dock {
 
     const header = this.host.createDiv({ cls: "bsb-sb-dock-header" });
     header.createSpan({ cls: "bsb-sb-label", text: "Playing" });
-    const clear = header.createEl("button", {
+    const actions = header.createDiv({ cls: "bsb-sb-dock-actions" });
+    const scene = actions.createEl("button", {
+      cls: "bsb-sb-btn bsb-sb-dock-scene",
+      text: "Save as scene",
+      attr: { type: "button", "aria-label": "Save the dock as a scene" },
+    });
+    scene.onclick = () => this.handlers.onSaveScene();
+    const clear = actions.createEl("button", {
       cls: "bsb-sb-btn bsb-sb-dock-clear",
       text: "Clear",
       attr: { type: "button", "aria-label": "Clear the dock" },
     });
+    clear.disabled = this.locked;
     clear.onclick = () => this.handlers.onClear();
 
     const list = this.host.createDiv({ cls: "bsb-sb-dock-list" });
@@ -48,8 +59,21 @@ export class Dock {
     this.host.scrollTop = scrollTop;
   }
 
+  /** While locked, Clear and Close are off. */
+  setLocked(locked: boolean): void {
+    this.locked = locked;
+  }
+
   setVolume(path: string, volume: number, source?: HTMLInputElement): void {
     this.sliders.sync(path, volume, source);
+  }
+
+  /** Writes the remaining time of a row, or clears it with an empty text. */
+  setRemaining(path: string, text: string): void {
+    for (const el of Array.from(this.host.querySelectorAll<HTMLElement>(".bsb-sb-dock-remaining"))) {
+      if (el.dataset.path !== path) continue;
+      if (el.getText() !== text) el.setText(text);
+    }
   }
 
   clear(): void {
@@ -61,7 +85,21 @@ export class Dock {
   private renderRow(list: HTMLElement, entry: DockEntry): void {
     const row = list.createDiv({ cls: `bsb-sb-dock-row is-${entry.state}` });
 
-    row.createSpan({ cls: "bsb-sb-dock-name", text: entry.name, attr: { title: entry.name } });
+    const title = row.createDiv({ cls: "bsb-sb-dock-title" });
+    title.createSpan({ cls: "bsb-sb-dock-name", text: entry.name, attr: { title: entry.name } });
+    if (entry.instances > 1) {
+      title.createSpan({
+        cls: "bsb-sb-dock-count",
+        text: `×${entry.instances}`,
+        attr: { title: `Plays ${entry.instances} times at once` },
+      });
+    }
+
+    const remaining = title.createSpan({
+      cls: "bsb-sb-dock-remaining",
+      attr: { title: "Time left" },
+    });
+    remaining.dataset.path = entry.path;
 
     const controls = row.createDiv({ cls: "bsb-sb-dock-controls" });
 
@@ -80,7 +118,9 @@ export class Dock {
       cls: entry.loop ? "bsb-sb-icon-btn is-active" : "bsb-sb-icon-btn",
       attr: {
         type: "button",
-        "aria-label": "Loop, applies the next time the sound starts",
+        "aria-label": loopAppliesNow(entry)
+          ? "Loop"
+          : "Loop, applies when the sound plays again",
         "aria-pressed": String(entry.loop),
       },
     });
@@ -111,6 +151,7 @@ export class Dock {
       attr: { type: "button", "aria-label": "Close" },
     });
     setIcon(close, "x");
+    close.disabled = this.locked;
     close.onclick = () => this.handlers.onClose(entry.path);
   }
 }
