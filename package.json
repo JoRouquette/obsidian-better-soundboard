@@ -12,6 +12,7 @@
     "lint": "eslint . --ext .ts",
     "lint:fix": "eslint . --ext .ts --fix",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "release:dry": "semantic-release --dry-run --no-ci",
     "prepare": "husky"
   },
@@ -27,6 +28,7 @@
     "@types/node": "^20.11.0",
     "@typescript-eslint/eslint-plugin": "^8.48.1",
     "@typescript-eslint/parser": "^8.48.1",
+    "@vitest/coverage-v8": "5.1.2",
     "conventional-changelog-conventionalcommits": "^9.0.0",
     "esbuild": "^0.28.0",
     "eslint": "^9.39.2",
