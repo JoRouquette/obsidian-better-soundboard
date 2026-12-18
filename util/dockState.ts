@@ -12,6 +12,8 @@ export interface DockEntry {
   loop: boolean;
   /** Linear volume between 0 and 1. */
   volume: number;
+  /** Playbacks of the sound that are running or paused: an effect can overlap itself. */
+  instances: number;
 }
 
 export interface DockEngineEvent {
@@ -63,6 +65,7 @@ export function addEntry(
       state: "playing",
       loop: added.loop ?? false,
       volume: clampVolume(added.volume ?? 1),
+      instances: 1,
     },
   ];
 }
@@ -131,4 +134,28 @@ export function toggleAction(entry: DockEntry): DockToggleAction {
   if (entry.state === "playing") return "pause";
   if (entry.state === "paused") return "resume";
   return "restart";
+}
+
+/**
+ * Applies an engine event with the number of playbacks of the sound that are
+ * left once the event happened. A stop with other playbacks still running
+ * leaves the row as it is: only a sound with no playback left is stopped.
+ */
+export function applyEventWithInstances(
+  entries: readonly DockEntry[],
+  event: DockEngineEvent,
+  remaining: number,
+  allPaused = false,
+): DockEntry[] {
+  if (!hasEntry(entries, event.filePath)) return [...entries];
+  const count = Math.max(0, Math.floor(Number.isFinite(remaining) ? remaining : 0));
+  // A stop with other playbacks left: the row shows what those do (all paused, or playing).
+  const next =
+    event.type === "stop" && count > 0
+      ? update(entries, event.filePath, (entry) => ({
+          ...entry,
+          state: allPaused ? "paused" : "playing",
+        }))
+      : applyEvent(entries, event);
+  return update(next, event.filePath, (entry) => ({ ...entry, instances: count }));
 }

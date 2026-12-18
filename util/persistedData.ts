@@ -7,6 +7,8 @@
  * are clamped; empty preference entries are dropped.
  */
 
+import { keepKnownTags, sanitizeTags } from "./soundTags";
+
 export const SCHEMA_VERSION = 1;
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -22,7 +24,6 @@ const ENUMS: Record<string, readonly string[]> = {
 const RANGES: Record<string, readonly [number, number]> = {
   masterVolume: [0, 1],
   duckLevel: [0, 1],
-  ambienceVolume: [0, 1],
   defaultFadeInMs: [0, Number.POSITIVE_INFINITY],
   defaultFadeOutMs: [0, Number.POSITIVE_INFINITY],
   stopAllFadeOutMs: [0, Number.POSITIVE_INFINITY],
@@ -70,6 +71,8 @@ export function mergeWithDefaults<T extends object>(defaults: T, raw: unknown): 
 }
 
 function mergeValue(key: string, def: unknown, value: unknown): unknown {
+  // Tag definitions are objects: they have their own reader.
+  if (key === "soundTags") return sanitizeTags(value);
   if (value === undefined) return clone(def);
 
   if (Array.isArray(def)) {
@@ -115,11 +118,12 @@ function sanitizeStringRecord(value: Record<string, unknown>): Record<string, st
   return out;
 }
 
-type FieldKind = "boolean" | "volume" | "nonNegative";
+type FieldKind = "boolean" | "volume" | "nonNegative" | "stringList";
 
 const SOUND_FIELDS: Record<string, FieldKind> = {
   loop: "boolean",
   volume: "volume",
+  tags: "stringList",
 };
 
 const PLAYLIST_FIELDS: Record<string, FieldKind> = {
@@ -139,6 +143,12 @@ function sanitizeField(kind: FieldKind, value: unknown): unknown {
       return isFiniteNumber(value) ? clamp(value, [0, 1]) : undefined;
     case "nonNegative":
       return isFiniteNumber(value) ? Math.max(0, value) : undefined;
+    case "stringList": {
+      if (!Array.isArray(value)) return undefined;
+      const ids = value.filter((v): v is string => typeof v === "string" && v !== "");
+      const unique = ids.filter((v, i) => ids.indexOf(v) === i);
+      return unique.length > 0 ? unique : undefined;
+    }
   }
 }
 
@@ -216,10 +226,14 @@ export function sanitizePersistedData<
   const source = isRecord(raw) ? raw : {};
   const previous = isFiniteNumber(source.schemaVersion) ? source.schemaVersion : 0;
 
+  const settings = mergeWithDefaults(defaultSettings, source.settings);
+  const tags = sanitizeTags((settings as { soundTags?: unknown }).soundTags);
+
   return {
     schemaVersion: Math.max(previous, SCHEMA_VERSION),
-    settings: mergeWithDefaults(defaultSettings, source.settings),
-    soundPrefs: sanitizeSoundPrefs<SP>(source.soundPrefs),
+    settings,
+    // A sound only keeps the tags that exist.
+    soundPrefs: keepKnownTags(sanitizeSoundPrefs<SP & { tags?: string[] }>(source.soundPrefs), tags),
     playlistPrefs: sanitizePlaylistPrefs<PP>(source.playlistPrefs),
     durations: sanitizeDurations<D>(source.durations),
   };

@@ -4,6 +4,7 @@ import {
   filterTree,
   folderPaths,
   sortFiles,
+  treeFiles,
   type TreeFile,
   type TreeSource,
 } from "../util/libraryTree";
@@ -146,5 +147,18 @@ describe("libraryTree", () => {
     const result = filterTree(tree, "tavern");
     expect(result[0].files.map((x) => x.name)).toEqual(["door.mp3"]);
     expect(result[0].children[0].files.map((x) => x.name)).toEqual(["punch.mp3"]);
+  });
+});
+
+describe("treeFiles", () => {
+  it("lists every sound of the tree, nested folders included", () => {
+    const paths = treeFiles(buildTree(source, "asc")).map((file) => file.path);
+    expect(paths).toContain("Sounds/Battle/sword.mp3");
+    expect(paths).toContain("Sounds/Battle/Arrow.mp3");
+    expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it("is empty for an empty tree", () => {
+    expect(treeFiles([])).toEqual([]);
   });
 });

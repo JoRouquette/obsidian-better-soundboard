@@ -618,7 +618,7 @@
 
 .bsb-sb .bsb-sb-file.is-docked {
   opacity: 0.45;
-  pointer-events: none;
+  cursor: not-allowed;
 }
 
 .bsb-sb .bsb-sb-dock {
@@ -652,7 +652,55 @@
   opacity: 0.6;
 }
 
+.bsb-sb .bsb-sb-dock-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-4-2);
+  min-width: 0;
+}
+
 .bsb-sb .bsb-sb-dock-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bsb-sb .bsb-sb-dock-count {
+  flex: 0 0 auto;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+/* Mix band: one volume per tag, folded by default. */
+.bsb-sb .bsb-sb-mix.is-empty {
+  display: none;
+}
+
+.bsb-sb .bsb-sb-mix-title {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.bsb-sb .bsb-sb-mix-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+}
+
+.bsb-sb .bsb-sb-mix-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-height: 44px;
+}
+
+.bsb-sb .bsb-sb-mix-row .bsb-sb-label {
+  flex: 0 0 30%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

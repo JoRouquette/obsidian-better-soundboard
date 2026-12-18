@@ -8,6 +8,9 @@ import {
   type SettingDefinitionItem,
 } from "obsidian";
 import type BetterSoundboardPlugin from "./main";
+import type { SoundTag } from "./util/soundTags";
+import { TagsManagerModal } from "./ui/TagsManagerModal";
+import { SoundTaggingModal } from "./ui/SoundTaggingModal";
 
 type DistributiveOmit<T, K extends PropertyKey> =
   T extends unknown ? Omit<T, K> : never;
@@ -51,7 +54,10 @@ export interface SoundboardSettings {
   /** Share of the master volume kept while the duck button is on. */
   duckLevel: number;
   mediaElementThresholdMB: number; // 0 disables MediaElement playback
-  ambienceVolume: number; // global ambience multiplier 0..1
+  /** Tags created by the user: each one has a type and a volume. */
+  soundTags: SoundTag[];
+  /** Starting an ambience from the sidebar stops the other ambiences. */
+  replaceAmbience: boolean;
   simpleView: boolean; // global default: true = simple list
   folderViewModes: Record<string, "grid" | "simple">; // folderPath -> mode
   tileSizingMode: TileSizingMode; // fixed height or aspect ratio based sizing
@@ -93,7 +99,8 @@ export const DEFAULT_SETTINGS: SoundboardSettings = {
   masterVolume: 1,
   duckLevel: 0.3,
   mediaElementThresholdMB: 25,
-  ambienceVolume: 1,
+  soundTags: [],
+  replaceAmbience: true,
   simpleView: false,
   folderViewModes: {},
   tileSizingMode: "fixed-height",
@@ -299,6 +306,40 @@ export class SoundboardSettingTab extends PluginSettingTab {
             "iosLockscreenCompatibilityMode",
             { type: "toggle" },
             "This can help if sounds become silent after screen lock. Applies to newly started sounds.",
+          ),
+        ],
+      },
+      {
+        type: "group",
+        heading: "Tags",
+        items: [
+          this.renderSetting(
+            "Manage tags",
+            "Create the tags: each has a type (ambience, music or effect) and a volume.",
+            (setting) => {
+              setting.addButton((button) =>
+                button.setButtonText("Manage tags").onClick(() => {
+                  new TagsManagerModal(this.app, this.plugin).open();
+                }),
+              );
+            },
+          ),
+          this.renderSetting(
+            "Tag the sounds",
+            "Give each sound its tags. The first tag of a sound is its main tag and sets how it behaves. You can also right click a sound in the sidebar.",
+            (setting) => {
+              setting.addButton((button) =>
+                button.setButtonText("Tag the sounds").onClick(() => {
+                  new SoundTaggingModal(this.app, this.plugin).open();
+                }),
+              );
+            },
+          ),
+          this.control(
+            "Replace the other ambiences",
+            "replaceAmbience",
+            { type: "toggle" },
+            "Starting an ambience from the sidebar fades out the other ambiences. Music and effects are left alone.",
           ),
         ],
       },
@@ -763,6 +804,41 @@ export class SoundboardSettingTab extends PluginSettingTab {
             this.plugin.engine?.setIOSLockscreenCompatibilityMode(v);
             void this.plugin.saveSettings();
           }),
+      );
+
+    // Tags
+    new Setting(containerEl).setName("Tags").setHeading();
+
+    new Setting(containerEl)
+      .setName("Manage tags")
+      .setDesc("Create the tags: each has a type (ambience, music or effect) and a volume.")
+      .addButton((button) =>
+        button.setButtonText("Manage tags").onClick(() => {
+          new TagsManagerModal(this.app, this.plugin).open();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName("Tag the sounds")
+      .setDesc(
+        "Give each sound its tags. The first tag of a sound is its main tag and sets how it behaves. You can also right click a sound in the sidebar.",
+      )
+      .addButton((button) =>
+        button.setButtonText("Tag the sounds").onClick(() => {
+          new SoundTaggingModal(this.app, this.plugin).open();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName("Replace the other ambiences")
+      .setDesc(
+        "Starting an ambience from the sidebar fades out the other ambiences. Music and effects are left alone.",
+      )
+      .addToggle((tg) =>
+        tg.setValue(this.plugin.settings.replaceAmbience).onChange((v) => {
+          this.plugin.settings.replaceAmbience = v;
+          void this.plugin.saveSettings();
+        }),
       );
 
     // Appearance

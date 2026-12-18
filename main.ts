@@ -46,10 +46,21 @@ import { isSettingPathAffected, renameKeys } from "./util/prefKeys";
 import { RescanFilterConfig, VaultChangeKind, shouldRescanForChange } from "./util/rescanFilter";
 import { JsonPlaylistEditorModal } from "./ui/JsonPlaylistEditorModal";
 import { NoteButtonDesignerModal } from "./ui/NoteButtonDesignerModal";
+import {
+  categoryOf,
+  effectiveVolume,
+  keepKnownTags,
+  principalTag,
+  setTagVolume,
+  type SoundTag,
+  type TagType,
+} from "./util/soundTags";
 
 interface SoundPrefs {
   loop?: boolean;
   volume?: number;
+  /** Ids of the tags of the sound; the first one is the main tag. */
+  tags?: string[];
 }
 
 interface PlaylistPrefs {
@@ -927,7 +938,7 @@ export default class BetterSoundboardPlugin extends Plugin {
   // ===== Loop defaults (Ambience auto-loop) =====
 
   getDefaultLoopForPath(path: string): boolean {
-    return this.isAmbiencePath(path);
+    return this.getCategoryForPath(path) === "ambience";
   }
 
   getEffectiveLoopForPath(path: string): boolean {
@@ -1191,23 +1202,93 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   // ===== Ambience + volume helpers =====
 
-  isAmbiencePath(path: string): boolean {
-    const parts = path.toLowerCase().split("/");
-    return parts.includes("ambience");
+  /** Tags created in the settings. */
+  getSoundTags(): readonly SoundTag[] {
+    return this.settings.soundTags;
+  }
+
+  /** Ids of the tags of a sound, the main tag first. */
+  getTagIdsForPath(path: string): readonly string[] {
+    return this.soundPrefs[this.getPreferenceKey(path)]?.tags ?? [];
+  }
+
+  /** The type of the main tag decides the behaviour; no tag means an effect. */
+  getCategoryForPath(path: string): TagType {
+    return categoryOf(this.getTagIdsForPath(path), this.settings.soundTags);
   }
 
   /** Fade in of a single sound: ambiences fade in, the others start at once. */
   getFadeInMsForPath(path: string): number {
-    return startFadeInMs(this.isAmbiencePath(path), this.settings);
+    return startFadeInMs(this.getCategoryForPath(path) === "ambience", this.settings);
+  }
+
+  /** Volume sent to the engine: the volume of the sound times the volume of its main tag. */
+  getEffectiveVolumeForPath(path: string, rawVolume?: number): number {
+    const raw = rawVolume ?? this.soundPrefs[this.getPreferenceKey(path)]?.volume ?? 1;
+    return effectiveVolume(raw, this.getTagIdsForPath(path), this.settings.soundTags);
   }
 
   /**
-   * Apply an effective volume (0..1) for all currently playing instances
-   * of a given path, taking the global ambience volume into account.
+   * Apply a volume (0..1) of the sound to every playing instance of the path;
+   * the volume of the main tag is applied on top.
    */
   applyEffectiveVolumeForSingle(path: string, rawVolume: number) {
-    const v = Math.max(0, Math.min(1, rawVolume));
-    this.engine.setVolumeForPath(path, v);
+    this.engine.setVolumeForPath(path, this.getEffectiveVolumeForPath(path, rawVolume));
+  }
+
+  /** Replaces the tag definitions and drops the removed tags from every sound. */
+  setSoundTags(tags: SoundTag[]): void {
+    const tagged = this.playingPathsWhere((tagIds) => tagIds.length > 0);
+    this.settings.soundTags = tags;
+    this.soundPrefs = keepKnownTags(this.soundPrefs, tags);
+    this.reapplyTagVolumes(tagged);
+    this.refreshTagViews();
+    this.requestSave();
+  }
+
+  /** Sets the tags of one sound; an empty list removes the field. */
+  setTagIdsForPath(path: string, ids: readonly string[]): void {
+    const pref = this.getSoundPref(path);
+    if (ids.length > 0) pref.tags = [...ids];
+    else delete pref.tags;
+    this.setSoundPref(path, pref);
+    this.reapplyTagVolumes([path]);
+    this.refreshTagViews();
+    this.requestSave();
+  }
+
+  /** Called by the sliders of the Mix band. */
+  setTagVolumeFromSlider(tagId: string, volume: number): void {
+    this.settings.soundTags = setTagVolume(this.settings.soundTags, tagId, volume);
+    this.reapplyTagVolumes(
+      this.playingPathsWhere(
+        (tagIds) => principalTag(tagIds, this.settings.soundTags)?.id === tagId,
+      ),
+    );
+    this.requestSave();
+  }
+
+  /** Playing sounds whose tags satisfy the test; playlist tracks have no tags and never match. */
+  private playingPathsWhere(test: (tagIds: readonly string[]) => boolean): string[] {
+    return (this.engine?.getPlayingFilePaths() ?? []).filter((path) =>
+      test(this.getTagIdsForPath(path)),
+    );
+  }
+
+  /** Sends the volume again to the given sounds only, so other volumes and fades are left alone. */
+  private reapplyTagVolumes(paths: readonly string[]): void {
+    const playing = new Set(this.engine?.getPlayingFilePaths() ?? []);
+    for (const path of paths) {
+      if (playing.has(path)) this.engine.setVolumeForPath(path, this.getEffectiveVolumeForPath(path));
+    }
+  }
+
+  /** Redraws the Mix band, the tiles and the dock of every sidebar. */
+  refreshTagViews(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
+      const view = leaf.view;
+      if (view instanceof SidebarView) view.refreshTags();
+    }
   }
 
   // ===== Simple view (grid vs list) =====
@@ -1424,8 +1505,7 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   async playFromQuickPicker(file: LibraryFile) {
     const path = file.path;
-    const pref = this.getSoundPref(path);
-    const effective = pref.volume ?? 1;
+    const effective = this.getEffectiveVolumeForPath(path);
     const fadeInMs = this.getFadeInMsForPath(path);
 
     if (!(await this.prepareBeforeStartingSingle(file))) {
@@ -2182,8 +2262,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       return;
     }
 
-    const pref = this.getSoundPref(path);
-    const effective = pref.volume ?? 1;
+    const effective = this.getEffectiveVolumeForPath(path);
 
     const playing = new Set(this.engine.getPlayingFilePaths());
 

@@ -5,6 +5,7 @@ import type { LibraryFile } from "../../util/externalFiles";
 import {
   addEntry,
   applyEvent,
+  applyEventWithInstances,
   clearEntries,
   closeEntry,
   hasEntry,
@@ -21,18 +22,22 @@ import { TopBar } from "./TopBar";
 import { globalPauseAction, isBlockedByLock, type PauseAction } from "../../util/globalControls";
 import { FolderList } from "./FolderList";
 import { Dock } from "./Dock";
+import { TagsModal } from "./TagsModal";
+import { ambiencesToReplace } from "../../util/soundTags";
 
 export const VIEW_TYPE_BSB_SOUNDBOARD = "bsb-soundboard-view";
 
 interface SidebarState extends Record<string, unknown> {
   expanded?: string[];
   order?: SortOrder;
+  mixOpen?: boolean;
 }
 
 /** The sidebar: top controls, folder list and dock. */
 export default class SidebarView extends ItemView {
   private expanded: string[] = [];
   private order: SortOrder = "asc";
+  private mixOpen = false;
   private query = "";
   private dock: DockEntry[] = [];
   private shownPause?: PauseAction;
@@ -67,7 +72,7 @@ export default class SidebarView extends ItemView {
   }
 
   getState(): SidebarState {
-    return { expanded: [...this.expanded], order: this.order };
+    return { expanded: [...this.expanded], order: this.order, mixOpen: this.mixOpen };
   }
 
   async setState(state: unknown): Promise<void> {
@@ -75,6 +80,7 @@ export default class SidebarView extends ItemView {
       state && typeof state === "object" ? (state as Record<string, unknown>) : {};
     this.expanded = parseExpanded(raw.expanded);
     this.order = raw.order === "desc" ? "desc" : "asc";
+    this.mixOpen = raw.mixOpen === true;
     this.topBar?.setOrder(this.order);
     this.renderList();
     await Promise.resolve();
@@ -97,6 +103,12 @@ export default class SidebarView extends ItemView {
           loop: this.plugin.getEffectiveLoopForPath(path),
           volume: this.plugin.getSoundPref(path).volume ?? 1,
         });
+        this.dock = applyEventWithInstances(
+          this.dock,
+          { type: "start", filePath: path },
+          this.plugin.engine.getPathInstanceCount(path),
+          this.plugin.engine.getPathPlaybackState(path) === "paused",
+        );
       }
     }
     this.renderDock();
@@ -104,7 +116,13 @@ export default class SidebarView extends ItemView {
     this.unsubEngine = this.plugin.engine.on((event) => {
       this.refreshGlobalControls();
       if (!hasEntry(this.dock, event.filePath)) return;
-      this.dock = applyEvent(this.dock, event);
+      // An effect can overlap itself: the row follows the playbacks that are left.
+      this.dock = applyEventWithInstances(
+        this.dock,
+        event,
+        this.plugin.engine.getPathInstanceCount(event.filePath),
+        this.plugin.engine.getPathPlaybackState(event.filePath) === "paused",
+      );
       this.renderDock();
     });
     await Promise.resolve();
@@ -136,6 +154,13 @@ export default class SidebarView extends ItemView {
   syncVolumeSlider(path: string, volume: number, source?: HTMLInputElement): void {
     this.dock = setVolume(this.dock, path, volume);
     this.dockView?.setVolume(path, volume, source);
+  }
+
+  /** Called by the plugin when the tags or the tags of a sound change. */
+  refreshTags(): void {
+    this.topBar?.setMix(this.plugin.getSoundTags());
+    this.renderList();
+    this.renderDock();
   }
 
   /** Brings the pause and duck buttons in line with the engine. */
@@ -199,6 +224,12 @@ export default class SidebarView extends ItemView {
           this.query = query;
           this.renderList();
         },
+        onMixVolume: (tagId, volume) => this.plugin.setTagVolumeFromSlider(tagId, volume),
+        onMixToggle: (open) => {
+          if (open === this.mixOpen) return;
+          this.mixOpen = open;
+          this.app.workspace.requestSaveLayout();
+        },
         onToggleSort: () => {
           this.order = this.order === "asc" ? "desc" : "asc";
           this.topBar?.setOrder(this.order);
@@ -213,6 +244,8 @@ export default class SidebarView extends ItemView {
         locked,
         query: this.query,
         order: this.order,
+        mixOpen: this.mixOpen,
+        tags: this.plugin.getSoundTags(),
       },
     );
 
@@ -223,6 +256,10 @@ export default class SidebarView extends ItemView {
         this.app.workspace.requestSaveLayout();
       },
       onPick: (file) => this.run(this.pick(file)),
+      onMenu: (file) => {
+        const name = this.filesByPath.get(file.path)?.basename ?? file.name;
+        new TagsModal(this.app, this.plugin, file.path, name).open();
+      },
     });
 
     const dockEl = contentEl.createDiv({ cls: "bsb-sb-dock" });
@@ -255,14 +292,19 @@ export default class SidebarView extends ItemView {
     this.folderList.render(tree, {
       expanded: this.expanded,
       forceOpen: searching,
-      isDocked: (path) => hasEntry(this.dock, path),
+      isDocked: (path) => this.isGreyedOut(path),
       emptyText: searching ? "No matching sound or folder." : "No sound found.",
     });
   }
 
   private renderDock(): void {
     this.dockView?.render(this.dock);
-    this.folderList?.refreshDocked((path) => hasEntry(this.dock, path));
+    this.folderList?.refreshDocked((path) => this.isGreyedOut(path));
+  }
+
+  /** A music or an ambience already in the dock cannot start twice; an effect always can. */
+  private isGreyedOut(path: string): boolean {
+    return hasEntry(this.dock, path) && this.plugin.getCategoryForPath(path) !== "effect";
   }
 
   // ===== Actions =====
@@ -282,10 +324,30 @@ export default class SidebarView extends ItemView {
     return this.plugin.getFadeInMsForPath(path);
   }
 
-  /** Marks an entry as stopped when its sound did not start. */
+  /**
+   * Marks an entry as stopped when its sound did not start. An effect that
+   * still plays from an earlier click keeps its row.
+   */
   private markNotStarted(path: string): void {
+    if (this.plugin.engine.getPathInstanceCount(path) > 0) return;
     this.dock = applyEvent(this.dock, { type: "stop", filePath: path, reason: "stopped" });
     this.renderDock();
+  }
+
+  /** The other ambiences leave when an ambience starts: they fade out as the new one fades in. */
+  private replaceOtherAmbiences(startedPath: string): void {
+    const plugin = this.plugin;
+    if (!plugin.settings.replaceAmbience) return;
+    const running = plugin.engine
+      .getPlayingFilePaths()
+      .map((path) => ({ path, state: "playing" }));
+    const leaving = ambiencesToReplace(running, startedPath, (path) =>
+      plugin.getCategoryForPath(path),
+    );
+    for (const path of leaving) {
+      const other = this.filesByPath.get(path);
+      if (other) this.run(plugin.engine.stopByFile(other, this.fadeOutMs()));
+    }
   }
 
   /**
@@ -294,18 +356,23 @@ export default class SidebarView extends ItemView {
    */
   private async startFile(file: LibraryFile): Promise<boolean> {
     const plugin = this.plugin;
-    if (this.starting.has(file.path)) return false;
-    this.starting.add(file.path);
+    // An effect can start again while it plays: only the others wait for their loading.
+    const guarded = plugin.getCategoryForPath(file.path) !== "effect";
+    if (guarded) {
+      if (this.starting.has(file.path)) return false;
+      this.starting.add(file.path);
+    }
     try {
       if (!(await plugin.prepareBeforeStartingSingle(file))) return false;
-      const pref = plugin.getSoundPref(file.path);
       await plugin.engine.play(file, {
-        volume: pref.volume ?? 1,
+        volume: plugin.getEffectiveVolumeForPath(file.path),
         loop: this.dock.find((e) => e.path === file.path)?.loop ?? plugin.getEffectiveLoopForPath(file.path),
         fadeInMs: this.fadeInMs(file.path),
       });
       // Stop all pressed while the sound was loading: the engine drops it without an event.
       if (plugin.engine.getPathPlaybackState(file.path) === "none") return false;
+      // The other ambiences leave only once this one really plays.
+      this.replaceOtherAmbiences(file.path);
       // The loop button may have been pressed while the sound was still loading.
       const row = this.dock.find((e) => e.path === file.path);
       if (row) plugin.engine.setLoopByFile(file, row.loop);
@@ -315,13 +382,14 @@ export default class SidebarView extends ItemView {
       new Notice(`Could not play ${file.basename}.`);
       return false;
     } finally {
-      this.starting.delete(file.path);
+      if (guarded) this.starting.delete(file.path);
     }
   }
 
   private async pick(treeFile: TreeFile): Promise<void> {
     const file = this.filesByPath.get(treeFile.path);
-    if (!file || hasEntry(this.dock, file.path)) return;
+    if (!file) return;
+    if (this.isGreyedOut(file.path)) return;
     const pref = this.plugin.getSoundPref(file.path);
     this.dock = addEntry(this.dock, {
       path: file.path,
