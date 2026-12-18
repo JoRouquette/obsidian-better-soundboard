@@ -1,3 +1,22 @@
+## [3.0.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/2.1.1...3.0.0) (2026-12-18)
+
+### ⚠ BREAKING CHANGES
+
+* **ui:** the sidebar is rewritten. Grid tiles, the ambience
+slider, the reload button, the JSON playlist editor, per sound
+settings and folder selectors are no longer in the sidebar.
+
+### Features
+
+* **ui:** add folder expansion module with tests ([7ee7373](https://github.com/JoRouquette/obsidian-better-soundboard/commit/7ee7373da68098329457fe962e468d0874b73514))
+* **ui:** add library tree module with search and sort ([fccdac9](https://github.com/JoRouquette/obsidian-better-soundboard/commit/fccdac929bf4265e183c0318440d3975c80d3dbb))
+* **ui:** add pure dock state module with tests ([192f6f7](https://github.com/JoRouquette/obsidian-better-soundboard/commit/192f6f742aae440935859fbfbddb39277f5466f0))
+* **ui:** replace the sidebar with a folder list, search and dock ([d981642](https://github.com/JoRouquette/obsidian-better-soundboard/commit/d98164205305ce7e32d3846780c4eae4fc502ca7))
+
+### Bug Fixes
+
+* **ui:** apply the branch review findings ([75bc490](https://github.com/JoRouquette/obsidian-better-soundboard/commit/75bc4909a5c341ecacda69177bfdf832558828d6))
+
 ## [2.1.1](https://github.com/JoRouquette/obsidian-better-soundboard/compare/2.1.0...2.1.1) (2026-12-17)
 
 ### Bug Fixes
