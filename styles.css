@@ -711,3 +711,36 @@
   align-items: center;
   gap: var(--size-4-1);
 }
+
+/* Favourites, recents and scenes, above the folders. */
+.bsb-sb .bsb-sb-shortcuts.is-empty {
+  display: none;
+}
+
+.bsb-sb .bsb-sb-shortcuts {
+  margin-bottom: var(--size-4-2);
+  padding-bottom: var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.bsb-sb .bsb-sb-file-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+}
+
+.bsb-sb .bsb-sb-file-row .bsb-sb-file {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+.bsb-sb .bsb-sb-star {
+  flex: 0 0 auto;
+}
+
+.bsb-sb .bsb-sb-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+}

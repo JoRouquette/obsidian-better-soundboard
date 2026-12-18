@@ -1,5 +1,6 @@
 import { Modal, Setting, type App } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
+import { isFavorite } from "../../util/collections";
 import { makePrincipalId, principalTag, toggleTagId } from "../../util/soundTags";
 
 /** Ticks the tags of one sound; the main tag decides its behaviour. */
@@ -27,6 +28,15 @@ export class TagsModal extends Modal {
   private render(): void {
     const { contentEl } = this;
     contentEl.empty();
+
+    new Setting(contentEl).setName("Favorite").addToggle((toggle) =>
+      toggle
+        .setValue(isFavorite(this.plugin.getCollections().favorites, this.path))
+        .onChange((value) => {
+          if (value === isFavorite(this.plugin.getCollections().favorites, this.path)) return;
+          this.plugin.toggleFavoritePath(this.path);
+        }),
+    );
 
     const tags = this.plugin.getSoundTags();
     if (tags.length === 0) {
