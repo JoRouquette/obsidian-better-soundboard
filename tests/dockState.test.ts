@@ -7,6 +7,7 @@ import {
   closeEntry,
   hasEntry,
   loopAppliesNow,
+  renameEntries,
   setLoop,
   setVolume,
   toggleAction,
@@ -171,5 +172,47 @@ describe("applyEventWithInstances", () => {
     const before = one();
     applyEventWithInstances(before, { type: "start", filePath: "a.mp3" }, 3);
     expect(before[0]?.instances).toBe(1);
+  });
+});
+
+describe("renameEntries", () => {
+  it("moves the row of a renamed sound and updates its name", () => {
+    const entries = addEntry([], { path: "Fx/storm.mp3", name: "storm", volume: 0.4 });
+    const next = renameEntries(entries, "Fx/storm.mp3", "Fx/thunder.ogg", false);
+    expect(next).toEqual([{ ...entries[0], path: "Fx/thunder.ogg", name: "thunder" }]);
+  });
+
+  it("moves every row below a renamed folder", () => {
+    const entries = addEntry(
+      addEntry([], { path: "Fx/a.mp3", name: "a" }),
+      { path: "Fx/sub/b.mp3", name: "b" },
+    );
+    const next = renameEntries(entries, "Fx", "Sounds", true);
+    expect(next.map((e) => e.path)).toEqual(["Sounds/a.mp3", "Sounds/sub/b.mp3"]);
+  });
+
+  it("does not touch a similarly named sibling or a file when a folder is not meant", () => {
+    const entries = addEntry([], { path: "Fx2/a.mp3", name: "a" });
+    expect(renameEntries(entries, "Fx", "Sounds", true)).toEqual(entries);
+    const file = addEntry([], { path: "Fx/a.mp3", name: "a" });
+    expect(renameEntries(file, "Fx", "Sounds", false)).toEqual(file);
+  });
+
+  it("drops a row that would duplicate an existing one and never mutates its input", () => {
+    const entries = addEntry(
+      addEntry([], { path: "a.mp3", name: "a" }),
+      { path: "b.mp3", name: "b" },
+    );
+    const snapshot: DockEntry[] = structuredClone(entries);
+    const next = renameEntries(entries, "a.mp3", "b.mp3", false);
+    expect(next.map((e) => e.path)).toEqual(["b.mp3"]);
+    expect(entries).toEqual(snapshot);
+  });
+
+  it("returns a copy when nothing is renamed", () => {
+    const entries = one();
+    const next = renameEntries(entries, "a.mp3", "a.mp3", false);
+    expect(next).toEqual(entries);
+    expect(next).not.toBe(entries);
   });
 });

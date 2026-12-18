@@ -41,6 +41,9 @@ export type PlaybackEvent =
       id: string;
     };
 
+/** Time taken to reach a new volume while a sound plays, to avoid a click. */
+const VOLUME_RAMP_SECONDS = 0.04;
+
 type WindowWithWebAudio = Window & { webkitAudioContext?: typeof AudioContext };
 
 interface PlaybackRecordBase {
@@ -55,6 +58,8 @@ interface PlaybackRecordBase {
   loopTimer: number | null;
   /** Fade out of a pause that has not ended yet. */
   pauseFade?: PendingFade;
+  /** Fading out before a stop: a volume change must not bring the sound back. */
+  leaving?: boolean;
 }
 
 interface GainPlaybackRecordBase extends PlaybackRecordBase {
@@ -1022,10 +1027,14 @@ export class AudioEngine {
       }
 
       if (!this.ctx) continue;
+      rec.lastVolume = v;
+      // A sound fading out (pause or stop) keeps its fade: a resume goes back up to lastVolume.
+      if (rec.leaving || rec.pauseFade?.active) continue;
+      // Short ramp from the current gain: no jump, and a fade in goes on towards the new volume.
       const now = this.ctx.currentTime;
       rec.gain.gain.cancelScheduledValues(now);
-      rec.gain.gain.setValueAtTime(v, now);
-      rec.lastVolume = v;
+      rec.gain.gain.setValueAtTime(rec.gain.gain.value, now);
+      rec.gain.gain.linearRampToValueAtTime(v, now + VOLUME_RAMP_SECONDS);
     }
   }
 
@@ -1407,11 +1416,14 @@ export class AudioEngine {
     }
 
     const fadeOut = fadeOutMs / 1000;
+    // Already fading out to a stop: a second stop with a fade waits for the first one.
+    if (fadeOut > 0 && rec.leaving) return Promise.resolve();
 
     return new Promise<void>((resolve) => {
       const n = ctx.currentTime;
 
       if (fadeOut > 0) {
+        rec.leaving = true;
         rec.gain.gain.cancelScheduledValues(n);
         const cur = rec.gain.gain.value;
         rec.gain.gain.setValueAtTime(cur, n);

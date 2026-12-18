@@ -3,11 +3,13 @@ import {
   SCHEMA_VERSION,
   deepEqual,
   mergeWithDefaults,
+  needsBackup,
   pruneEmptyEntries,
   sanitizeDurations,
   sanitizePersistedData,
   sanitizePlaylistPrefs,
   sanitizeSoundPrefs,
+  toPersistedObject,
 } from "../util/persistedData";
 
 const DEFAULTS = {
@@ -233,7 +235,7 @@ describe("deepEqual and stability", () => {
       durations: {},
       collections: { favorites: [], recents: [], scenes: [], dockPaths: [] },
     };
-    expect(deepEqual(raw, sanitizePersistedData(raw, DEFAULTS))).toBe(true);
+    expect(deepEqual(raw, toPersistedObject(sanitizePersistedData(raw, DEFAULTS)))).toBe(true);
   });
 
   it("sanitizing is idempotent", () => {
@@ -317,5 +319,42 @@ describe("collections in data.json", () => {
       scenes: [{ id: "scene-1", name: "Tavern", paths: ["a.mp3"] }],
       dockPaths: ["b.mp3"],
     });
+  });
+});
+
+describe("schema 2: backup and unknown keys", () => {
+  it("asks for a backup of a file from an older schema that holds data", () => {
+    expect(needsBackup({ schemaVersion: 1, settings: { masterVolume: 0.5 } })).toBe(true);
+    expect(needsBackup({ settings: {} })).toBe(true);
+  });
+
+  it("asks for no backup for a current, empty or unusable file", () => {
+    expect(needsBackup({ schemaVersion: SCHEMA_VERSION, settings: {} })).toBe(false);
+    expect(needsBackup({ schemaVersion: 99 })).toBe(false);
+    expect(needsBackup({})).toBe(false);
+    expect(needsBackup(null)).toBe(false);
+    expect(needsBackup("text")).toBe(false);
+  });
+
+  it("keeps the top-level keys it does not know, written back as they were", () => {
+    const raw = {
+      schemaVersion: SCHEMA_VERSION,
+      settings: { ...DEFAULTS },
+      soundPrefs: {},
+      playlistPrefs: {},
+      durations: {},
+      collections: { favorites: [], recents: [], scenes: [], dockPaths: [] },
+      futureFeature: { enabled: true },
+    };
+    const loaded = sanitizePersistedData(raw, DEFAULTS);
+    expect(loaded.unknownKeys).toEqual({ futureFeature: { enabled: true } });
+    const written = toPersistedObject(loaded);
+    expect(written.futureFeature).toEqual({ enabled: true });
+    expect(deepEqual(raw, written)).toBe(true);
+  });
+
+  it("never keeps a dangerous key", () => {
+    const raw: unknown = JSON.parse('{"__proto__": {"x": 1}, "constructor": 2, "ok": 3}');
+    expect(sanitizePersistedData(raw, DEFAULTS).unknownKeys).toEqual({ ok: 3 });
   });
 });

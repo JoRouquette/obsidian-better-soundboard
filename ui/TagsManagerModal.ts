@@ -22,6 +22,8 @@ const TYPE_LABELS: Record<TagType, string> = {
 export class TagsManagerModal extends Modal {
   private newName = "";
   private newType: TagType = "effect";
+  /** The tag whose trash button was clicked once: a second click deletes it. */
+  private confirmDeleteId: string | null = null;
 
   constructor(
     app: App,
@@ -117,11 +119,22 @@ export class TagsManagerModal extends Modal {
     setting.addExtraButton((button) =>
       button
         .setIcon("trash")
-        .setTooltip("Delete the tag; its sounds lose it")
+        .setTooltip(
+          this.confirmDeleteId === tag.id
+            ? "Click again to delete the tag; its sounds lose it"
+            : "Delete the tag; its sounds lose it",
+        )
         .onClick(() => {
+          if (this.confirmDeleteId !== tag.id) {
+            this.confirmDeleteId = tag.id;
+            this.render();
+            return;
+          }
+          this.confirmDeleteId = null;
           this.plugin.setSoundTags(removeTag(this.tags(), tag.id));
           this.render();
         }),
     );
+    if (this.confirmDeleteId === tag.id) setting.settingEl.addClass("mod-warning");
   }
 }

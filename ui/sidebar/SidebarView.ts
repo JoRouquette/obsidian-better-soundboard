@@ -8,6 +8,7 @@ import {
   applyEventWithInstances,
   clearEntries,
   closeEntry,
+  renameEntries,
   hasEntry,
   setLoop,
   setVolume,
@@ -23,7 +24,7 @@ import { globalPauseAction, isBlockedByLock, type PauseAction } from "../../util
 import { FolderList } from "./FolderList";
 import { Dock } from "./Dock";
 import { TagsModal } from "./TagsModal";
-import { ambiencesToLeave, ambiencesToReplace, tagNamesOf } from "../../util/soundTags";
+import { ambiencesToLeave, principalTag, tagNamesOf } from "../../util/soundTags";
 import { nextRandom } from "../../util/randomPick";
 import { formatRemaining, remainingSeconds } from "../../util/remainingTime";
 import { Shortcuts, type ShortcutSection } from "./Shortcuts";
@@ -108,6 +109,7 @@ export default class SidebarView extends ItemView {
     this.mixOpen = raw.mixOpen === true;
     this.sections = parseExpanded(raw.sections);
     this.topBar?.setOrder(this.order);
+    this.topBar?.setMixOpen(this.mixOpen);
     this.renderList();
     await Promise.resolve();
   }
@@ -246,7 +248,7 @@ export default class SidebarView extends ItemView {
           if (isBlockedByLock("stop-all", this.plugin.isLocked())) return;
           this.run(this.plugin.stopAllPlayback());
         },
-        onTogglePause: () => this.run(this.plugin.togglePauseAll()),
+        onTogglePause: () => this.run(this.plugin.togglePauseAll(true)),
         onToggleDuck: () => {
           this.plugin.toggleDuck();
         },
@@ -409,8 +411,10 @@ export default class SidebarView extends ItemView {
   // ===== Random =====
 
   private pathsWithTag(tagId: string): string[] {
-    return [...this.filesByPath.keys()].filter((path) =>
-      this.plugin.getTagIdsForPath(path).includes(tagId),
+    // Same scope as the slider of the tag: the sounds whose main tag it is.
+    const tags = this.plugin.getSoundTags();
+    return [...this.filesByPath.keys()].filter(
+      (path) => principalTag(this.plugin.getTagIdsForPath(path), tags)?.id === tagId,
     );
   }
 
@@ -514,22 +518,6 @@ export default class SidebarView extends ItemView {
     this.renderDock();
   }
 
-  /** The other ambiences leave when an ambience starts: they fade out as the new one fades in. */
-  private replaceOtherAmbiences(startedPath: string): void {
-    const plugin = this.plugin;
-    if (!plugin.settings.replaceAmbience) return;
-    const running = plugin.engine
-      .getPlayingFilePaths()
-      .map((path) => ({ path, state: "playing" }));
-    const leaving = ambiencesToReplace(running, startedPath, (path) =>
-      plugin.getCategoryForPath(path),
-    );
-    for (const path of leaving) {
-      const other = this.filesByPath.get(path);
-      if (other) this.run(plugin.engine.stopByFile(other, this.fadeOutMs()));
-    }
-  }
-
   /**
    * Starts a sound with its saved settings. Returns false when nothing plays:
    * stop all pressed meanwhile, or the engine failed.
@@ -556,7 +544,7 @@ export default class SidebarView extends ItemView {
       // Stop all pressed while the sound was loading: the engine drops it without an event.
       if (plugin.engine.getPathPlaybackState(file.path) === "none") return false;
       // The other ambiences leave only once this one really plays.
-      if (replaceAmbiences) this.replaceOtherAmbiences(file.path);
+      if (replaceAmbiences) plugin.replaceOtherAmbiences(file.path);
       // The loop button may have been pressed while the sound was still loading.
       const row = this.dock.find((e) => e.path === file.path);
       if (row) plugin.engine.setLoopByFile(file, row.loop);
@@ -572,6 +560,33 @@ export default class SidebarView extends ItemView {
 
   private async pick(treeFile: TreeFile): Promise<void> {
     await this.pickPath(treeFile.path);
+  }
+
+  /** A sound started from outside the list (Quick play): same rules, and a row in the dock. */
+  async playPath(path: string): Promise<boolean> {
+    const file = this.filesByPath.get(path);
+    // Unknown to this view (root file, JSON playlist track, library not loaded): the caller plays it.
+    if (!file) return false;
+    if (this.isGreyedOut(path)) {
+      new Notice(`Better Soundboard: ${file.basename} is already in the dock, use its row.`);
+      return true;
+    }
+    await this.pickPath(path);
+    return true;
+  }
+
+  /** A sound of the dock was renamed or moved in the vault: its row follows the file. */
+  renameDockPath(oldPath: string, newPath: string, isFolder: boolean): void {
+    // A row that plays keeps its path: the engine knows the sound under the old one.
+    const next = this.dock.flatMap((entry) =>
+      entry.state === "playing" || entry.state === "paused"
+        ? [entry]
+        : renameEntries([entry], oldPath, newPath, isFolder),
+    );
+    if (JSON.stringify(next) === JSON.stringify(this.dock)) return;
+    this.dock = next;
+    this.renderDock();
+    this.saveDock();
   }
 
 
@@ -621,7 +636,10 @@ export default class SidebarView extends ItemView {
     if (missing > 0) new Notice(`Scene ${scene.name}: ${missing} sound(s) not found, skipped.`);
 
     // With exclusive playback the scene cuts the other sounds once, then its own sounds start together.
-    if (plugin.settings.exclusivePlayback) {
+    // The lock keeps every playing sound: nothing is cut implicitly.
+    if (plugin.isLocked()) {
+      // The scene only adds its sounds.
+    } else if (plugin.settings.exclusivePlayback) {
       await plugin.engine.stopAll(plugin.settings.defaultFadeOutMs);
     } else if (plugin.settings.replaceAmbience) {
       // An ambience still loading is not in the engine yet: the dock rows count too.
@@ -633,6 +651,10 @@ export default class SidebarView extends ItemView {
         const other = this.filesByPath.get(path);
         if (other) this.run(plugin.engine.stopByFile(other, this.fadeOutMs()));
       }
+    }
+    const paused = paths.filter((path) => this.dock.some((e) => e.path === path && e.state === "paused"));
+    if (paused.length > 0) {
+      new Notice(`Scene ${scene.name}: ${paused.length} sound(s) stay paused, resume them with Pause.`);
     }
     await Promise.allSettled(paths.map((path) => this.playForScene(path)));
   }
