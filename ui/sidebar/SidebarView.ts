@@ -23,7 +23,9 @@ import { globalPauseAction, isBlockedByLock, type PauseAction } from "../../util
 import { FolderList } from "./FolderList";
 import { Dock } from "./Dock";
 import { TagsModal } from "./TagsModal";
-import { ambiencesToLeave, ambiencesToReplace } from "../../util/soundTags";
+import { ambiencesToLeave, ambiencesToReplace, tagNamesOf } from "../../util/soundTags";
+import { nextRandom } from "../../util/randomPick";
+import { formatRemaining, remainingSeconds } from "../../util/remainingTime";
 import { Shortcuts, type ShortcutSection } from "./Shortcuts";
 import { SceneNameModal } from "./SceneNameModal";
 import {
@@ -61,6 +63,8 @@ export default class SidebarView extends ItemView {
   private library?: LibraryModel;
   private filesByPath = new Map<string, LibraryFile>();
   private readonly starting = new Set<string>();
+  /** What the dice already played, per folder or tag. Kept while the view is open. */
+  private readonly randomMemory = new Map<string, string[]>();
 
   private topBar?: TopBar;
   private shortcuts?: Shortcuts;
@@ -135,6 +139,9 @@ export default class SidebarView extends ItemView {
     }
     this.restoreDock();
     this.renderDock();
+
+    // The remaining time of the rows that play follows the engine once a second.
+    this.registerInterval(window.setInterval(() => this.updateRemaining(), 1000));
 
     this.unsubEngine = this.plugin.engine.on((event) => {
       this.refreshGlobalControls();
@@ -256,6 +263,7 @@ export default class SidebarView extends ItemView {
           this.renderList();
         },
         onMixVolume: (tagId, volume) => this.plugin.setTagVolumeFromSlider(tagId, volume),
+        onMixRandom: (tagId) => this.playRandom(`tag:${tagId}`, this.pathsWithTag(tagId)),
         onMixToggle: (open) => {
           if (open === this.mixOpen) return;
           this.mixOpen = open;
@@ -293,6 +301,11 @@ export default class SidebarView extends ItemView {
     });
     this.folderList = new FolderList(listEl.createDiv({ cls: "bsb-sb-folders" }), {
       onFavorite: (path) => this.plugin.toggleFavoritePath(path),
+      onRandom: (scope, files) =>
+        this.playRandom(
+          scope,
+          files.map((file) => file.path),
+        ),
       onToggle: (path, open) => {
         this.expanded = setFolderOpen(this.expanded, path, open);
         this.app.workspace.requestSaveLayout();
@@ -330,7 +343,11 @@ export default class SidebarView extends ItemView {
 
   private renderList(): void {
     if (!this.folderList || !this.library) return;
-    const tree = filterTree(buildTree(this.library, this.order), this.query);
+    // A sound is found by its name or by the name of one of its tags.
+    const tags = this.plugin.getSoundTags();
+    const tree = filterTree(buildTree(this.library, this.order), this.query, (file) =>
+      tagNamesOf(this.plugin.getTagIdsForPath(file.path), tags),
+    );
     const searching = this.query.trim() !== "";
     this.folderList.render(tree, {
       expanded: this.expanded,
@@ -375,6 +392,62 @@ export default class SidebarView extends ItemView {
     this.dockView?.render(this.dock);
     this.folderList?.refreshDocked((path) => this.isGreyedOut(path));
     this.shortcuts?.refreshDocked((path) => this.isGreyedOut(path));
+    this.updateRemaining();
+  }
+
+  /** Time left of the rows that play or are paused and do not loop. */
+  private updateRemaining(): void {
+    if (!this.dockView) return;
+    for (const entry of this.dock) {
+      const running = entry.state === "playing" || entry.state === "paused";
+      const progress = running && !entry.loop ? this.plugin.engine.getPathProgress(entry.path) : null;
+      const left = progress ? remainingSeconds(progress.elapsedSeconds, progress.durationSeconds) : null;
+      this.dockView.setRemaining(entry.path, left === null ? "" : `-${formatRemaining(left)}`);
+    }
+  }
+
+  // ===== Random =====
+
+  private pathsWithTag(tagId: string): string[] {
+    return [...this.filesByPath.keys()].filter((path) =>
+      this.plugin.getTagIdsForPath(path).includes(tagId),
+    );
+  }
+
+  /**
+   * Plays one sound of the scope that did not play yet. A music or ambience that is
+   * in the dock cannot start again: it is skipped, but it stays in the memory.
+   */
+  private playRandom(scope: string, paths: readonly string[]): void {
+    const inLibrary = paths.filter((path) => this.filesByPath.has(path));
+    const memory = this.randomMemory.get(scope) ?? [];
+    const pick = nextRandom(
+      inLibrary,
+      memory,
+      Math.random,
+      inLibrary.filter((path) => this.isGreyedOut(path)),
+    );
+    if (!pick) {
+      new Notice(
+        inLibrary.length > 0
+          ? "Better Soundboard: everything here is already in the dock."
+          : "Better Soundboard: no sound to play here.",
+      );
+      return;
+    }
+    // Remembered at once, so two quick clicks do not draw the same sound;
+    // forgotten again when the sound did not start.
+    this.randomMemory.set(scope, pick.played);
+    this.run(
+      this.pickPath(pick.path).then((started) => {
+        if (started) return;
+        const current = this.randomMemory.get(scope) ?? [];
+        this.randomMemory.set(
+          scope,
+          current.filter((path) => path !== pick.path),
+        );
+      }),
+    );
   }
 
   /**
@@ -501,11 +574,12 @@ export default class SidebarView extends ItemView {
     await this.pickPath(treeFile.path);
   }
 
+
   /** A click on a sound of the list, of the favourites or of the recents. */
-  private async pickPath(path: string, fromShortcuts = false): Promise<void> {
+  private async pickPath(path: string, fromShortcuts = false): Promise<boolean> {
     const file = this.filesByPath.get(path);
-    if (!file) return;
-    if (this.isGreyedOut(file.path)) return;
+    if (!file) return false;
+    if (this.isGreyedOut(file.path)) return false;
     const pref = this.plugin.getSoundPref(file.path);
     this.dock = addEntry(this.dock, {
       path: file.path,
@@ -518,10 +592,11 @@ export default class SidebarView extends ItemView {
     const started = await this.startFile(file);
     if (!started) {
       this.markNotStarted(file.path);
-      return;
+      return false;
     }
     // A click on the recents or favourites must not move the list under the cursor.
     this.plugin.recordRecent(file.path, !fromShortcuts);
+    return true;
   }
 
   // ===== Scenes =====

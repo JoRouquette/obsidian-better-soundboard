@@ -15,6 +15,7 @@ import {
   sanitizeTags,
   setTagType,
   setTagVolume,
+  tagNamesOf,
   tagVolumeOf,
   toggleTagId,
   type SoundTag,
@@ -193,5 +194,17 @@ describe("ambiencesToLeave", () => {
 
   it("leaves every ambience alone when the scene has none", () => {
     expect(ambiencesToLeave(running, ["mus2", "fx1"], category)).toEqual([]);
+  });
+});
+
+describe("tagNamesOf", () => {
+  it("joins the names of the tags of a sound", () => {
+    expect(tagNamesOf(["b", "a"], TAGS)).toBe("Battle Rain");
+  });
+
+  it("skips unknown ids and copes with no ids", () => {
+    expect(tagNamesOf(["zzz", "c"], TAGS)).toBe("Door");
+    expect(tagNamesOf(undefined, TAGS)).toBe("");
+    expect(tagNamesOf([], TAGS)).toBe("");
   });
 });

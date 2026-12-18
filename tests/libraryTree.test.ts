@@ -162,3 +162,26 @@ describe("treeFiles", () => {
     expect(treeFiles([])).toEqual([]);
   });
 });
+
+describe("filterTree with extra text", () => {
+  const tree = buildTree(source, "asc");
+  const tags = (file: TreeFile) => (file.path.endsWith("sword.mp3") ? "Fight Metal" : "");
+
+  it("finds a sound by the extra text, case insensitive", () => {
+    const out = filterTree(tree, "metal", tags);
+    expect(treeFiles(out).map((file) => file.path)).toEqual(["Sounds/Battle/sword.mp3"]);
+  });
+
+  it("still finds a sound by its name", () => {
+    const out = filterTree(tree, "arrow", tags);
+    expect(treeFiles(out).map((file) => file.name)).toEqual(["Arrow.mp3"]);
+  });
+
+  it("finds nothing when neither the name nor the extra text matches", () => {
+    expect(filterTree(tree, "zzz", tags)).toEqual([]);
+  });
+
+  it("is the same as the plain search without extra text", () => {
+    expect(filterTree(tree, "arrow")).toEqual(filterTree(tree, "arrow", undefined));
+  });
+});

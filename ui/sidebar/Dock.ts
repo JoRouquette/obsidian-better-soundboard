@@ -68,6 +68,14 @@ export class Dock {
     this.sliders.sync(path, volume, source);
   }
 
+  /** Writes the remaining time of a row, or clears it with an empty text. */
+  setRemaining(path: string, text: string): void {
+    for (const el of Array.from(this.host.querySelectorAll<HTMLElement>(".bsb-sb-dock-remaining"))) {
+      if (el.dataset.path !== path) continue;
+      if (el.getText() !== text) el.setText(text);
+    }
+  }
+
   clear(): void {
     this.adjusting = false;
     this.pending = undefined;
@@ -86,6 +94,12 @@ export class Dock {
         attr: { title: `Plays ${entry.instances} times at once` },
       });
     }
+
+    const remaining = title.createSpan({
+      cls: "bsb-sb-dock-remaining",
+      attr: { title: "Time left" },
+    });
+    remaining.dataset.path = entry.path;
 
     const controls = row.createDiv({ cls: "bsb-sb-dock-controls" });
 

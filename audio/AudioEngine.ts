@@ -1072,6 +1072,48 @@ export class AudioEngine {
   }
 
   /**
+   * Progress of the first active playback of a path, for the remaining time of
+   * the dock. Read-only: it changes nothing. Null when the path does not play
+   * or when the length is not known (a stream, a file still loading).
+   */
+  getPathProgress(path: string): { elapsedSeconds: number; durationSeconds: number } | null {
+    // An effect can overlap itself: follow the one that plays, else the oldest.
+    let rec: PlaybackRecord | undefined;
+    for (const candidate of this.playing.values()) {
+      if (candidate.file.path !== path) continue;
+      if (!rec) rec = candidate;
+      if (candidate.state === "playing") {
+        rec = candidate;
+        break;
+      }
+    }
+    if (rec) {
+      let elapsed: number;
+      let duration: number;
+      // The end trim only cuts a sound that loops.
+      if (rec.kind === "buffer") {
+        const ctx = this.ctx;
+        duration = rec.buffer.duration - (rec.loop ? rec.loopEndTrimSeconds : 0);
+        elapsed =
+          rec.state === "playing" && rec.source && ctx
+            ? rec.offset + Math.max(0, ctx.currentTime - rec.startTime)
+            : rec.offset;
+      } else {
+        duration =
+          rec.element.duration -
+          (rec.kind === "media-direct" && rec.loop ? rec.loopEndTrimSeconds : 0);
+        elapsed = rec.element.currentTime;
+      }
+      if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(elapsed)) return null;
+      return {
+        elapsedSeconds: Math.min(duration, Math.max(0, elapsed)),
+        durationSeconds: duration,
+      };
+    }
+    return null;
+  }
+
+  /**
    * Called when the plugin unloads.
    */
   shutdown() {
