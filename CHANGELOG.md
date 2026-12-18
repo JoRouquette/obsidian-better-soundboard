@@ -1,3 +1,17 @@
+## [3.1.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/3.0.0...3.1.0) (2026-12-18)
+
+### Features
+
+* **ui:** add favorites, recents, scenes and a saved dock ([84737a3](https://github.com/JoRouquette/obsidian-better-soundboard/commit/84737a3226758d6cc7a1c29d0174ec7f6a4fa283))
+* **ui:** add global pause, volume duck and lock to the sidebar ([4b9c9b3](https://github.com/JoRouquette/obsidian-better-soundboard/commit/4b9c9b30bd197952e68c93e429106979276a8172))
+* **ui:** replace folder categories with tags and let effects overlap ([76de1dd](https://github.com/JoRouquette/obsidian-better-soundboard/commit/76de1dd64c7fecacedd7d077ec6f4c2c296d3725))
+* **ui:** search by tag, random sound without repeat and remaining time ([c3ccb6f](https://github.com/JoRouquette/obsidian-better-soundboard/commit/c3ccb6fb6c1bd4bbb69ce7bd90c641075429f25c))
+
+### Bug Fixes
+
+* **ui:** apply the dock loop at once, shorten the fades and drop dead sound settings ([58dcde1](https://github.com/JoRouquette/obsidian-better-soundboard/commit/58dcde1d1929562fd0607a841e3d46551c8217f1))
+* **ui:** keep user data on update and make the lock and Quick Play consistent ([efbe444](https://github.com/JoRouquette/obsidian-better-soundboard/commit/efbe4442a8604628147a528ad2e67f84a4b0edad))
+
 ## [3.0.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/2.1.1...3.0.0) (2026-12-18)
 
 ### ⚠ BREAKING CHANGES
