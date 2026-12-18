@@ -23,6 +23,8 @@ const REMOVED = [
   "getLoopDelaySecondsForPath",
   "crossfadeMs",
   "loopDelaySeconds",
+  "isAmbiencePath",
+  "ambienceVolume",
 ];
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 

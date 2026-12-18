@@ -243,3 +243,51 @@ describe("deepEqual and stability", () => {
     expect(deepEqual(once, sanitizePersistedData(once, DEFAULTS))).toBe(true);
   });
 });
+describe("tags in data.json", () => {
+  const WITH_TAGS = { ...DEFAULTS, soundTags: [] as unknown[], replaceAmbience: true };
+
+  it("reads tag definitions and drops invalid ones", () => {
+    const merged = mergeWithDefaults(WITH_TAGS, {
+      soundTags: [{ id: "a", name: "Rain", type: "ambience", volume: 0.5 }, { id: "", name: "x" }, 3],
+    });
+    expect(merged.soundTags).toEqual([{ id: "a", name: "Rain", type: "ambience", volume: 0.5 }]);
+    expect(mergeWithDefaults(WITH_TAGS, { soundTags: "nope" }).soundTags).toEqual([]);
+    expect(mergeWithDefaults(WITH_TAGS, {}).replaceAmbience).toBe(true);
+  });
+
+  it("keeps the tags of a sound as a clean list of strings", () => {
+    const prefs = sanitizeSoundPrefs({
+      one: { tags: ["a", "a", "b", 3, ""], volume: 0.5 },
+      two: { tags: "a" },
+      three: { tags: [] },
+    });
+    expect(prefs).toEqual({ one: { tags: ["a", "b"], volume: 0.5 } });
+  });
+
+  it("drops from the sounds the tags that no longer exist", () => {
+    const data = sanitizePersistedData(
+      {
+        settings: { soundTags: [{ id: "a", name: "Rain", type: "ambience", volume: 1 }] },
+        soundPrefs: {
+          one: { tags: ["gone", "a"] },
+          two: { tags: ["gone"], loop: true },
+        },
+      },
+      WITH_TAGS,
+    );
+    expect(data.soundPrefs).toEqual({ one: { tags: ["a"] }, two: { loop: true } });
+  });
+
+  it("loads an old data.json without tags and keeps everything else", () => {
+    const data = sanitizePersistedData(
+      {
+        settings: { masterVolume: 0.4, ambienceVolume: 0.7 },
+        soundPrefs: { one: { loop: true, volume: 0.5 } },
+      },
+      WITH_TAGS,
+    );
+    expect(data.settings.soundTags).toEqual([]);
+    expect(data.settings.masterVolume).toBe(0.4);
+    expect(data.soundPrefs).toEqual({ one: { loop: true, volume: 0.5 } });
+  });
+});

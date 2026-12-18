@@ -68,7 +68,15 @@ export class Dock {
   private renderRow(list: HTMLElement, entry: DockEntry): void {
     const row = list.createDiv({ cls: `bsb-sb-dock-row is-${entry.state}` });
 
-    row.createSpan({ cls: "bsb-sb-dock-name", text: entry.name, attr: { title: entry.name } });
+    const title = row.createDiv({ cls: "bsb-sb-dock-title" });
+    title.createSpan({ cls: "bsb-sb-dock-name", text: entry.name, attr: { title: entry.name } });
+    if (entry.instances > 1) {
+      title.createSpan({
+        cls: "bsb-sb-dock-count",
+        text: `×${entry.instances}`,
+        attr: { title: `Plays ${entry.instances} times at once` },
+      });
+    }
 
     const controls = row.createDiv({ cls: "bsb-sb-dock-controls" });
 

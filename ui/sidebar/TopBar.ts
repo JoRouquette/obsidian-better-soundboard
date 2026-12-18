@@ -1,6 +1,7 @@
 import { setIcon } from "obsidian";
 import type { PauseAction } from "../../util/globalControls";
 import type { SortOrder } from "../../util/libraryTree";
+import type { SoundTag } from "../../util/soundTags";
 
 export interface TopBarHandlers {
   onStopAll(): void;
@@ -10,6 +11,9 @@ export interface TopBarHandlers {
   onMasterChange(volume: number): void;
   onQueryChange(query: string): void;
   onToggleSort(): void;
+  /** A slider of the Mix band: the volume of every sound whose main tag is this one. */
+  onMixVolume(tagId: string, volume: number): void;
+  onMixToggle(open: boolean): void;
 }
 
 export interface TopBarInit {
@@ -19,6 +23,8 @@ export interface TopBarInit {
   locked: boolean;
   query: string;
   order: SortOrder;
+  mixOpen: boolean;
+  tags: readonly SoundTag[];
 }
 
 /** Top of the sidebar: global controls, master volume, view control, search and sort. */
@@ -28,8 +34,14 @@ export class TopBar {
   private readonly pauseBtn: HTMLButtonElement;
   private readonly lockBtn: HTMLButtonElement;
   private readonly duckBtn: HTMLButtonElement;
+  private readonly mixEl: HTMLDetailsElement;
+  private readonly mixBody: HTMLElement;
 
-  constructor(host: HTMLElement, handlers: TopBarHandlers, init: TopBarInit) {
+  constructor(
+    host: HTMLElement,
+    private readonly handlers: TopBarHandlers,
+    init: TopBarInit,
+  ) {
     const bar = host.createDiv({ cls: "bsb-sb-top" });
 
     const row = bar.createDiv({ cls: "bsb-sb-top-row" });
@@ -70,6 +82,14 @@ export class TopBar {
     });
     this.duckBtn.onclick = () => handlers.onToggleDuck();
 
+    // Mix band: one volume per tag, folded by default.
+    this.mixEl = bar.createEl("details", { cls: "bsb-sb-mix" });
+    this.mixEl.open = init.mixOpen;
+    this.mixEl.createEl("summary", { cls: "bsb-sb-mix-title", text: "Mix" });
+    this.mixBody = this.mixEl.createDiv({ cls: "bsb-sb-mix-body" });
+    this.mixEl.addEventListener("toggle", () => handlers.onMixToggle(this.mixEl.open));
+    this.setMix(init.tags);
+
     this.setPauseAction(init.pause);
     this.setDuck(init.duck);
     this.setLocked(init.locked);
@@ -101,6 +121,27 @@ export class TopBar {
     });
     this.sortBtn.onclick = () => handlers.onToggleSort();
     this.setOrder(init.order);
+  }
+
+  /** Rebuilds the sliders of the Mix band; the band is hidden when there is no tag. */
+  setMix(tags: readonly SoundTag[]): void {
+    this.mixBody.empty();
+    this.mixEl.toggleClass("is-empty", tags.length === 0);
+    for (const tag of tags) {
+      const row = this.mixBody.createEl("label", { cls: "bsb-sb-mix-row" });
+      row.createSpan({
+        cls: "bsb-sb-label",
+        text: tag.name,
+        attr: { title: `${tag.name} (${tag.type})` },
+      });
+      const slider = row.createEl("input", { type: "range", cls: "bsb-sb-slider" });
+      slider.min = "0";
+      slider.max = "1";
+      slider.step = "0.01";
+      slider.value = String(tag.volume);
+      slider.setAttr("aria-label", `Volume of ${tag.name}`);
+      slider.oninput = () => this.handlers.onMixVolume(tag.id, Number(slider.value));
+    }
   }
 
   /** The pause button shows what the next click does; without sound it is off. */

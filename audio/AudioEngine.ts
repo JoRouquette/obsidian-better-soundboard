@@ -1039,6 +1039,15 @@ export class AudioEngine {
     return [...set];
   }
 
+  /** Number of active playbacks (playing or paused) of a path: an effect can overlap itself. */
+  getPathInstanceCount(path: string): number {
+    let count = 0;
+    for (const rec of this.playing.values()) {
+      if (rec.file.path === path) count++;
+    }
+    return count;
+  }
+
   /**
    * Summarised playback state for a given file path:
    * - "none"    = no active sessions

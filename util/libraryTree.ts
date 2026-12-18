@@ -112,3 +112,8 @@ export function filterTree(tree: readonly FolderNode[], query: string): FolderNo
 export function folderPaths(tree: readonly FolderNode[]): string[] {
   return tree.flatMap((node) => [node.path, ...folderPaths(node.children)]);
 }
+
+/** Every sound of the tree, folder by folder (used by lists that are not nested). */
+export function treeFiles(tree: readonly FolderNode[]): TreeFile[] {
+  return tree.flatMap((node) => [...node.files, ...treeFiles(node.children)]);
+}

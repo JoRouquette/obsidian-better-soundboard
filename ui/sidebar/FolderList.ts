@@ -1,15 +1,21 @@
 import type { FolderNode, TreeFile } from "../../util/libraryTree";
 import { isExpanded } from "../../util/folderExpansion";
 
+const LONG_PRESS_MS = 500;
+const LONG_PRESS_GUARD_MS = 800;
+
 export interface FolderListHandlers {
   onToggle(path: string, open: boolean): void;
   onPick(file: TreeFile): void;
+  /** Right click, or long press on a touch screen: the tags of the sound. */
+  onMenu(file: TreeFile): void;
 }
 
 export interface FolderListOptions {
   expanded: readonly string[];
   /** Opens every folder while a search is active, without touching the saved state. */
   forceOpen: boolean;
+  /** True for a sound that cannot start again now (a music or an ambience already in the dock). */
   isDocked(path: string): boolean;
   emptyText: string;
 }
@@ -30,12 +36,12 @@ export class FolderList {
     for (const node of tree) this.renderNode(this.host, node, options);
   }
 
-  /** Greys the sounds that are already in the dock, without a full render. */
+  /** Greys the sounds that cannot start again, without a full render. */
   refreshDocked(isDocked: (path: string) => boolean): void {
     for (const el of Array.from(this.host.querySelectorAll<HTMLButtonElement>(".bsb-sb-file"))) {
       const docked = isDocked(el.dataset.path ?? "");
       el.toggleClass("is-docked", docked);
-      el.disabled = docked;
+      el.setAttr("aria-disabled", String(docked));
     }
   }
 
@@ -63,9 +69,51 @@ export class FolderList {
         attr: { type: "button", title: file.name },
       });
       btn.dataset.path = file.path;
-      btn.disabled = docked;
-      btn.onclick = () => this.handlers.onPick(file);
+      btn.setAttr("aria-disabled", String(docked));
+      // Not `disabled`: a disabled button gets no right click, and the tags stay reachable.
+      let longPressed = false;
+      btn.onclick = () => {
+        if (longPressed) {
+          longPressed = false;
+          return;
+        }
+        if (btn.hasClass("is-docked")) return;
+        this.handlers.onPick(file);
+      };
+      btn.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        // A long press already opened the menu: the system event must not open a second one.
+        if (longPressed) return;
+        this.handlers.onMenu(file);
+      });
+      this.watchLongPress(btn, () => {
+        longPressed = true;
+        // The release of the finger must not count as a tap, but only that one.
+        window.setTimeout(() => (longPressed = false), LONG_PRESS_GUARD_MS);
+        this.handlers.onMenu(file);
+      });
     }
     for (const child of node.children) this.renderNode(body, child, options);
+  }
+
+  /** A long press with a finger opens the menu; a mouse uses the right click. */
+  private watchLongPress(el: HTMLElement, onLongPress: () => void): void {
+    let timer: number | undefined;
+    const cancel = () => {
+      if (timer === undefined) return;
+      window.clearTimeout(timer);
+      timer = undefined;
+    };
+    el.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "touch") return;
+      cancel();
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        onLongPress();
+      }, LONG_PRESS_MS);
+    });
+    for (const type of ["pointerup", "pointercancel", "pointermove", "pointerleave"]) {
+      el.addEventListener(type, cancel);
+    }
   }
 }
