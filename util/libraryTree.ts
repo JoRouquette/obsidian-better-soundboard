@@ -45,14 +45,19 @@ export function sortFiles(files: readonly TreeFile[], order: SortOrder): TreeFil
 
 /**
  * One node per top folder. Sub folders are nested folders; JSON playlists are
- * hidden. Folders keep the order of `topFolders`, sub folders sort by name.
+ * hidden. Folders keep the order of `topFolders`; sub folders sort by name in the
+ * same direction as the files.
  */
 export function buildTree(source: TreeSource, order: SortOrder): FolderNode[] {
   return source.topFolders.map((folder) => {
     const content = source.byFolder[folder];
     const subFolders = (content?.playlists ?? [])
       .filter((playlist) => playlist.kind === "folder")
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }))
+      .sort(
+        (a, b) =>
+          (order === "asc" ? 1 : -1) *
+          a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
+      )
       .map(
         (playlist): FolderNode => ({
           path: playlist.path,
@@ -78,11 +83,16 @@ function filterNode(node: FolderNode, needle: string): FolderNode | null {
   const children = node.children
     .map((child) => filterNode(child, needle))
     .filter((child): child is FolderNode => child !== null);
-  const files = node.files.filter((file) => matches(file.name, needle));
-  if (files.length > 0 || children.length > 0) {
-    return { ...node, files, children };
+  const matchingFiles = node.files.filter((file) => matches(file.name, needle));
+  const nameMatches = matches(node.name, needle);
+
+  if (matchingFiles.length > 0) return { ...node, files: matchingFiles, children };
+  if (nameMatches) {
+    // The folder matches by its own name alone: keep it whole, unless a nested
+    // folder has matching sounds, which are then the ones to show.
+    return children.length > 0 ? { ...node, children } : node;
   }
-  return matches(node.name, needle) ? node : null;
+  return children.length > 0 ? { ...node, files: [], children } : null;
 }
 
 /**

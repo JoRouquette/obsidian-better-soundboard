@@ -876,10 +876,6 @@ export default class BetterSoundboardPlugin extends Plugin {
     return (this.playlistPrefs[key] ??= {});
   }
 
-  setPlaylistPref(folderPath: string, pref: PlaylistPrefs) {
-    this.playlistPrefs[this.getPreferenceKey(folderPath)] = pref;
-  }
-
   // ===== Loop defaults (Ambience auto-loop) =====
 
   getDefaultLoopForPath(path: string): boolean {
@@ -1163,19 +1159,6 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   // ===== Simple view (grid vs list) =====
 
-  setFolderViewMode(folderPath: string, mode: "inherit" | "grid" | "simple") {
-    const key = folderPath || "";
-    const map = this.settings.folderViewModes ?? {};
-    if (mode === "inherit") {
-      delete map[key];
-    } else {
-      map[key] = mode;
-    }
-    this.settings.folderViewModes = map;
-    void this.saveSettings();
-    this.refreshViews();
-  }
-
   // ===== Volume sliders =====
   // Each view owns the registry of its own sliders (see SliderRegistry).
 
@@ -1414,13 +1397,6 @@ export default class BetterSoundboardPlugin extends Plugin {
     return !!st?.active;
   }
 
-  getActivePlaylistPathForTrackPath(trackPath: string): string | null {
-    for (const st of this.playlistStates.values()) {
-      if (st.active && st.currentTrackPath === trackPath) return st.path;
-    }
-    return null;
-  }
-
   async startPlaylist(
     pl: PlaylistInfo,
     selectionIndices?: number[],
@@ -1478,98 +1454,6 @@ export default class BetterSoundboardPlugin extends Plugin {
       pl,
       st,
       st.position,
-      requestToken,
-      stopGeneration,
-    );
-  }
-
-  async nextInPlaylist(pl: PlaylistInfo): Promise<void> {
-    const trackCount = pl.tracks.length;
-    if (!trackCount) return;
-
-    const st = this.ensurePlaylistState(pl);
-    const requestToken = this.beginPlaylistRequest(st);
-    const stopGeneration = this.playbackStopGeneration;
-    const pref = this.getPlaylistPref(pl.path);
-		
-    if (pref.randomSingleTrackLoop) {
-      if (!st.indices.length) {
-        st.indices = this.buildFullTrackIndexList(trackCount);
-        st.position = 0;
-      }
-
-      const nextPos = this.getRandomPlaylistPosition(st, st.position);
-      const fadeOutMs = pref.fadeOutMs ?? this.settings.defaultFadeOutMs;
-
-      if (st.handle) {
-        try {
-          await st.handle.stop({ fadeOutMs });
-        } catch {
-          // Ignore errors when stopping an already-stopped handle.
-        }
-      }
-
-      if (
-        !this.isPlaylistRequestCurrent(st, requestToken) ||
-        !this.isPlaybackStartAllowed(stopGeneration)
-      ) {
-        return;
-      }
-
-      await this.playPlaylistIndex(
-        pl,
-        st,
-        nextPos,
-        requestToken,
-        stopGeneration,
-      );
-      return;
-    }
-
-    // If the playlist was started from a note button that targets a single track (#N),
-    // switch to a full playlist selection so navigation continues.
-    if (st.indices.length === 1 && trackCount > 1) {
-      const cur = st.indices[st.position] ?? st.indices[0] ?? 0;
-      const full = this.buildFullTrackIndexList(trackCount);
-
-      if (pref.shuffle) {
-        const rest = full.filter((i) => i !== cur);
-        st.indices = [cur, ...this.shuffleArray(rest)];
-        st.position = 0;
-      } else {
-        st.indices = full;
-        st.position = Math.max(0, Math.min(trackCount - 1, cur));
-      }
-    }
-
-    if (!st.indices.length) {
-      st.indices = this.buildFullTrackIndexList(trackCount);
-      if (pref.shuffle) st.indices = this.shuffleArray(st.indices);
-      st.position = 0;
-    }
-
-    const fadeOutMs = pref.fadeOutMs ?? this.settings.defaultFadeOutMs;
-
-    if (st.handle) {
-      try {
-        await st.handle.stop({ fadeOutMs });
-      } catch {
-        // Ignore errors when stopping an already-stopped handle.
-      }
-    }
-		
-    if (
-      !this.isPlaylistRequestCurrent(st, requestToken) ||
-      !this.isPlaybackStartAllowed(stopGeneration)
-    ) {
-      return;
-    }
-
-    const nextPos = (st.position + 1) % st.indices.length;
-    await this.playPlaylistIndex(
-      pl,
-      st,
-      nextPos,
       requestToken,
       stopGeneration,
     );

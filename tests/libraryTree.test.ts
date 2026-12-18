@@ -105,4 +105,46 @@ describe("libraryTree", () => {
       "Sounds/Tavern",
     ]);
   });
+
+  it("sorts sub folders in the direction of the sort", () => {
+    const withTwo: TreeSource = {
+      topFolders: ["T"],
+      byFolder: {
+        T: {
+          files: [],
+          playlists: [
+            { path: "T/A", name: "A", kind: "folder", tracks: [] },
+            { path: "T/B", name: "B", kind: "folder", tracks: [] },
+          ],
+        },
+      },
+    };
+    expect(buildTree(withTwo, "asc")[0].children.map((n) => n.name)).toEqual(["A", "B"]);
+    expect(buildTree(withTwo, "desc")[0].children.map((n) => n.name)).toEqual(["B", "A"]);
+  });
+
+  it("keeps all sounds of a folder that matches by name when a nested folder matches too", () => {
+    const tree = buildTree(
+      {
+        topFolders: ["Tavern"],
+        byFolder: {
+          Tavern: {
+            files: [f("Tavern/door.mp3")],
+            playlists: [
+              {
+                path: "Tavern/Brawl",
+                name: "Tavern Brawl",
+                kind: "folder",
+                tracks: [f("Tavern/Brawl/punch.mp3")],
+              },
+            ],
+          },
+        },
+      },
+      "asc",
+    );
+    const result = filterTree(tree, "tavern");
+    expect(result[0].files.map((x) => x.name)).toEqual(["door.mp3"]);
+    expect(result[0].children[0].files.map((x) => x.name)).toEqual(["punch.mp3"]);
+  });
 });

@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, Notice, WorkspaceLeaf } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
 import type { LibraryModel } from "../../util/fileDiscovery";
 import type { LibraryFile } from "../../util/externalFiles";
@@ -35,6 +35,7 @@ export default class SidebarView extends ItemView {
   private dock: DockEntry[] = [];
   private library?: LibraryModel;
   private filesByPath = new Map<string, LibraryFile>();
+  private readonly starting = new Set<string>();
 
   private topBar?: TopBar;
   private folderList?: FolderList;
@@ -81,7 +82,22 @@ export default class SidebarView extends ItemView {
 
     this.build();
 
+    // Sounds already playing when the view opens (the view was closed and reopened).
+    for (const path of this.plugin.engine.getPlayingFilePaths()) {
+      const file = this.filesByPath.get(path);
+      if (file && !hasEntry(this.dock, path)) {
+        this.dock = addEntry(this.dock, {
+          path,
+          name: file.basename,
+          loop: this.plugin.getEffectiveLoopForPath(path),
+          volume: this.plugin.getSoundPref(path).volume ?? 1,
+        });
+      }
+    }
+    this.renderDock();
+
     this.unsubEngine = this.plugin.engine.on((event) => {
+      if (!hasEntry(this.dock, event.filePath)) return;
       this.dock = applyEvent(this.dock, event);
       this.renderDock();
     });
@@ -100,7 +116,13 @@ export default class SidebarView extends ItemView {
   setLibrary(library: LibraryModel): void {
     this.library = library;
     this.indexFiles();
-    this.expanded = pruneExpanded(this.expanded, this.allFolderPaths());
+    if (library.topFolders.length > 0) {
+      const pruned = pruneExpanded(this.expanded, this.allFolderPaths());
+      if (pruned.length !== this.expanded.length) {
+        this.expanded = pruned;
+        this.app.workspace.requestSaveLayout();
+      }
+    }
     this.renderList();
   }
 
@@ -119,7 +141,7 @@ export default class SidebarView extends ItemView {
     this.topBar = new TopBar(
       contentEl,
       {
-        onStopAll: () => void this.plugin.stopAllPlayback(),
+        onStopAll: () => this.run(this.plugin.stopAllPlayback()),
         onMasterChange: (volume) => {
           this.plugin.settings.masterVolume = volume;
           this.plugin.engine.setMasterVolume(volume);
@@ -145,19 +167,19 @@ export default class SidebarView extends ItemView {
         this.expanded = setFolderOpen(this.expanded, path, open);
         this.app.workspace.requestSaveLayout();
       },
-      onPick: (file) => void this.pick(file),
+      onPick: (file) => this.run(this.pick(file)),
     });
 
     const dockEl = contentEl.createDiv({ cls: "bsb-sb-dock" });
     this.dockView = new Dock(dockEl, {
-      onToggle: (path) => void this.toggle(path),
+      onToggle: (path) => this.run(this.toggle(path)),
       onLoop: (path) => this.toggleLoop(path),
       onVolume: (path, volume, source) => {
         this.dock = setVolume(this.dock, path, volume);
         this.plugin.setVolumeForPathFromSlider(path, volume, source);
       },
-      onClose: (path) => void this.close(path),
-      onClear: () => void this.clearDock(),
+      onClose: (path) => this.run(this.close(path)),
+      onClear: () => this.run(this.clearDock()),
     });
 
     this.renderList();
@@ -183,18 +205,54 @@ export default class SidebarView extends ItemView {
 
   // ===== Actions =====
 
+  /** Runs a handler promise so that an engine error never goes unhandled. */
+  private run(promise: Promise<unknown>): void {
+    promise.catch((err: unknown) => {
+      console.error("Better Soundboard: sidebar action failed:", err);
+    });
+  }
+
+  private fadeOutMs(path: string): number {
+    return this.plugin.getSoundPref(path).fadeOutMs ?? this.plugin.settings.defaultFadeOutMs;
+  }
+
+  private fadeInMs(path: string): number {
+    return this.plugin.getSoundPref(path).fadeInMs ?? this.plugin.settings.defaultFadeInMs;
+  }
+
+  /** Marks an entry as stopped when its sound did not start. */
+  private markNotStarted(path: string): void {
+    this.dock = applyEvent(this.dock, { type: "stop", filePath: path, reason: "stopped" });
+    this.renderDock();
+  }
+
+  /**
+   * Starts a sound with its saved settings. Returns false when nothing plays:
+   * stop all pressed meanwhile, or the engine failed.
+   */
   private async startFile(file: LibraryFile): Promise<boolean> {
     const plugin = this.plugin;
-    if (!(await plugin.prepareBeforeStartingSingle(file))) return false;
-    const pref = plugin.getSoundPref(file.path);
-    await plugin.engine.play(file, {
-      volume: pref.volume ?? 1,
-      loop: plugin.getEffectiveLoopForPath(file.path),
-      fadeInMs: pref.fadeInMs ?? plugin.settings.defaultFadeInMs,
-      loopEndTrimSeconds: plugin.getLoopEndTrimSecondsForPath(file.path),
-      loopDelaySeconds: plugin.getLoopDelaySecondsForPath(file.path),
-    });
-    return true;
+    if (this.starting.has(file.path)) return false;
+    this.starting.add(file.path);
+    try {
+      if (!(await plugin.prepareBeforeStartingSingle(file))) return false;
+      const pref = plugin.getSoundPref(file.path);
+      await plugin.engine.play(file, {
+        volume: pref.volume ?? 1,
+        loop: plugin.getEffectiveLoopForPath(file.path),
+        fadeInMs: this.fadeInMs(file.path),
+        loopEndTrimSeconds: plugin.getLoopEndTrimSecondsForPath(file.path),
+        loopDelaySeconds: plugin.getLoopDelaySecondsForPath(file.path),
+      });
+      // Stop all pressed while the sound was loading: the engine drops it without an event.
+      return plugin.engine.getPathPlaybackState(file.path) !== "none";
+    } catch (err) {
+      console.error("Better Soundboard: could not play", file.path, err);
+      new Notice(`Could not play ${file.basename}.`);
+      return false;
+    } finally {
+      this.starting.delete(file.path);
+    }
   }
 
   private async pick(treeFile: TreeFile): Promise<void> {
@@ -209,10 +267,7 @@ export default class SidebarView extends ItemView {
     });
     this.renderDock();
     const started = await this.startFile(file);
-    if (!started) {
-      this.dock = applyEvent(this.dock, { type: "stop", filePath: file.path, reason: "stopped" });
-      this.renderDock();
-    }
+    if (!started) this.markNotStarted(file.path);
   }
 
   private async toggle(path: string): Promise<void> {
@@ -220,18 +275,13 @@ export default class SidebarView extends ItemView {
     const entry = this.dock.find((e) => e.path === path);
     if (!file || !entry) return;
     const action = toggleAction(entry);
-    const fadeOut = this.plugin.settings.defaultFadeOutMs;
-    const fadeIn = this.plugin.settings.defaultFadeInMs;
     if (action === "pause") {
-      await this.plugin.engine.pauseByFile(file, fadeOut);
+      await this.plugin.engine.pauseByFile(file, this.fadeOutMs(path));
     } else if (action === "resume") {
-      await this.plugin.engine.resumeByFile(file, fadeIn);
+      await this.plugin.engine.resumeByFile(file, this.fadeInMs(path));
     } else {
       const started = await this.startFile(file);
-      if (!started) {
-        this.dock = applyEvent(this.dock, { type: "stop", filePath: path, reason: "stopped" });
-        this.renderDock();
-      }
+      if (!started && !this.starting.has(path)) this.markNotStarted(path);
     }
   }
 
@@ -251,7 +301,7 @@ export default class SidebarView extends ItemView {
     const file = this.filesByPath.get(path);
     this.dock = closeEntry(this.dock, path);
     this.renderDock();
-    if (file) await this.plugin.engine.stopByFile(file, this.plugin.settings.defaultFadeOutMs);
+    if (file) await this.plugin.engine.stopByFile(file, this.fadeOutMs(path));
   }
 
   /** Empties the dock and stops what it held. Stop all alone never empties it. */
@@ -259,10 +309,12 @@ export default class SidebarView extends ItemView {
     const paths = this.dock.map((entry) => entry.path);
     this.dock = clearEntries();
     this.renderDock();
-    for (const path of paths) {
-      const file = this.filesByPath.get(path);
-      if (file) await this.plugin.engine.stopByFile(file, this.plugin.settings.defaultFadeOutMs);
-    }
+    await Promise.allSettled(
+      paths.map((path) => {
+        const file = this.filesByPath.get(path);
+        return file ? this.plugin.engine.stopByFile(file, this.fadeOutMs(path)) : Promise.resolve();
+      }),
+    );
   }
 
   // ===== Library =====

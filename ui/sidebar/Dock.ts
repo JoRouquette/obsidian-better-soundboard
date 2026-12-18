@@ -13,6 +13,8 @@ export interface DockHandlers {
 /** Sounds started from the list, with their own controls. */
 export class Dock {
   private readonly sliders = new SliderRegistry<HTMLInputElement>();
+  private adjusting = false;
+  private pending?: readonly DockEntry[];
 
   constructor(
     private readonly host: HTMLElement,
@@ -20,6 +22,13 @@ export class Dock {
   ) {}
 
   render(entries: readonly DockEntry[]): void {
+    // A rebuild would destroy the slider under the finger: wait for the release.
+    if (this.adjusting) {
+      this.pending = entries;
+      return;
+    }
+    this.pending = undefined;
+    const scrollTop = this.host.scrollTop;
     this.sliders.clear();
     this.host.empty();
     this.host.toggleClass("is-empty", entries.length === 0);
@@ -36,6 +45,7 @@ export class Dock {
 
     const list = this.host.createDiv({ cls: "bsb-sb-dock-list" });
     for (const entry of entries) this.renderRow(list, entry);
+    this.host.scrollTop = scrollTop;
   }
 
   setVolume(path: string, volume: number, source?: HTMLInputElement): void {
@@ -43,6 +53,8 @@ export class Dock {
   }
 
   clear(): void {
+    this.adjusting = false;
+    this.pending = undefined;
     this.sliders.clear();
   }
 
@@ -66,7 +78,11 @@ export class Dock {
 
     const loop = controls.createEl("button", {
       cls: entry.loop ? "bsb-sb-icon-btn is-active" : "bsb-sb-icon-btn",
-      attr: { type: "button", "aria-label": "Loop", "aria-pressed": String(entry.loop) },
+      attr: {
+        type: "button",
+        "aria-label": "Loop, applies the next time the sound starts",
+        "aria-pressed": String(entry.loop),
+      },
     });
     setIcon(loop, "repeat");
     loop.onclick = () => this.handlers.onLoop(entry.path);
@@ -78,6 +94,16 @@ export class Dock {
     volume.value = String(entry.volume);
     volume.setAttr("aria-label", "Volume");
     this.sliders.register(entry.path, volume);
+    const release = () => {
+      this.adjusting = false;
+      if (this.pending) this.render(this.pending);
+    };
+    volume.addEventListener("pointerdown", () => {
+      this.adjusting = true;
+    });
+    volume.addEventListener("pointerup", release);
+    volume.addEventListener("pointercancel", release);
+    volume.addEventListener("change", release);
     volume.oninput = () => this.handlers.onVolume(entry.path, Number(volume.value), volume);
 
     const close = controls.createEl("button", {

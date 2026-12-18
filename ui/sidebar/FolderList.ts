@@ -50,6 +50,7 @@ export class FolderList {
 
     details.addEventListener("toggle", () => {
       if (options.forceOpen) return;
+      if (details.open === isExpanded(options.expanded, node.path)) return;
       this.handlers.onToggle(node.path, details.open);
     });
 
