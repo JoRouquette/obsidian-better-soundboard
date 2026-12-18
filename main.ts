@@ -1,7 +1,6 @@
 import { MarkdownView, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { AudioEngine } from "./audio/AudioEngine";
-import SoundboardView, { VIEW_TYPE_BSB_SOUNDBOARD } from "./ui/SoundboardView";
-import NowPlayingView, { VIEW_TYPE_BSB_NOWPLAYING } from "./ui/NowPlayingView";
+import SidebarView, { VIEW_TYPE_BSB_SOUNDBOARD } from "./ui/sidebar/SidebarView";
 import { SoundboardSettings, DEFAULT_SETTINGS, SoundboardSettingTab } from "./settings";
 import {
   LibraryModel,
@@ -295,8 +294,12 @@ export default class BetterSoundboardPlugin extends Plugin {
     });
 
     // Views
-    this.registerView(VIEW_TYPE_BSB_SOUNDBOARD, (leaf: WorkspaceLeaf) => new SoundboardView(leaf, this));
-    this.registerView(VIEW_TYPE_BSB_NOWPLAYING, (leaf: WorkspaceLeaf) => new NowPlayingView(leaf, this));
+    this.registerView(VIEW_TYPE_BSB_SOUNDBOARD, (leaf: WorkspaceLeaf) => new SidebarView(leaf, this));
+
+    // The Now Playing view no longer exists: close the tabs saved in earlier workspaces.
+    this.app.workspace.onLayoutReady(() => {
+      this.app.workspace.detachLeavesOfType("bsb-nowplaying");
+    });
 
     // Ribbon + commands
     this.addRibbonIcon("music", "Open soundboard", () => {
@@ -580,7 +583,6 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   async activateView() {
     await this.activateSoundboardView();
-    await this.activateNowPlayingView(false);
   }
 
   /**
@@ -607,32 +609,6 @@ export default class BetterSoundboardPlugin extends Plugin {
     }
   }
 
-  /**
-   * Opens the Now Playing view. When reveal is false, it is created as an
-   * inactive tab; this preserves the existing behavior of activateView().
-   */
-  async activateNowPlayingView(reveal = true) {
-    const { workspace } = this.app;
-    const npLeaves = workspace.getLeavesOfType(VIEW_TYPE_BSB_NOWPLAYING);
-
-    let nowPlayingLeaf = npLeaves[0];
-
-    if (!nowPlayingLeaf) {
-      const right = workspace.getRightLeaf(true);
-      if (right) {
-        await right.setViewState({
-          type: VIEW_TYPE_BSB_NOWPLAYING,
-          active: reveal,
-        });
-		nowPlayingLeaf = right;
-      }
-    }
-
-    if (nowPlayingLeaf && reveal) {
-      await workspace.revealLeaf(nowPlayingLeaf);
-    }
-  }
-
   // ===== TTRPG Tools - Controls provider API =====
 
   private getControlsActions(): SoundboardControlsAction[] {
@@ -647,14 +623,6 @@ export default class BetterSoundboardPlugin extends Plugin {
         icon: "music",
         group: "Views",
         description: "Open the main Soundboard view.",
-        available: true,
-      },
-      {
-        id: "now-playing.open",
-        name: "Open Now Playing",
-        icon: "music-2",
-        group: "Views",
-        description: "Open the view with all active sounds.",
         available: true,
       },
       {
@@ -683,10 +651,6 @@ export default class BetterSoundboardPlugin extends Plugin {
     switch (actionId) {
       case "soundboard.open":
         await this.activateSoundboardView();
-        return;
-
-      case "now-playing.open":
-        await this.activateNowPlayingView(true);
         return;
 
       case "playback.pause-all": {
@@ -910,10 +874,6 @@ export default class BetterSoundboardPlugin extends Plugin {
   getPlaylistPref(folderPath: string): PlaylistPrefs {
     const key = this.getPreferenceKey(folderPath);
     return (this.playlistPrefs[key] ??= {});
-  }
-
-  setPlaylistPref(folderPath: string, pref: PlaylistPrefs) {
-    this.playlistPrefs[this.getPreferenceKey(folderPath)] = pref;
   }
 
   // ===== Loop defaults (Ambience auto-loop) =====
@@ -1194,71 +1154,10 @@ export default class BetterSoundboardPlugin extends Plugin {
    */
   applyEffectiveVolumeForSingle(path: string, rawVolume: number) {
     const v = Math.max(0, Math.min(1, rawVolume));
-    const isAmb = this.isAmbiencePath(path);
-    const effective = v * (isAmb ? this.settings.ambienceVolume : 1);
-    this.engine.setVolumeForPath(path, effective);
-  }
-
-  /**
-   * Called when the global ambience slider changes.
-   * Adjusts volume of all currently playing ambience sounds.
-   */
-  updateVolumesForPlayingAmbience() {
-    const playingPaths = this.engine.getPlayingFilePaths();
-    for (const path of playingPaths) {
-      if (!this.isAmbiencePath(path)) continue;
-      const base = this.getSoundPref(path).volume ?? 1;
-      this.applyEffectiveVolumeForSingle(path, base);
-    }
-  }
-
-  /**
-   * Adjust volume for all currently playing tracks inside a playlist folder.
-   * This does not change any saved per-sound volume preferences.
-   */
-  updateVolumeForPlaylistFolder(folderPath: string, rawVolume: number) {
-    const playingPaths = this.engine.getPlayingFilePaths();
-    const prefix = folderPath.endsWith("/") ? folderPath : folderPath + "/";
-    const v = Math.max(0, Math.min(1, rawVolume));
-
-    for (const path of playingPaths) {
-      if (path === folderPath || path.startsWith(prefix)) {
-        this.applyEffectiveVolumeForSingle(path, v);
-      }
-    }
-  }
-
-  setPlaylistVolumeFromSlider(playlistPath: string, rawVolume: number) {
-    const v = Math.max(0, Math.min(1, rawVolume));
-    const pref = this.getPlaylistPref(playlistPath);
-    pref.volume = v;
-    this.setPlaylistPref(playlistPath, pref);
-    this.updateVolumeForPlaylistFolder(playlistPath, v);
-    this.requestSave();
+    this.engine.setVolumeForPath(path, v);
   }
 
   // ===== Simple view (grid vs list) =====
-
-  isSimpleViewForFolder(folderPath: string): boolean {
-    const key = folderPath || "";
-    const override = this.settings.folderViewModes?.[key];
-    if (override === "grid") return false;
-    if (override === "simple") return true;
-    return this.settings.simpleView;
-  }
-
-  setFolderViewMode(folderPath: string, mode: "inherit" | "grid" | "simple") {
-    const key = folderPath || "";
-    const map = this.settings.folderViewModes ?? {};
-    if (mode === "inherit") {
-      delete map[key];
-    } else {
-      map[key] = mode;
-    }
-    this.settings.folderViewModes = map;
-    void this.saveSettings();
-    this.refreshViews();
-  }
 
   // ===== Volume sliders =====
   // Each view owns the registry of its own sliders (see SliderRegistry).
@@ -1283,12 +1182,10 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   /** Mirrors a volume change on the sliders owned by each open view. */
   private syncVolumeSlidersForPath(path: string, volume: number, source?: HTMLInputElement) {
-    for (const type of [VIEW_TYPE_BSB_SOUNDBOARD, VIEW_TYPE_BSB_NOWPLAYING]) {
-      for (const leaf of this.app.workspace.getLeavesOfType(type)) {
-        const view = leaf.view;
-        if (view instanceof SoundboardView || view instanceof NowPlayingView) {
-          view.syncVolumeSlider(path, volume, source);
-        }
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
+      const view = leaf.view;
+      if (view instanceof SidebarView) {
+        view.syncVolumeSlider(path, volume, source);
       }
     }
   }
@@ -1475,9 +1372,7 @@ export default class BetterSoundboardPlugin extends Plugin {
   async playFromQuickPicker(file: LibraryFile) {
     const path = file.path;
     const pref = this.getSoundPref(path);
-    const isAmb = this.isAmbiencePath(path);
-    const baseVol = pref.volume ?? 1;
-    const effective = baseVol * (isAmb ? this.settings.ambienceVolume : 1);
+    const effective = pref.volume ?? 1;
     const fadeInMs = pref.fadeInMs != null ? pref.fadeInMs : this.settings.defaultFadeInMs;
     const loopEndTrimSeconds = this.getLoopEndTrimSecondsForPath(path);
 	  const loopDelaySeconds = this.getLoopDelaySecondsForPath(path);
@@ -1500,13 +1395,6 @@ export default class BetterSoundboardPlugin extends Plugin {
   isPlaylistActive(playlistPath: string): boolean {
     const st = this.playlistStates.get(playlistPath);
     return !!st?.active;
-  }
-
-  getActivePlaylistPathForTrackPath(trackPath: string): string | null {
-    for (const st of this.playlistStates.values()) {
-      if (st.active && st.currentTrackPath === trackPath) return st.path;
-    }
-    return null;
   }
 
   async startPlaylist(
@@ -1566,215 +1454,6 @@ export default class BetterSoundboardPlugin extends Plugin {
       pl,
       st,
       st.position,
-      requestToken,
-      stopGeneration,
-    );
-  }
-
-  async stopPlaylist(playlistPath: string): Promise<void> {
-    const st = this.playlistStates.get(playlistPath);
-    if (!st) return;
-
-    this.beginPlaylistRequest(st);
-
-    if (!st.handle) {
-      st.active = false;
-      st.currentTrackPath = undefined;
-      return;
-    }
-
-    const pref = this.getPlaylistPref(playlistPath);
-    const fadeOutMs = pref.fadeOutMs ?? this.settings.defaultFadeOutMs;
-
-    try {
-      await st.handle.stop({ fadeOutMs });
-    } catch {
-      // Ignore errors when stopping an already-stopped handle.
-    }
-
-    st.handle = undefined;
-    st.active = false;
-    st.currentTrackPath = undefined;
-  }
-
-  async nextInPlaylist(pl: PlaylistInfo): Promise<void> {
-    const trackCount = pl.tracks.length;
-    if (!trackCount) return;
-
-    const st = this.ensurePlaylistState(pl);
-    const requestToken = this.beginPlaylistRequest(st);
-    const stopGeneration = this.playbackStopGeneration;
-    const pref = this.getPlaylistPref(pl.path);
-		
-    if (pref.randomSingleTrackLoop) {
-      if (!st.indices.length) {
-        st.indices = this.buildFullTrackIndexList(trackCount);
-        st.position = 0;
-      }
-
-      const nextPos = this.getRandomPlaylistPosition(st, st.position);
-      const fadeOutMs = pref.fadeOutMs ?? this.settings.defaultFadeOutMs;
-
-      if (st.handle) {
-        try {
-          await st.handle.stop({ fadeOutMs });
-        } catch {
-          // Ignore errors when stopping an already-stopped handle.
-        }
-      }
-
-      if (
-        !this.isPlaylistRequestCurrent(st, requestToken) ||
-        !this.isPlaybackStartAllowed(stopGeneration)
-      ) {
-        return;
-      }
-
-      await this.playPlaylistIndex(
-        pl,
-        st,
-        nextPos,
-        requestToken,
-        stopGeneration,
-      );
-      return;
-    }
-
-    // If the playlist was started from a note button that targets a single track (#N),
-    // switch to a full playlist selection so navigation continues.
-    if (st.indices.length === 1 && trackCount > 1) {
-      const cur = st.indices[st.position] ?? st.indices[0] ?? 0;
-      const full = this.buildFullTrackIndexList(trackCount);
-
-      if (pref.shuffle) {
-        const rest = full.filter((i) => i !== cur);
-        st.indices = [cur, ...this.shuffleArray(rest)];
-        st.position = 0;
-      } else {
-        st.indices = full;
-        st.position = Math.max(0, Math.min(trackCount - 1, cur));
-      }
-    }
-
-    if (!st.indices.length) {
-      st.indices = this.buildFullTrackIndexList(trackCount);
-      if (pref.shuffle) st.indices = this.shuffleArray(st.indices);
-      st.position = 0;
-    }
-
-    const fadeOutMs = pref.fadeOutMs ?? this.settings.defaultFadeOutMs;
-
-    if (st.handle) {
-      try {
-        await st.handle.stop({ fadeOutMs });
-      } catch {
-        // Ignore errors when stopping an already-stopped handle.
-      }
-    }
-		
-    if (
-      !this.isPlaylistRequestCurrent(st, requestToken) ||
-      !this.isPlaybackStartAllowed(stopGeneration)
-    ) {
-      return;
-    }
-
-    const nextPos = (st.position + 1) % st.indices.length;
-    await this.playPlaylistIndex(
-      pl,
-      st,
-      nextPos,
-      requestToken,
-      stopGeneration,
-    );
-  }
-
-  async prevInPlaylist(pl: PlaylistInfo): Promise<void> {
-    const trackCount = pl.tracks.length;
-    if (!trackCount) return;
-
-    const st = this.ensurePlaylistState(pl);
-    const requestToken = this.beginPlaylistRequest(st);
-    const stopGeneration = this.playbackStopGeneration;
-    const pref = this.getPlaylistPref(pl.path);
-		
-    if (pref.randomSingleTrackLoop) {
-      if (!st.indices.length) {
-        st.indices = this.buildFullTrackIndexList(trackCount);
-        st.position = 0;
-      }
-
-      const prevPos = this.getRandomPlaylistPosition(st, st.position);
-      const fadeOutMs = pref.fadeOutMs ?? this.settings.defaultFadeOutMs;
-
-      if (st.handle) {
-        try {
-          await st.handle.stop({ fadeOutMs });
-        } catch {
-          // Ignore errors when stopping an already-stopped handle.
-        }
-      }
-
-      if (
-        !this.isPlaylistRequestCurrent(st, requestToken) ||
-        !this.isPlaybackStartAllowed(stopGeneration)
-      ) {
-        return;
-      }
-
-      await this.playPlaylistIndex(
-        pl,
-        st,
-        prevPos,
-        requestToken,
-        stopGeneration,
-      );
-      return;
-    }
-
-    // See nextInPlaylist() for rationale.
-    if (st.indices.length === 1 && trackCount > 1) {
-      const cur = st.indices[st.position] ?? st.indices[0] ?? 0;
-      const full = this.buildFullTrackIndexList(trackCount);
-
-      if (pref.shuffle) {
-        const rest = full.filter((i) => i !== cur);
-        st.indices = [cur, ...this.shuffleArray(rest)];
-        st.position = 0;
-      } else {
-        st.indices = full;
-        st.position = Math.max(0, Math.min(trackCount - 1, cur));
-      }
-    }
-
-    if (!st.indices.length) {
-      st.indices = this.buildFullTrackIndexList(trackCount);
-      if (pref.shuffle) st.indices = this.shuffleArray(st.indices);
-      st.position = 0;
-    }
-
-    const fadeOutMs = pref.fadeOutMs ?? this.settings.defaultFadeOutMs;
-
-    if (st.handle) {
-      try {
-        await st.handle.stop({ fadeOutMs });
-      } catch {
-        // Ignore errors when stopping an already-stopped handle.
-      }
-    }
-
-    if (
-      !this.isPlaylistRequestCurrent(st, requestToken) ||
-      !this.isPlaybackStartAllowed(stopGeneration)
-    ) {
-      return;
-    }
-		
-    const prevPos = (st.position - 1 + st.indices.length) % st.indices.length;
-    await this.playPlaylistIndex(
-      pl,
-      st,
-      prevPos,
       requestToken,
       stopGeneration,
     );
@@ -1918,8 +1597,7 @@ export default class BetterSoundboardPlugin extends Plugin {
 
     const file = pl.tracks[trackIdx];
     const pref = this.getPlaylistPref(pl.path);
-    const rawVol = pref.volume ?? 1;
-    const effectiveVol = rawVol * (this.isAmbiencePath(file.path) ? this.settings.ambienceVolume : 1);
+    const effectiveVol = pref.volume ?? 1;
     const fadeInMs = pref.fadeInMs ?? this.settings.defaultFadeInMs;
 		const loopSingleTrack = !!pref.randomSingleTrackLoop;
 	
@@ -2456,9 +2134,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     }
 
     const pref = this.getSoundPref(path);
-    const isAmb = this.isAmbiencePath(path);
-    const baseVol = pref.volume ?? 1;
-    const effective = baseVol * (isAmb ? this.settings.ambienceVolume : 1);
+    const effective = pref.volume ?? 1;
     const loopEndTrimSeconds = this.getLoopEndTrimSecondsForPath(path);
 	const loopDelaySeconds = this.getLoopDelaySecondsForPath(path);
 

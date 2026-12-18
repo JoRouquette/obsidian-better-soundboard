@@ -8,7 +8,6 @@ import {
   type SettingDefinitionItem,
 } from "obsidian";
 import type BetterSoundboardPlugin from "./main";
-import { StyleSettingsModal } from "./ui/StyleSettingsModal";
 
 type DistributiveOmit<T, K extends PropertyKey> =
   T extends unknown ? Omit<T, K> : never;
@@ -150,60 +149,6 @@ export class SoundboardSettingTab extends PluginSettingTab {
     const externalLibraryVisible = () =>
       this.plugin.settings.soundLibraryLocation === "external";
 
-    const topFolders = this.plugin.library?.topFolders ?? [];
-    const rootFolder = this.plugin.library?.rootFolder;
-    const rootRegex =
-      rootFolder != null && rootFolder !== ""
-        ? new RegExp(
-            `^${rootFolder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?`,
-          )
-        : null;
-    const makeFolderLabel = (folderPath: string) =>
-      rootRegex ? folderPath.replace(rootRegex, "") || folderPath : folderPath;
-
-    const perFolderItems: SettingDefinition[] =
-      topFolders.length > 0
-        ? topFolders.map((folderPath) => {
-            const globalIsSimple = this.plugin.settings.simpleView;
-            const inheritLabel = globalIsSimple
-              ? "Inherit (simple list)"
-              : "Inherit (grid)";
-
-            return this.renderSetting(
-              makeFolderLabel(folderPath),
-              folderPath,
-              (setting) => {
-                setting.addDropdown((dropdown) => {
-                  dropdown.addOption("inherit", inheritLabel);
-                  dropdown.addOption("grid", "Grid");
-                  dropdown.addOption("simple", "Simple list");
-
-                  const mode =
-                    this.plugin.settings.folderViewModes?.[folderPath] ??
-                    "inherit";
-                  dropdown.setValue(mode);
-
-                  dropdown.onChange((value) => {
-                    if (
-                      value === "inherit" ||
-                      value === "grid" ||
-                      value === "simple"
-                    ) {
-                      this.plugin.setFolderViewMode(folderPath, value);
-                    }
-                  });
-                });
-              },
-            );
-          })
-        : [
-            this.renderSetting(
-              "No top-level folders detected yet",
-              "Make sure your root folder exists and contains subfolders.",
-              () => {},
-            ),
-          ];
-
     return [
       {
         type: "group",
@@ -344,82 +289,6 @@ export class SoundboardSettingTab extends PluginSettingTab {
         type: "group",
         heading: "Appearance",
         items: [
-          this.renderSetting(
-            "Soundboard style",
-            "Configure card/tile/button colors for sounds, ambience and playlists.",
-            (setting) => {
-              setting.addButton((button) =>
-                button.setButtonText("Open style editor").onClick(() => {
-                  new StyleSettingsModal(this.app, this.plugin).open();
-                }),
-              );
-            },
-          ),
-          this.control(
-            "Four pinned folder slots",
-            "toolbarFourFolders",
-            { type: "toggle" },
-            "If enabled, show four folder dropdowns in the soundboard toolbar (two rows) instead of two with a switch button.",
-          ),
-          this.control(
-            'Show "All folders" in soundboard dropdowns',
-            "showAllFoldersOption",
-            { type: "toggle" },
-            "If disabled, the toolbar dropdowns only show concrete folders. Empty selections automatically fall back to the first available folder, which can reduce lag in very large libraries.",
-          ),
-          this.control(
-            "Simple list view (global default)",
-            "simpleView",
-            { type: "toggle" },
-            "Global default: if no per-folder override exists, folders are shown either as grid or simple list.",
-          ),
-          this.control(
-            "Tile sizing mode",
-            "tileSizingMode",
-            {
-              type: "dropdown",
-              options: {
-                "fixed-height": "Fixed height",
-                "aspect-ratio": "Aspect ratio",
-              },
-            },
-            "Choose whether grid tiles use a fixed height or a fixed aspect ratio.",
-          ),
-          {
-            ...this.control(
-              "Tile aspect ratio",
-              "tileAspectRatioPreset",
-              {
-                type: "dropdown",
-                options: {
-                  "16:9": "16:9",
-                  "3:2": "3:2",
-                  "4:3": "4:3",
-                  "1:1": "1:1",
-                  "21:9": "21:9",
-                },
-              },
-              "Used only when tile sizing mode is set to aspect ratio. Images still fill the tile and may crop slightly.",
-            ),
-            visible: () =>
-              this.plugin.settings.tileSizingMode === "aspect-ratio",
-          },
-          {
-            ...this.control(
-              "Tile height (px)",
-              "tileHeightPx",
-              { type: "slider", min: 30, max: 300, step: 1 },
-              "Adjust thumbnail tile height for the grid.",
-            ),
-            visible: () =>
-              this.plugin.settings.tileSizingMode === "fixed-height",
-          },
-          this.control(
-            "Limit tile titles to one line",
-            "limitTileTitlesToOneLine",
-            { type: "toggle" },
-            'Long titles are shortened to fit the tile and end with "...".',
-          ),
           this.control(
             "Note button icon size (px)",
             "noteIconSizePx",
@@ -427,26 +296,6 @@ export class SoundboardSettingTab extends PluginSettingTab {
             "Height of images used in note buttons.",
           ),
         ],
-      },
-      {
-        type: "group",
-        heading: "Arrangement",
-        items: [
-          this.control(
-            "Enable arrangement",
-            "arrangementEnabled",
-            { type: "toggle" },
-            "If enabled, the soundboard groups sounds by category and shows them in your chosen order.",
-          ),
-          this.arrangementControl("First group", "arrangementFirst"),
-          this.arrangementControl("Second group", "arrangementSecond"),
-          this.arrangementControl("Third group", "arrangementThird"),
-        ],
-      },
-      {
-        type: "group",
-        heading: "Per-folder view mode",
-        items: perFolderItems,
       },
       {
         type: "group",
@@ -510,9 +359,6 @@ export class SoundboardSettingTab extends PluginSettingTab {
         this.plugin.engine?.setIOSLockscreenCompatibilityMode(
           this.plugin.settings.iosLockscreenCompatibilityMode,
         );
-        break;
-      case "ambienceVolume":
-        this.plugin.updateVolumesForPlayingAmbience();
         break;
     }
 
@@ -615,26 +461,6 @@ export class SoundboardSettingTab extends PluginSettingTab {
     });
   }
 
-  private arrangementControl(
-    name: string,
-    key: "arrangementFirst" | "arrangementSecond" | "arrangementThird",
-  ): SettingDefinition {
-    return this.control(
-      name,
-      key,
-      {
-        type: "dropdown",
-        options: {
-          default: "Default",
-          sounds: "Sounds",
-          ambience: "Ambience",
-          playlists: "Playlists",
-        },
-      },
-      "Default means: remaining groups are appended in the default order.",
-    );
-  }
-  
   display(): void {
     this.renderLegacySettings();
   }
@@ -896,218 +722,6 @@ export class SoundboardSettingTab extends PluginSettingTab {
 
     // Appearance
     new Setting(containerEl).setName("Appearance").setHeading();
-
-    new Setting(containerEl)
-      .setName("Soundboard style")
-      .setDesc("Configure card/tile/button colors for sounds, ambience and playlists.")
-      .addButton((b) =>
-        b.setButtonText("Open style editor").onClick(() => {
-          new StyleSettingsModal(this.app, this.plugin).open();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("Four pinned folder slots")
-      .setDesc(
-        "If enabled, show four folder dropdowns in the soundboard toolbar (two rows) instead of two with a switch button.",
-      )
-      .addToggle((tg) =>
-        tg
-          .setValue(this.plugin.settings.toolbarFourFolders)
-          .onChange((v) => {
-            this.plugin.settings.toolbarFourFolders = v;
-            void this.plugin.saveSettings();
-            this.plugin.refreshViews();
-          }),
-      );
-	  
-    new Setting(containerEl)
-      .setName('Show "all folders" in soundboard dropdowns')
-      .setDesc(
-        "If disabled, the toolbar dropdowns only show concrete folders. Empty selections automatically fall back to the first available folder, which can reduce lag in very large libraries.",
-      )
-      .addToggle((tg) =>
-        tg
-          .setValue(this.plugin.settings.showAllFoldersOption)
-          .onChange((v) => {
-            this.plugin.settings.showAllFoldersOption = v;
-            void this.plugin.saveSettings();
-            this.plugin.refreshViews();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName("Simple list view (global default)")
-      .setDesc(
-        "Global default: if no per-folder override exists, folders are shown either as grid or simple list.",
-      )
-      .addToggle((tg) =>
-        tg
-          .setValue(this.plugin.settings.simpleView)
-          .onChange((v) => {
-            this.plugin.settings.simpleView = v;
-            void this.plugin.saveSettings();
-            this.plugin.refreshViews();
-          }),
-      );
-
-    // Arrangement
-    new Setting(containerEl).setName("Arrangement").setHeading();
-
-    new Setting(containerEl)
-      .setName("Enable arrangement")
-      .setDesc("If enabled, the soundboard groups sounds by category and shows them in your chosen order.")
-      .addToggle((tg) =>
-        tg.setValue(this.plugin.settings.arrangementEnabled).onChange((v) => {
-          this.plugin.settings.arrangementEnabled = v;
-          void this.plugin.saveSettings();
-          this.plugin.refreshViews();
-        }),
-      );
-
-    const addArrDropdown = (name: string, key: "arrangementFirst" | "arrangementSecond" | "arrangementThird") => {
-      new Setting(containerEl)
-        .setName(name)
-        .setDesc("Default means: remaining groups are appended in the default order.")
-        .addDropdown((dd) => {
-          dd.addOption("default", "Default");
-          dd.addOption("sounds", "Sounds");
-          dd.addOption("ambience", "Ambience");
-          dd.addOption("playlists", "Playlists");
-          dd.setValue(this.plugin.settings[key]);
-          dd.onChange((val) => {
-            if (val === "default" || val === "sounds" || val === "ambience" || val === "playlists") {
-              this.plugin.settings[key] = val;
-              void this.plugin.saveSettings();
-              this.plugin.refreshViews();
-            }
-          });
-        });
-    };
-
-    addArrDropdown("First group", "arrangementFirst");
-    addArrDropdown("Second group", "arrangementSecond");
-    addArrDropdown("Third group", "arrangementThird");
-
-    // Per-folder view config
-    new Setting(containerEl).setName("Per-folder view mode").setHeading();
-
-    containerEl.createEl("p", {
-      text: "For each folder you can override the global default: inherit, grid, or simple list.",
-    });
-
-    const lib = this.plugin.library;
-    const topFolders = lib?.topFolders ?? [];
-    const rootFolder = lib?.rootFolder;
-    const rootRegex =
-      rootFolder != null && rootFolder !== ""
-        ? new RegExp(
-            `^${rootFolder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?`,
-          )
-        : null;
-    const makeLabel = (f: string) => (rootRegex ? f.replace(rootRegex, "") || f : f);
-
-    if (topFolders.length === 0) {
-      containerEl.createEl("p", {
-        text: "No top-level folders detected yet. Make sure your root folder exists and contains subfolders.",
-      });
-    } else {
-      for (const folderPath of topFolders) {
-        const label = makeLabel(folderPath);
-        const map = this.plugin.settings.folderViewModes ?? {};
-        const override = map[folderPath];
-
-        const setting = new Setting(containerEl).setName(label).setDesc(folderPath);
-
-        const globalIsSimple = this.plugin.settings.simpleView;
-        const inheritLabel = globalIsSimple ? "Inherit (simple list)" : "Inherit (grid)";
-
-        setting.addDropdown((dd) => {
-          dd.addOption("inherit", inheritLabel);
-          dd.addOption("grid", "Grid");
-          dd.addOption("simple", "Simple list");
-
-          const current = override ?? "inherit";
-          dd.setValue(current);
-
-          dd.onChange((val) => {
-            if (val === "inherit" || val === "grid" || val === "simple") {
-              this.plugin.setFolderViewMode(folderPath, val);
-            }
-          });
-        });
-      }
-    }
-	
-    new Setting(containerEl)
-      .setName("Tile sizing mode")
-      .setDesc("Choose whether grid tiles use a fixed height or a fixed aspect ratio.")
-      .addDropdown((dd) => {
-        dd.addOption("fixed-height", "Fixed height");
-        dd.addOption("aspect-ratio", "Aspect ratio");
-        dd.setValue(this.plugin.settings.tileSizingMode);
-        dd.onChange((val) => {
-          if (val === "fixed-height" || val === "aspect-ratio") {
-            this.plugin.settings.tileSizingMode = val;
-            this.plugin.applyCssVars();
-            void this.plugin.saveSettings();
-            this.plugin.refreshViews();
-            this.renderLegacySettings();
-          }
-        });
-      });
-
-    const ratioSetting = new Setting(containerEl)
-      .setName("Tile aspect ratio")
-      .setDesc("Used only when tile sizing mode is set to aspect ratio. Images still fill the tile and may crop slightly.")
-      .addDropdown((dd) => {
-        dd.addOption("16:9", "16:9");
-        dd.addOption("3:2", "3:2");
-        dd.addOption("4:3", "4:3");
-        dd.addOption("1:1", "1:1");
-        dd.addOption("21:9", "21:9");
-        dd.setValue(this.plugin.settings.tileAspectRatioPreset);
-        dd.onChange((val) => {
-          this.plugin.settings.tileAspectRatioPreset = val;
-          this.plugin.applyCssVars();
-          void this.plugin.saveSettings();
-          this.plugin.refreshViews();
-        });
-      });
-
-    ratioSetting.setDisabled(this.plugin.settings.tileSizingMode !== "aspect-ratio");
-
-    const tileHeightSetting = new Setting(containerEl)
-      .setName("Tile height (px)")
-      .setDesc("Adjust thumbnail tile height for the grid.")
-      .addSlider((s) =>
-        s
-          .setLimits(30, 300, 1)
-          .setValue(this.plugin.settings.tileHeightPx)
-          .onChange((v) => {
-            this.plugin.settings.tileHeightPx = v;
-            this.plugin.applyCssVars();
-            void this.plugin.saveSettings();
-			this.plugin.refreshViews();
-          }),
-      );
-	  
-    tileHeightSetting.setDisabled(this.plugin.settings.tileSizingMode !== "fixed-height");
-	
-    new Setting(containerEl)
-      .setName("Limit tile titles to one line")
-      .setDesc(
-        'Long titles are shortened to fit the tile and end with "...".',
-      )
-      .addToggle((tg) =>
-        tg
-          .setValue(this.plugin.settings.limitTileTitlesToOneLine)
-          .onChange((v) => {
-            this.plugin.settings.limitTileTitlesToOneLine = v;
-            void this.plugin.saveSettings();
-            this.plugin.refreshViews();
-          }),
-      );
 
     new Setting(containerEl)
       .setName("Note button icon size (px)")

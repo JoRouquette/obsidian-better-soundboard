@@ -10,5 +10,11 @@ export default defineConfig({
 	},
 	test: {
 		include: ["tests/**/*.test.ts"],
+		coverage: {
+			provider: "v8",
+			include: ["util/**/*.ts"],
+			reporter: ["text", "json-summary"],
+			reportsDirectory: "coverage",
+		},
 	},
 });
