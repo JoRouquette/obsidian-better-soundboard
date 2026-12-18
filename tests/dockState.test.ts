@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import {
+  addEntry,
+  applyEvent,
+  clearEntries,
+  closeEntry,
+  hasEntry,
+  setLoop,
+  setVolume,
+  toggleAction,
+  type DockEntry,
+} from "../util/dockState";
+
+function one(path = "a.mp3"): DockEntry[] {
+  return addEntry([], { path, name: path });
+}
+
+describe("dockState", () => {
+  it("adds a playing entry with default loop and volume", () => {
+    const entries = one();
+    expect(entries).toEqual([
+      { path: "a.mp3", name: "a.mp3", state: "playing", loop: false, volume: 1 },
+    ]);
+    expect(hasEntry(entries, "a.mp3")).toBe(true);
+    expect(hasEntry(entries, "b.mp3")).toBe(false);
+  });
+
+  it("never duplicates a sound and keeps its settings when added again", () => {
+    let entries = setLoop(setVolume(one(), "a.mp3", 0.3), "a.mp3", true);
+    entries = applyEvent(entries, { type: "stop", filePath: "a.mp3", reason: "ended" });
+    entries = addEntry(entries, { path: "a.mp3", name: "a.mp3", volume: 1 });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ state: "playing", loop: true, volume: 0.3 });
+  });
+
+  it("clamps the volume and falls back to 1 for a non finite value", () => {
+    expect(addEntry([], { path: "x", name: "x", volume: 4 })[0].volume).toBe(1);
+    expect(setVolume(one(), "a.mp3", -2)[0].volume).toBe(0);
+    expect(setVolume(one(), "a.mp3", Number.NaN)[0].volume).toBe(1);
+  });
+
+  it("closes one entry and empties the dock on request", () => {
+    const entries = addEntry(one("a.mp3"), { path: "b.mp3", name: "b.mp3" });
+    expect(closeEntry(entries, "a.mp3").map((e) => e.path)).toEqual(["b.mp3"]);
+    expect(clearEntries()).toEqual([]);
+  });
+
+  it("follows pause, resume and stop events", () => {
+    let entries = one();
+    entries = applyEvent(entries, { type: "pause", filePath: "a.mp3" });
+    expect(entries[0].state).toBe("paused");
+    entries = applyEvent(entries, { type: "resume", filePath: "a.mp3" });
+    expect(entries[0].state).toBe("playing");
+    entries = applyEvent(entries, { type: "stop", filePath: "a.mp3", reason: "stopped" });
+    expect(entries[0].state).toBe("stopped");
+    entries = applyEvent(entries, { type: "start", filePath: "a.mp3" });
+    expect(entries[0].state).toBe("playing");
+  });
+
+  it("keeps a finished sound in the dock as ended", () => {
+    const entries = applyEvent(one(), { type: "stop", filePath: "a.mp3", reason: "ended" });
+    expect(entries).toHaveLength(1);
+    expect(entries[0].state).toBe("ended");
+  });
+
+  it("treats a stop without reason as stopped", () => {
+    const entries = applyEvent(one(), { type: "stop", filePath: "a.mp3" });
+    expect(entries[0].state).toBe("stopped");
+  });
+
+  it("ignores events for sounds that are not in the dock", () => {
+    const entries = one();
+    const next = applyEvent(entries, { type: "start", filePath: "other.mp3" });
+    expect(next).toEqual(entries);
+    expect(next).not.toBe(entries);
+  });
+
+  it("does not mutate its input", () => {
+    const entries = one();
+    const snapshot: DockEntry[] = structuredClone(entries);
+    applyEvent(entries, { type: "pause", filePath: "a.mp3" });
+    setLoop(entries, "a.mp3", true);
+    closeEntry(entries, "a.mp3");
+    expect(entries).toEqual(snapshot);
+  });
+
+  it("chooses the play/pause action from the state", () => {
+    const base = one()[0];
+    expect(toggleAction({ ...base, state: "playing" })).toBe("pause");
+    expect(toggleAction({ ...base, state: "paused" })).toBe("resume");
+    expect(toggleAction({ ...base, state: "stopped" })).toBe("restart");
+    expect(toggleAction({ ...base, state: "ended" })).toBe("restart");
+  });
+});
