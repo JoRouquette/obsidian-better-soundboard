@@ -14,6 +14,8 @@ export interface TopBarHandlers {
   /** A slider of the Mix band: the volume of every sound whose main tag is this one. */
   onMixVolume(tagId: string, volume: number): void;
   onMixToggle(open: boolean): void;
+  /** The dice of a tag: plays one of the sounds that have this tag at random. */
+  onMixRandom(tagId: string): void;
 }
 
 export interface TopBarInit {
@@ -141,6 +143,15 @@ export class TopBar {
       slider.value = String(tag.volume);
       slider.setAttr("aria-label", `Volume of ${tag.name}`);
       slider.oninput = () => this.handlers.onMixVolume(tag.id, Number(slider.value));
+      const dice = row.createEl("button", {
+        cls: "bsb-sb-icon-btn bsb-sb-dice",
+        attr: { type: "button", "aria-label": `Play a random ${tag.name} sound` },
+      });
+      setIcon(dice, "dices");
+      dice.onclick = (event) => {
+        event.preventDefault();
+        this.handlers.onMixRandom(tag.id);
+      };
     }
   }
 

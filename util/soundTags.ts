@@ -231,3 +231,11 @@ export function ambiencesToLeave(
     )
     .map((entry) => entry.path);
 }
+
+/** The names of the tags of a sound, for the search. Unknown ids give nothing. */
+export function tagNamesOf(ids: readonly string[] | undefined, tags: readonly SoundTag[]): string {
+  return (ids ?? [])
+    .map((id) => tags.find((tag) => tag.id === id)?.name)
+    .filter((name): name is string => name !== undefined)
+    .join(" ");
+}

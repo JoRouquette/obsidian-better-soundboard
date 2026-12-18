@@ -1,5 +1,5 @@
 import { setIcon } from "obsidian";
-import type { FolderNode, TreeFile } from "../../util/libraryTree";
+import { treeFiles, type FolderNode, type TreeFile } from "../../util/libraryTree";
 import { isExpanded } from "../../util/folderExpansion";
 
 const LONG_PRESS_MS = 500;
@@ -12,6 +12,8 @@ export interface FolderListHandlers {
   onMenu(file: TreeFile): void;
   /** The star of a sound: adds it to the favourites or removes it. */
   onFavorite(path: string): void;
+  /** The dice of a folder: plays one of its sounds at random. `scope` names the folder. */
+  onRandom(scope: string, files: readonly TreeFile[]): void;
 }
 
 export interface FolderListOptions {
@@ -66,6 +68,17 @@ export class FolderList {
     const summary = details.createEl("summary", { cls: "bsb-sb-folder-title" });
     summary.createSpan({ cls: "bsb-sb-folder-name", text: node.name });
     summary.createSpan({ cls: "bsb-sb-folder-count", text: String(node.files.length) });
+    const dice = summary.createEl("button", {
+      cls: "bsb-sb-icon-btn bsb-sb-dice",
+      attr: { type: "button", "aria-label": `Play a random sound of ${node.name}` },
+    });
+    setIcon(dice, "dices");
+    dice.onclick = (event) => {
+      // The dice sits in the title of the folder: it must not open or close it.
+      event.preventDefault();
+      event.stopPropagation();
+      this.handlers.onRandom(`folder:${node.path}`, treeFiles([node]));
+    };
 
     details.addEventListener("toggle", () => {
       if (options.forceOpen) return;

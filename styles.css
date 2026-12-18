@@ -744,3 +744,15 @@
   align-items: center;
   gap: var(--size-4-1);
 }
+
+.bsb-sb .bsb-sb-dock-remaining {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bsb-sb .bsb-sb-dice {
+  flex: 0 0 auto;
+}
