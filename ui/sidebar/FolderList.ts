@@ -1,3 +1,4 @@
+import { setIcon } from "obsidian";
 import type { FolderNode, TreeFile } from "../../util/libraryTree";
 import { isExpanded } from "../../util/folderExpansion";
 
@@ -9,6 +10,8 @@ export interface FolderListHandlers {
   onPick(file: TreeFile): void;
   /** Right click, or long press on a touch screen: the tags of the sound. */
   onMenu(file: TreeFile): void;
+  /** The star of a sound: adds it to the favourites or removes it. */
+  onFavorite(path: string): void;
 }
 
 export interface FolderListOptions {
@@ -17,6 +20,7 @@ export interface FolderListOptions {
   forceOpen: boolean;
   /** True for a sound that cannot start again now (a music or an ambience already in the dock). */
   isDocked(path: string): boolean;
+  isFavorite(path: string): boolean;
   emptyText: string;
 }
 
@@ -45,6 +49,15 @@ export class FolderList {
     }
   }
 
+  /** Updates the stars after a change of the favourites, without a full render. */
+  refreshFavorites(isFavorite: (path: string) => boolean): void {
+    for (const el of Array.from(this.host.querySelectorAll<HTMLButtonElement>(".bsb-sb-star"))) {
+      const favorite = isFavorite(el.dataset.path ?? "");
+      el.toggleClass("is-active", favorite);
+      el.setAttr("aria-pressed", String(favorite));
+    }
+  }
+
   private renderNode(parent: HTMLElement, node: FolderNode, options: FolderListOptions): void {
     const details = parent.createEl("details", { cls: "bsb-sb-folder" });
     details.dataset.path = node.path;
@@ -63,7 +76,8 @@ export class FolderList {
     const body = details.createDiv({ cls: "bsb-sb-folder-body" });
     for (const file of node.files) {
       const docked = options.isDocked(file.path);
-      const btn = body.createEl("button", {
+      const row = body.createDiv({ cls: "bsb-sb-file-row" });
+      const btn = row.createEl("button", {
         cls: docked ? "bsb-sb-file is-docked" : "bsb-sb-file",
         text: file.name.replace(/\.[^./]+$/, ""),
         attr: { type: "button", title: file.name },
@@ -92,6 +106,15 @@ export class FolderList {
         window.setTimeout(() => (longPressed = false), LONG_PRESS_GUARD_MS);
         this.handlers.onMenu(file);
       });
+
+      const favorite = options.isFavorite(file.path);
+      const star = row.createEl("button", {
+        cls: favorite ? "bsb-sb-icon-btn bsb-sb-star is-active" : "bsb-sb-icon-btn bsb-sb-star",
+        attr: { type: "button", "aria-label": "Favorite", "aria-pressed": String(favorite) },
+      });
+      star.dataset.path = file.path;
+      setIcon(star, "star");
+      star.onclick = () => this.handlers.onFavorite(file.path);
     }
     for (const child of node.children) this.renderNode(body, child, options);
   }

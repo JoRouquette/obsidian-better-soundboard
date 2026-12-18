@@ -43,6 +43,19 @@ import {
   type PauseClick,
 } from "./util/globalControls";
 import { isSettingPathAffected, renameKeys } from "./util/prefKeys";
+import {
+  addScene,
+  emptyCollections,
+  pushRecent,
+  removeScene,
+  renameInCollections,
+  renameScene,
+  sceneOf,
+  toggleFavorite,
+  type Collections,
+  type Scene,
+} from "./util/collections";
+import { SceneSuggestModal } from "./ui/SceneSuggestModal";
 import { RescanFilterConfig, VaultChangeKind, shouldRescanForChange } from "./util/rescanFilter";
 import { JsonPlaylistEditorModal } from "./ui/JsonPlaylistEditorModal";
 import { NoteButtonDesignerModal } from "./ui/NoteButtonDesignerModal";
@@ -98,6 +111,7 @@ interface PersistedData {
   soundPrefs?: Record<string, SoundPrefs>;
   playlistPrefs?: Record<string, PlaylistPrefs>;
   durations?: Record<string, DurationEntry>;
+  collections?: Collections;
 }
 
 interface PlaylistRuntimeState {
@@ -180,6 +194,9 @@ export default class BetterSoundboardPlugin extends Plugin {
   soundPrefs: Record<string, SoundPrefs> = {};
   playlistPrefs: Record<string, PlaylistPrefs> = {};
   durations: Record<string, DurationEntry> = {};
+  /** Favourites, recent sounds, scenes and the sounds kept in the dock. */
+  private collections: Collections = emptyCollections();
+  private readonly sceneCommandIds = new Set<string>();
 
   engine!: AudioEngine;
   library: LibraryModel = { topFolders: [], byFolder: {}, allSingles: [] };
@@ -339,6 +356,37 @@ export default class BetterSoundboardPlugin extends Plugin {
         void this.stopAllPlayback();
       },
     });
+
+    this.addCommand({
+      id: "toggle-duck",
+      name: "Toggle duck (lower the volume)",
+      callback: () => {
+        this.toggleDuck();
+      },
+    });
+
+    this.addCommand({
+      id: "toggle-lock",
+      name: "Toggle lock of the sidebar buttons",
+      callback: () => {
+        this.toggleLock();
+      },
+    });
+
+    this.addCommand({
+      id: "launch-scene",
+      name: "Launch a scene",
+      callback: () => {
+        if (this.collections.scenes.length === 0) {
+          new Notice("No scene yet. Save the dock as a scene from the sidebar.");
+          return;
+        }
+        new SceneSuggestModal(this.app, this.collections.scenes, (scene) => {
+          void this.launchScene(scene.id);
+        }).open();
+      },
+    });
+    for (const scene of this.collections.scenes) this.registerSceneCommand(scene);
 
     this.addCommand({
       id: "preload-audio",
@@ -544,10 +592,14 @@ export default class BetterSoundboardPlugin extends Plugin {
   async prepareBeforeStartingSingle(
     file: LibraryFile,
     forceExclusive = false,
+    skipExclusive = false,
   ): Promise<boolean> {
     const stopGeneration = this.playbackStopGeneration;
 
-    if (forceExclusive || this.settings.exclusivePlayback) {
+    if (skipExclusive) {
+      // A scene already cut the other sounds once: its own sounds must not cut each other.
+      await this.engine.stopByFile(file, 0);
+    } else if (forceExclusive || this.settings.exclusivePlayback) {
       await this.engine.stopAll(this.settings.defaultFadeOutMs);
     } else if (!this.settings.allowOverlap) {
       await this.engine.stopByFile(file, 0);
@@ -896,7 +948,13 @@ export default class BetterSoundboardPlugin extends Plugin {
       this.settings.soundLibraryLocation === "vault" &&
       renameKeys(this.durations, oldPath, newPath, isFolder);
     const movedViewModes = renameKeys(this.settings.folderViewModes ?? {}, oldPath, newPath, isFolder);
-    if (movedSounds || movedPlaylists || movedDurations || movedViewModes) {
+    let movedCollections = false;
+    if (this.settings.soundLibraryLocation === "vault") {
+      const moved = renameInCollections(this.collections, oldPath, newPath, isFolder);
+      movedCollections = moved.changed;
+      this.collections = moved.collections;
+    }
+    if (movedSounds || movedPlaylists || movedDurations || movedViewModes || movedCollections) {
       void this.saveSettings();
       this.refreshViews();
     }
@@ -961,6 +1019,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     this.soundPrefs = data.soundPrefs;
     this.playlistPrefs = data.playlistPrefs;
     this.durations = data.durations;
+    this.collections = data.collections;
 
     // Write the cleaned-up file back once if anything had to be fixed or upgraded.
     this.schemaVersion = data.schemaVersion;
@@ -985,6 +1044,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       soundPrefs: pruneEmptyEntries(this.soundPrefs),
       playlistPrefs: pruneEmptyEntries(this.playlistPrefs),
       durations: this.durations,
+      collections: this.collections,
     };
     await this.saveData(data);
   }
@@ -1291,6 +1351,96 @@ export default class BetterSoundboardPlugin extends Plugin {
     }
   }
 
+  // ===== Favourites, recents, scenes and the dock kept between sessions =====
+
+  getCollections(): Readonly<Collections> {
+    return this.collections;
+  }
+
+  toggleFavoritePath(path: string): void {
+    this.collections.favorites = toggleFavorite(this.collections.favorites, path);
+    this.collectionsChanged();
+  }
+
+  /** The sidebar calls this when the user starts a sound from the list. */
+  recordRecent(path: string, refresh = true): void {
+    this.collections.recents = pushRecent(this.collections.recents, path);
+    this.collectionsChanged(refresh);
+  }
+
+  /** Saves sounds as a scene and gives it a command. Undefined when there is no sound. */
+  saveScene(name: string, paths: readonly string[]): Scene | undefined {
+    const before = this.collections.scenes;
+    const scenes = addScene(before, name, paths);
+    if (scenes.length === before.length) return undefined;
+    this.collections.scenes = scenes;
+    const scene = scenes[scenes.length - 1];
+    if (scene) this.registerSceneCommand(scene);
+    this.collectionsChanged();
+    return scene;
+  }
+
+  renameSceneById(id: string, name: string): void {
+    this.collections.scenes = renameScene(this.collections.scenes, id, name);
+    this.collectionsChanged();
+  }
+
+  removeSceneById(id: string): void {
+    this.collections.scenes = removeScene(this.collections.scenes, id);
+    this.collectionsChanged();
+  }
+
+  /** The sidebar keeps the rows of its dock here; nothing redraws. */
+  setDockPaths(paths: readonly string[]): void {
+    const same =
+      paths.length === this.collections.dockPaths.length &&
+      paths.every((path, i) => path === this.collections.dockPaths[i]);
+    if (same) return;
+    this.collections.dockPaths = [...paths];
+    this.requestSave();
+  }
+
+  async launchScene(id: string): Promise<void> {
+    const scene = sceneOf(this.collections.scenes, id);
+    if (!scene) {
+      new Notice("Better Soundboard: this scene no longer exists.");
+      return;
+    }
+    await this.activateSoundboardView();
+    const view = this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)[0]?.view;
+    if (!(view instanceof SidebarView)) {
+      new Notice("Better Soundboard: open the soundboard view to launch a scene.");
+      return;
+    }
+    await view.launchScene(scene);
+  }
+
+  /**
+   * One command per scene, so a key can be bound to it. Obsidian cannot remove
+   * a command: a removed scene answers with a notice, a renamed one shows its
+   * new name after the next start.
+   */
+  private registerSceneCommand(scene: Scene): void {
+    const id = `launch-scene-${scene.id}`;
+    if (this.sceneCommandIds.has(id)) return;
+    this.sceneCommandIds.add(id);
+    this.addCommand({
+      id,
+      name: `Launch scene: ${scene.name}`,
+      callback: () => {
+        void this.launchScene(scene.id);
+      },
+    });
+  }
+
+  private collectionsChanged(refresh = true): void {
+    this.requestSave();
+    if (!refresh) return;
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
+      const view = leaf.view;
+      if (view instanceof SidebarView) view.refreshCollections();
+    }
+  }
   // ===== Simple view (grid vs list) =====
 
   // ===== Volume sliders =====

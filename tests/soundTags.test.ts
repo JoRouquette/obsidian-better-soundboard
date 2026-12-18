@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addTag,
+  ambiencesToLeave,
   ambiencesToReplace,
   categoryOf,
   cleanSoundTagIds,
@@ -166,5 +167,31 @@ describe("ambiencesToReplace", () => {
   it("replaces nothing when the started sound is music or an effect", () => {
     expect(ambiencesToReplace(dock, "mus2", category)).toEqual([]);
     expect(ambiencesToReplace(dock, "fx2", category)).toEqual([]);
+  });
+});
+
+describe("ambiencesToLeave", () => {
+  const category = (path: string) => {
+    if (path.startsWith("amb")) return "ambience" as const;
+    if (path.startsWith("mus")) return "music" as const;
+    return "effect" as const;
+  };
+  const running = [
+    { path: "amb1", state: "playing" },
+    { path: "amb2", state: "paused" },
+    { path: "amb3", state: "stopped" },
+    { path: "mus1", state: "playing" },
+  ];
+
+  it("stops the running ambiences that the scene does not hold", () => {
+    expect(ambiencesToLeave(running, ["amb9", "fx1"], category)).toEqual(["amb1", "amb2"]);
+  });
+
+  it("keeps the ambiences that belong to the scene", () => {
+    expect(ambiencesToLeave(running, ["amb1", "amb9"], category)).toEqual(["amb2"]);
+  });
+
+  it("leaves every ambience alone when the scene has none", () => {
+    expect(ambiencesToLeave(running, ["mus2", "fx1"], category)).toEqual([]);
   });
 });

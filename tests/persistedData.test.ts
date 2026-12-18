@@ -231,6 +231,7 @@ describe("deepEqual and stability", () => {
       soundPrefs: { "vault:a.mp3": { volume: 0.5, loop: true } },
       playlistPrefs: {},
       durations: {},
+      collections: { favorites: [], recents: [], scenes: [], dockPaths: [] },
     };
     expect(deepEqual(raw, sanitizePersistedData(raw, DEFAULTS))).toBe(true);
   });
@@ -289,5 +290,32 @@ describe("tags in data.json", () => {
     expect(data.settings.soundTags).toEqual([]);
     expect(data.settings.masterVolume).toBe(0.4);
     expect(data.soundPrefs).toEqual({ one: { loop: true, volume: 0.5 } });
+  });
+});
+
+describe("collections in data.json", () => {
+  it("an old file without collections gets empty ones", () => {
+    const d = sanitizePersistedData({ settings: {}, soundPrefs: {} }, DEFAULTS);
+    expect(d.collections).toEqual({ favorites: [], recents: [], scenes: [], dockPaths: [] });
+  });
+
+  it("keeps valid favourites, scenes and dock, and drops the garbage", () => {
+    const d = sanitizePersistedData(
+      {
+        collections: {
+          favorites: ["a.mp3", 4, "a.mp3"],
+          recents: "nope",
+          scenes: [{ id: "scene-1", name: "Tavern", paths: ["a.mp3"] }, { id: 3 }],
+          dockPaths: ["b.mp3"],
+        },
+      },
+      DEFAULTS,
+    );
+    expect(d.collections).toEqual({
+      favorites: ["a.mp3"],
+      recents: [],
+      scenes: [{ id: "scene-1", name: "Tavern", paths: ["a.mp3"] }],
+      dockPaths: ["b.mp3"],
+    });
   });
 });

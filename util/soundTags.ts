@@ -209,3 +209,25 @@ export function ambiencesToReplace(
     )
     .map((entry) => entry.path);
 }
+
+/**
+ * The ambiences to stop when a scene starts: the ambiences that play or are
+ * paused and are not part of the scene. A scene without an ambience leaves
+ * the running ambiences alone, like a music or an effect does. The ambiences
+ * of the scene never replace each other.
+ */
+export function ambiencesToLeave(
+  running: readonly DockLike[],
+  scenePaths: readonly string[],
+  categoryOfPath: (path: string) => TagType,
+): string[] {
+  if (!scenePaths.some((path) => categoryOfPath(path) === "ambience")) return [];
+  return running
+    .filter(
+      (entry) =>
+        (entry.state === "playing" || entry.state === "paused") &&
+        categoryOfPath(entry.path) === "ambience" &&
+        !scenePaths.includes(entry.path),
+    )
+    .map((entry) => entry.path);
+}

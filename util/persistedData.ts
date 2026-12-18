@@ -7,6 +7,7 @@
  * are clamped; empty preference entries are dropped.
  */
 
+import { sanitizeCollections, type Collections } from "./collections";
 import { keepKnownTags, sanitizeTags } from "./soundTags";
 
 export const SCHEMA_VERSION = 1;
@@ -214,6 +215,7 @@ export interface SanitizedData<S, SP extends object, PP extends object, D extend
   soundPrefs: Record<string, SP>;
   playlistPrefs: Record<string, PP>;
   durations: Record<string, D>;
+  collections: Collections;
 }
 
 /** Turns whatever `loadData()` returned into a complete, valid data set. */
@@ -236,6 +238,7 @@ export function sanitizePersistedData<
     soundPrefs: keepKnownTags(sanitizeSoundPrefs<SP & { tags?: string[] }>(source.soundPrefs), tags),
     playlistPrefs: sanitizePlaylistPrefs<PP>(source.playlistPrefs),
     durations: sanitizeDurations<D>(source.durations),
+    collections: sanitizeCollections(source.collections),
   };
 }
 /** Structural equality that ignores key order (used to detect real corrections). */

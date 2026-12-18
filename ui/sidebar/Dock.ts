@@ -8,6 +8,8 @@ export interface DockHandlers {
   onVolume(path: string, volume: number, source: HTMLInputElement): void;
   onClose(path: string): void;
   onClear(): void;
+  /** Saves the sounds of the dock as a scene. */
+  onSaveScene(): void;
 }
 
 /** Sounds started from the list, with their own controls. */
@@ -37,7 +39,14 @@ export class Dock {
 
     const header = this.host.createDiv({ cls: "bsb-sb-dock-header" });
     header.createSpan({ cls: "bsb-sb-label", text: "Playing" });
-    const clear = header.createEl("button", {
+    const actions = header.createDiv({ cls: "bsb-sb-dock-actions" });
+    const scene = actions.createEl("button", {
+      cls: "bsb-sb-btn bsb-sb-dock-scene",
+      text: "Save as scene",
+      attr: { type: "button", "aria-label": "Save the dock as a scene" },
+    });
+    scene.onclick = () => this.handlers.onSaveScene();
+    const clear = actions.createEl("button", {
       cls: "bsb-sb-btn bsb-sb-dock-clear",
       text: "Clear",
       attr: { type: "button", "aria-label": "Clear the dock" },

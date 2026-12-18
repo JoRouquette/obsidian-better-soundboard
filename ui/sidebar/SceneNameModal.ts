@@ -1,0 +1,73 @@
+import { Modal, Setting, type App } from "obsidian";
+import { MAX_SCENE_NAME } from "../../util/collections";
+
+export interface SceneNameOptions {
+  title: string;
+  name: string;
+  submitLabel: string;
+  onSubmit(name: string): void;
+  /** When given, a delete button appears; it asks for a second click. */
+  onDelete?: () => void;
+}
+
+/** Asks for the name of a scene, and offers to delete it when it exists. */
+export class SceneNameModal extends Modal {
+  private name: string;
+
+  constructor(
+    app: App,
+    private readonly options: SceneNameOptions,
+  ) {
+    super(app);
+    this.name = options.name;
+  }
+
+  onOpen(): void {
+    this.setTitle(this.options.title);
+    const { contentEl } = this;
+
+    new Setting(contentEl).setName("Name").addText((text) => {
+      text.setValue(this.name).onChange((value) => {
+        this.name = value;
+      });
+      text.inputEl.maxLength = MAX_SCENE_NAME;
+      text.inputEl.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") this.submit();
+      });
+      window.setTimeout(() => text.inputEl.focus(), 0);
+    });
+
+    const actions = new Setting(contentEl);
+    actions.addButton((button) =>
+      button
+        .setButtonText(this.options.submitLabel)
+        .setCta()
+        .onClick(() => this.submit()),
+    );
+    const onDelete = this.options.onDelete;
+    if (onDelete) {
+      let armed = false;
+      actions.addButton((button) =>
+        button.setButtonText("Delete scene").onClick(() => {
+          if (!armed) {
+            armed = true;
+            button.setButtonText("Click again to delete");
+            button.buttonEl.addClass("mod-warning");
+            return;
+          }
+          onDelete();
+          this.close();
+        }),
+      );
+    }
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+
+  private submit(): void {
+    this.options.onSubmit(this.name);
+    this.close();
+  }
+}
