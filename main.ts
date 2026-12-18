@@ -1158,22 +1158,7 @@ export default class BetterSoundboardPlugin extends Plugin {
    */
   applyEffectiveVolumeForSingle(path: string, rawVolume: number) {
     const v = Math.max(0, Math.min(1, rawVolume));
-    const isAmb = this.isAmbiencePath(path);
-    const effective = v * (isAmb ? this.settings.ambienceVolume : 1);
-    this.engine.setVolumeForPath(path, effective);
-  }
-
-  /**
-   * Called when the global ambience slider changes.
-   * Adjusts volume of all currently playing ambience sounds.
-   */
-  updateVolumesForPlayingAmbience() {
-    const playingPaths = this.engine.getPlayingFilePaths();
-    for (const path of playingPaths) {
-      if (!this.isAmbiencePath(path)) continue;
-      const base = this.getSoundPref(path).volume ?? 1;
-      this.applyEffectiveVolumeForSingle(path, base);
-    }
+    this.engine.setVolumeForPath(path, v);
   }
 
   // ===== Simple view (grid vs list) =====
@@ -1404,9 +1389,7 @@ export default class BetterSoundboardPlugin extends Plugin {
   async playFromQuickPicker(file: LibraryFile) {
     const path = file.path;
     const pref = this.getSoundPref(path);
-    const isAmb = this.isAmbiencePath(path);
-    const baseVol = pref.volume ?? 1;
-    const effective = baseVol * (isAmb ? this.settings.ambienceVolume : 1);
+    const effective = pref.volume ?? 1;
     const fadeInMs = pref.fadeInMs != null ? pref.fadeInMs : this.settings.defaultFadeInMs;
     const loopEndTrimSeconds = this.getLoopEndTrimSecondsForPath(path);
 	  const loopDelaySeconds = this.getLoopDelaySecondsForPath(path);
@@ -1730,8 +1713,7 @@ export default class BetterSoundboardPlugin extends Plugin {
 
     const file = pl.tracks[trackIdx];
     const pref = this.getPlaylistPref(pl.path);
-    const rawVol = pref.volume ?? 1;
-    const effectiveVol = rawVol * (this.isAmbiencePath(file.path) ? this.settings.ambienceVolume : 1);
+    const effectiveVol = pref.volume ?? 1;
     const fadeInMs = pref.fadeInMs ?? this.settings.defaultFadeInMs;
 		const loopSingleTrack = !!pref.randomSingleTrackLoop;
 	
@@ -2268,9 +2250,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     }
 
     const pref = this.getSoundPref(path);
-    const isAmb = this.isAmbiencePath(path);
-    const baseVol = pref.volume ?? 1;
-    const effective = baseVol * (isAmb ? this.settings.ambienceVolume : 1);
+    const effective = pref.volume ?? 1;
     const loopEndTrimSeconds = this.getLoopEndTrimSecondsForPath(path);
 	const loopDelaySeconds = this.getLoopDelaySecondsForPath(path);
 
