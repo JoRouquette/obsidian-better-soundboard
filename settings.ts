@@ -44,6 +44,7 @@ export interface SoundboardSettings {
   extensions: string[];
   defaultFadeInMs: number;
   defaultFadeOutMs: number;
+  stopAllFadeOutMs: number;
   allowOverlap: boolean;
   exclusivePlayback: boolean;
   masterVolume: number;
@@ -84,6 +85,7 @@ export const DEFAULT_SETTINGS: SoundboardSettings = {
   extensions: ["mp3", "ogg", "wav", "m4a", "flac"],
   defaultFadeInMs: 3000,
   defaultFadeOutMs: 3000,
+  stopAllFadeOutMs: 400,
   allowOverlap: true,
   exclusivePlayback: false,
   masterVolume: 1,
@@ -247,6 +249,12 @@ export class SoundboardSettingTab extends PluginSettingTab {
             "Fade out (ms)",
             "defaultFadeOutMs",
             { type: "number", min: 0, step: 1 },
+          ),
+          this.control(
+            "Stop all fade out (ms)",
+            "stopAllFadeOutMs",
+            { type: "number", min: 0, step: 1 },
+            "Fade out of the Stop all button, kept short so that it cuts the sounds quickly.",
           ),
           this.control(
             "Allow retrigger overlap",
@@ -630,6 +638,19 @@ export class SoundboardSettingTab extends PluginSettingTab {
           .onChange((v) => {
             const n = Number(v);
             if (!Number.isNaN(n)) this.plugin.settings.defaultFadeOutMs = n;
+            void this.plugin.saveSettings();
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName("Stop all fade out (ms)")
+      .setDesc("Fade out of the Stop all button, kept short so that it cuts the sounds quickly.")
+      .addText((ti) =>
+        ti
+          .setValue(String(this.plugin.settings.stopAllFadeOutMs))
+          .onChange((v) => {
+            const n = Number(v);
+            if (!Number.isNaN(n)) this.plugin.settings.stopAllFadeOutMs = n;
             void this.plugin.saveSettings();
           }),
       );

@@ -99,14 +99,9 @@ describe("mergeWithDefaults", () => {
 describe("preference maps", () => {
   it("keeps valid fields, clamps volume and drops invalid ones", () => {
     const prefs = sanitizeSoundPrefs({
-      "vault:a.mp3": { volume: 3, loop: true, fadeInMs: -5, crossfadeMs: "x", loopDelaySeconds: [1, 2] },
+      "vault:a.mp3": { volume: 3, loop: "yes", unknown: 1 },
     });
-    expect(prefs["vault:a.mp3"]).toEqual({
-      volume: 1,
-      loop: true,
-      fadeInMs: 0,
-      loopDelaySeconds: [1, 2],
-    });
+    expect(prefs["vault:a.mp3"]).toEqual({ volume: 1 });
   });
 
   it("drops entries that end up empty and non-object entries", () => {
@@ -114,11 +109,35 @@ describe("preference maps", () => {
     expect(Object.keys(prefs)).toEqual(["e"]);
   });
 
-  it("coerces and filters loopDelaySeconds like the runtime does", () => {
-    expect(sanitizeSoundPrefs({ a: { loopDelaySeconds: [1, "x", "2", -1] } })).toEqual({
-      a: { loopDelaySeconds: [1, 2] },
+  it("drops the per-sound fields removed by the cleanup and keeps loop and volume", () => {
+    const old = {
+      "vault:a.mp3": {
+        loop: true,
+        volume: 0.4,
+        fadeInMs: 2000,
+        fadeOutMs: 1500,
+        crossfadeMs: 800,
+        loopDelaySeconds: [1, 2],
+      },
+      "vault:b.mp3": { fadeInMs: 100, loopDelaySeconds: [3] },
+    };
+    expect(sanitizeSoundPrefs(old)).toEqual({ "vault:a.mp3": { loop: true, volume: 0.4 } });
+  });
+
+  it("loads a data.json of the previous version without losing what stays", () => {
+    const raw = {
+      schemaVersion: SCHEMA_VERSION,
+      settings: { ...DEFAULTS, masterVolume: 0.3 },
+      soundPrefs: { "vault:a.mp3": { volume: 0.5, loop: true, fadeOutMs: 900, crossfadeMs: 300 } },
+      playlistPrefs: { "vault:Music": { shuffle: true, fadeInMs: 500, fadeOutMs: 700 } },
+      durations: {},
+    };
+    const loaded = sanitizePersistedData(raw, DEFAULTS);
+    expect(loaded.soundPrefs).toEqual({ "vault:a.mp3": { volume: 0.5, loop: true } });
+    expect(loaded.playlistPrefs).toEqual({
+      "vault:Music": { shuffle: true, fadeInMs: 500, fadeOutMs: 700 },
     });
-    expect(sanitizeSoundPrefs({ a: { loopDelaySeconds: "1" } })).toEqual({});
+    expect(loaded.settings.masterVolume).toBe(0.3);
   });
 
   it("handles playlist fields", () => {
@@ -201,7 +220,7 @@ describe("deepEqual and stability", () => {
     const raw = {
       schemaVersion: SCHEMA_VERSION,
       settings: { ...DEFAULTS },
-      soundPrefs: { "vault:a.mp3": { volume: 0.5, loop: true, fadeInMs: 100 } },
+      soundPrefs: { "vault:a.mp3": { volume: 0.5, loop: true } },
       playlistPrefs: {},
       durations: {},
     };

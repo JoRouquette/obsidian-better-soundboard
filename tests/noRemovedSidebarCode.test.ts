@@ -19,6 +19,10 @@ const REMOVED = [
   "nextInPlaylist",
   "getActivePlaylistPathForTrackPath",
   "setPlaylistPref",
+  "getLoopEndTrimSecondsForPath",
+  "getLoopDelaySecondsForPath",
+  "crossfadeMs",
+  "loopDelaySeconds",
 ];
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 

@@ -5,6 +5,7 @@ import {
   clearEntries,
   closeEntry,
   hasEntry,
+  loopAppliesNow,
   setLoop,
   setVolume,
   toggleAction,
@@ -90,5 +91,20 @@ describe("dockState", () => {
     expect(toggleAction({ ...base, state: "paused" })).toBe("resume");
     expect(toggleAction({ ...base, state: "stopped" })).toBe("restart");
     expect(toggleAction({ ...base, state: "ended" })).toBe("restart");
+  });
+
+  it("tells whether the loop button acts now or at the next start", () => {
+    const base = one()[0];
+    expect(loopAppliesNow({ ...base, state: "playing" })).toBe(true);
+    expect(loopAppliesNow({ ...base, state: "paused" })).toBe(true);
+    expect(loopAppliesNow({ ...base, state: "stopped" })).toBe(false);
+    expect(loopAppliesNow({ ...base, state: "ended" })).toBe(false);
+  });
+
+  it("changes the loop of one row only, whatever its state", () => {
+    const entries = addEntry(one("a.mp3"), { path: "b.mp3", name: "b.mp3" });
+    const next = setLoop(entries, "b.mp3", true);
+    expect(next.find((e) => e.path === "a.mp3")?.loop).toBe(false);
+    expect(next.find((e) => e.path === "b.mp3")?.loop).toBe(true);
   });
 });
