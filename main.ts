@@ -34,6 +34,7 @@ import {
   pruneEmptyEntries,
   sanitizePersistedData,
 } from "./util/persistedData";
+import { singleFadeOutMs, startFadeInMs, stopAllFadeOutMs } from "./util/fades";
 import { isSettingPathAffected, renameKeys } from "./util/prefKeys";
 import { RescanFilterConfig, VaultChangeKind, shouldRescanForChange } from "./util/rescanFilter";
 import { JsonPlaylistEditorModal } from "./ui/JsonPlaylistEditorModal";
@@ -42,10 +43,6 @@ import { NoteButtonDesignerModal } from "./ui/NoteButtonDesignerModal";
 interface SoundPrefs {
   loop?: boolean;
   volume?: number;
-  fadeInMs?: number;
-  fadeOutMs?: number;
-  crossfadeMs?: number;
-  loopDelaySeconds?: number[];
 }
 
 interface PlaylistPrefs {
@@ -523,24 +520,6 @@ export default class BetterSoundboardPlugin extends Plugin {
     setOrRemove("--bsb-btn-color-playlists", st.playlists.buttonColor);
   }
 
-  getLoopEndTrimSecondsForPath(path: string): number {
-    if (!this.isAmbiencePath(path)) return 0;
-    const pref = this.getSoundPref(path);
-    const ms = pref.crossfadeMs;
-    if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0) return 0;
-    return ms / 1000;
-  }
-  
-  getLoopDelaySecondsForPath(path: string): number[] {
-    const pref = this.getSoundPref(path);
-    const raw = pref.loopDelaySeconds;
-    if (!Array.isArray(raw)) return [];
-
-    return raw
-      .map((v) => Number(v))
-      .filter((v) => Number.isFinite(v) && v >= 0);
-  }
-
   async prepareBeforeStartingSingle(
     file: LibraryFile,
     forceExclusive = false,
@@ -557,7 +536,7 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   async stopAllPlayback(
-    fadeOutMs = this.settings.defaultFadeOutMs,
+    fadeOutMs = stopAllFadeOutMs(this.settings),
   ): Promise<void> {
     this.playbackStopGeneration++;
 
@@ -1148,6 +1127,11 @@ export default class BetterSoundboardPlugin extends Plugin {
     return parts.includes("ambience");
   }
 
+  /** Fade in of a single sound: ambiences fade in, the others start at once. */
+  getFadeInMsForPath(path: string): number {
+    return startFadeInMs(this.isAmbiencePath(path), this.settings);
+  }
+
   /**
    * Apply an effective volume (0..1) for all currently playing instances
    * of a given path, taking the global ambience volume into account.
@@ -1373,9 +1357,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     const path = file.path;
     const pref = this.getSoundPref(path);
     const effective = pref.volume ?? 1;
-    const fadeInMs = pref.fadeInMs != null ? pref.fadeInMs : this.settings.defaultFadeInMs;
-    const loopEndTrimSeconds = this.getLoopEndTrimSecondsForPath(path);
-	  const loopDelaySeconds = this.getLoopDelaySecondsForPath(path);
+    const fadeInMs = this.getFadeInMsForPath(path);
 
     if (!(await this.prepareBeforeStartingSingle(file))) {
       return;
@@ -1385,8 +1367,6 @@ export default class BetterSoundboardPlugin extends Plugin {
       volume: effective,
       loop: this.getEffectiveLoopForPath(path),
       fadeInMs,
-      loopEndTrimSeconds,
-	  loopDelaySeconds,
     });
   }
 
@@ -2135,13 +2115,11 @@ export default class BetterSoundboardPlugin extends Plugin {
 
     const pref = this.getSoundPref(path);
     const effective = pref.volume ?? 1;
-    const loopEndTrimSeconds = this.getLoopEndTrimSecondsForPath(path);
-	const loopDelaySeconds = this.getLoopDelaySecondsForPath(path);
 
     const playing = new Set(this.engine.getPlayingFilePaths());
 
     if (playing.has(path)) {
-      await this.engine.stopByFile(file, pref.fadeOutMs ?? this.settings.defaultFadeOutMs);
+      await this.engine.stopByFile(file, singleFadeOutMs(this.settings));
     } else {
       if (!(await this.prepareBeforeStartingSingle(file, forceExclusive))) {
         return;
@@ -2150,9 +2128,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       await this.engine.play(file, {
         volume: effective,
         loop: this.getEffectiveLoopForPath(path),
-        fadeInMs: pref.fadeInMs ?? this.settings.defaultFadeInMs,
-        loopEndTrimSeconds,
-		loopDelaySeconds,
+        fadeInMs: this.getFadeInMsForPath(path),
       });
     }
 

@@ -24,6 +24,7 @@ const RANGES: Record<string, readonly [number, number]> = {
   ambienceVolume: [0, 1],
   defaultFadeInMs: [0, Number.POSITIVE_INFINITY],
   defaultFadeOutMs: [0, Number.POSITIVE_INFINITY],
+  stopAllFadeOutMs: [0, Number.POSITIVE_INFINITY],
   mediaElementThresholdMB: [0, Number.POSITIVE_INFINITY],
   maxAudioCacheMB: [0, Number.POSITIVE_INFINITY],
   tileHeightPx: [1, Number.POSITIVE_INFINITY],
@@ -113,15 +114,11 @@ function sanitizeStringRecord(value: Record<string, unknown>): Record<string, st
   return out;
 }
 
-type FieldKind = "boolean" | "volume" | "nonNegative" | "numberList";
+type FieldKind = "boolean" | "volume" | "nonNegative";
 
 const SOUND_FIELDS: Record<string, FieldKind> = {
   loop: "boolean",
   volume: "volume",
-  fadeInMs: "nonNegative",
-  fadeOutMs: "nonNegative",
-  crossfadeMs: "nonNegative",
-  loopDelaySeconds: "numberList",
 };
 
 const PLAYLIST_FIELDS: Record<string, FieldKind> = {
@@ -141,10 +138,6 @@ function sanitizeField(kind: FieldKind, value: unknown): unknown {
       return isFiniteNumber(value) ? clamp(value, [0, 1]) : undefined;
     case "nonNegative":
       return isFiniteNumber(value) ? Math.max(0, value) : undefined;
-    case "numberList":
-      return Array.isArray(value)
-        ? (value as unknown[]).map((n) => Number(n)).filter((n) => Number.isFinite(n) && n >= 0)
-        : undefined;
   }
 }
 

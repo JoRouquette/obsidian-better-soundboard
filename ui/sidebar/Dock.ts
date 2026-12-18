@@ -1,6 +1,6 @@
 import { setIcon } from "obsidian";
 import { SliderRegistry } from "../../util/sliderRegistry";
-import { toggleAction, type DockEntry } from "../../util/dockState";
+import { loopAppliesNow, toggleAction, type DockEntry } from "../../util/dockState";
 
 export interface DockHandlers {
   onToggle(path: string): void;
@@ -80,7 +80,9 @@ export class Dock {
       cls: entry.loop ? "bsb-sb-icon-btn is-active" : "bsb-sb-icon-btn",
       attr: {
         type: "button",
-        "aria-label": "Loop, applies the next time the sound starts",
+        "aria-label": loopAppliesNow(entry)
+          ? "Loop"
+          : "Loop, applies when the sound plays again",
         "aria-pressed": String(entry.loop),
       },
     });

@@ -116,6 +116,14 @@ export function applyEvent(
   }
 }
 
+/**
+ * True when the loop button changes a sound that is running or paused. On a
+ * stopped or finished row the choice is kept for the next start.
+ */
+export function loopAppliesNow(entry: DockEntry): boolean {
+  return entry.state === "playing" || entry.state === "paused";
+}
+
 /** What the play/pause button of a row must do next. */
 export type DockToggleAction = "pause" | "resume" | "restart";
 

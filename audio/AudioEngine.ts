@@ -760,6 +760,32 @@ export class AudioEngine {
     await Promise.all(ids.map((id) => this.stopById(id, { fadeOutMs })));
   }
 
+  /**
+   * Applies a new loop flag to every running instance of the file, without
+   * restarting it. An instance that is not started yet keeps the flag it was
+   * given by play().
+   */
+  setLoopByFile(file: LibraryFile, loop: boolean): void {
+    for (const rec of this.playing.values()) {
+      if (rec.file.path !== file.path) continue;
+      rec.loop = loop;
+      if (!loop) this.cancelLoopTimer(rec);
+      const noDelay = rec.loopDelaySeconds.length === 0;
+      if (rec.kind === "buffer") {
+        if (!rec.source) continue;
+        rec.source.loop = loop && noDelay;
+        if (loop && rec.loopEndTrimSeconds > 0) {
+          rec.source.loopStart = 0;
+          rec.source.loopEnd = Math.max(0.001, rec.buffer.duration - rec.loopEndTrimSeconds);
+        }
+      } else if (rec.kind === "media") {
+        rec.element.loop = loop && noDelay;
+      } else {
+        rec.element.loop = loop && noDelay && rec.loopEndTrimSeconds <= 0;
+      }
+    }
+  }
+
   async preload(files: LibraryFile[]) {
     if (this.iosLockscreenCompatibilityMode) {
       return;

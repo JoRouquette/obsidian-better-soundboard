@@ -16,6 +16,7 @@ import {
 import { buildTree, filterTree, type SortOrder, type TreeFile } from "../../util/libraryTree";
 import { parseExpanded, pruneExpanded, setFolderOpen } from "../../util/folderExpansion";
 import { folderPaths } from "../../util/libraryTree";
+import { singleFadeOutMs } from "../../util/fades";
 import { TopBar } from "./TopBar";
 import { FolderList } from "./FolderList";
 import { Dock } from "./Dock";
@@ -212,12 +213,12 @@ export default class SidebarView extends ItemView {
     });
   }
 
-  private fadeOutMs(path: string): number {
-    return this.plugin.getSoundPref(path).fadeOutMs ?? this.plugin.settings.defaultFadeOutMs;
+  private fadeOutMs(): number {
+    return singleFadeOutMs(this.plugin.settings);
   }
 
   private fadeInMs(path: string): number {
-    return this.plugin.getSoundPref(path).fadeInMs ?? this.plugin.settings.defaultFadeInMs;
+    return this.plugin.getFadeInMsForPath(path);
   }
 
   /** Marks an entry as stopped when its sound did not start. */
@@ -239,13 +240,15 @@ export default class SidebarView extends ItemView {
       const pref = plugin.getSoundPref(file.path);
       await plugin.engine.play(file, {
         volume: pref.volume ?? 1,
-        loop: plugin.getEffectiveLoopForPath(file.path),
+        loop: this.dock.find((e) => e.path === file.path)?.loop ?? plugin.getEffectiveLoopForPath(file.path),
         fadeInMs: this.fadeInMs(file.path),
-        loopEndTrimSeconds: plugin.getLoopEndTrimSecondsForPath(file.path),
-        loopDelaySeconds: plugin.getLoopDelaySecondsForPath(file.path),
       });
       // Stop all pressed while the sound was loading: the engine drops it without an event.
-      return plugin.engine.getPathPlaybackState(file.path) !== "none";
+      if (plugin.engine.getPathPlaybackState(file.path) === "none") return false;
+      // The loop button may have been pressed while the sound was still loading.
+      const row = this.dock.find((e) => e.path === file.path);
+      if (row) plugin.engine.setLoopByFile(file, row.loop);
+      return true;
     } catch (err) {
       console.error("Better Soundboard: could not play", file.path, err);
       new Notice(`Could not play ${file.basename}.`);
@@ -276,7 +279,7 @@ export default class SidebarView extends ItemView {
     if (!file || !entry) return;
     const action = toggleAction(entry);
     if (action === "pause") {
-      await this.plugin.engine.pauseByFile(file, this.fadeOutMs(path));
+      await this.plugin.engine.pauseByFile(file, this.fadeOutMs());
     } else if (action === "resume") {
       await this.plugin.engine.resumeByFile(file, this.fadeInMs(path));
     } else {
@@ -290,10 +293,9 @@ export default class SidebarView extends ItemView {
     if (!entry) return;
     const loop = !entry.loop;
     this.dock = setLoop(this.dock, path, loop);
-    const pref = this.plugin.getSoundPref(path);
-    pref.loop = loop;
-    this.plugin.setSoundPref(path, pref);
-    this.plugin.requestSave();
+    // The choice belongs to the dock row: the saved preference of the sound is left alone.
+    const file = this.filesByPath.get(path);
+    if (file) this.plugin.engine.setLoopByFile(file, loop);
     this.renderDock();
   }
 
@@ -301,7 +303,7 @@ export default class SidebarView extends ItemView {
     const file = this.filesByPath.get(path);
     this.dock = closeEntry(this.dock, path);
     this.renderDock();
-    if (file) await this.plugin.engine.stopByFile(file, this.fadeOutMs(path));
+    if (file) await this.plugin.engine.stopByFile(file, this.fadeOutMs());
   }
 
   /** Empties the dock and stops what it held. Stop all alone never empties it. */
@@ -312,7 +314,7 @@ export default class SidebarView extends ItemView {
     await Promise.allSettled(
       paths.map((path) => {
         const file = this.filesByPath.get(path);
-        return file ? this.plugin.engine.stopByFile(file, this.fadeOutMs(path)) : Promise.resolve();
+        return file ? this.plugin.engine.stopByFile(file, this.fadeOutMs()) : Promise.resolve();
       }),
     );
   }
