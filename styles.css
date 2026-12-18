@@ -538,6 +538,16 @@
   justify-content: center;
 }
 
+.bsb-sb .bsb-sb-top-row .bsb-sb-pause {
+  flex: 1 1 auto;
+}
+
+.bsb-sb .bsb-sb-btn:disabled,
+.bsb-sb .bsb-sb-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .bsb-sb .bsb-sb-icon-btn.is-active,
 .bsb-sb .bsb-sb-view-btn.is-active {
   background: var(--interactive-accent);

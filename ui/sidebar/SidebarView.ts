@@ -18,6 +18,7 @@ import { parseExpanded, pruneExpanded, setFolderOpen } from "../../util/folderEx
 import { folderPaths } from "../../util/libraryTree";
 import { singleFadeOutMs } from "../../util/fades";
 import { TopBar } from "./TopBar";
+import { globalPauseAction, isBlockedByLock, type PauseAction } from "../../util/globalControls";
 import { FolderList } from "./FolderList";
 import { Dock } from "./Dock";
 
@@ -34,6 +35,9 @@ export default class SidebarView extends ItemView {
   private order: SortOrder = "asc";
   private query = "";
   private dock: DockEntry[] = [];
+  private shownPause?: PauseAction;
+  private shownDuck?: boolean;
+  private shownLock?: boolean;
   private library?: LibraryModel;
   private filesByPath = new Map<string, LibraryFile>();
   private readonly starting = new Set<string>();
@@ -98,6 +102,7 @@ export default class SidebarView extends ItemView {
     this.renderDock();
 
     this.unsubEngine = this.plugin.engine.on((event) => {
+      this.refreshGlobalControls();
       if (!hasEntry(this.dock, event.filePath)) return;
       this.dock = applyEvent(this.dock, event);
       this.renderDock();
@@ -133,19 +138,61 @@ export default class SidebarView extends ItemView {
     this.dockView?.setVolume(path, volume, source);
   }
 
+  /** Brings the pause and duck buttons in line with the engine. */
+  refreshGlobalControls(): void {
+    if (!this.topBar) return;
+
+    const pause = globalPauseAction(this.plugin.engine.getGlobalPlaybackState());
+    if (pause !== this.shownPause) {
+      this.shownPause = pause;
+      this.topBar.setPauseAction(pause);
+    }
+
+    const duck = this.plugin.isDuckActive();
+    if (duck !== this.shownDuck) {
+      this.shownDuck = duck;
+      this.topBar.setDuck(duck);
+    }
+
+    const locked = this.plugin.isLocked();
+    if (locked !== this.shownLock) {
+      this.shownLock = locked;
+      this.topBar.setLocked(locked);
+      this.dockView?.setLocked(locked);
+      this.renderDock();
+    }
+  }
+
   // ===== Build and render =====
 
   private build(): void {
     const { contentEl } = this;
     contentEl.empty();
 
+    const pause = globalPauseAction(this.plugin.engine.getGlobalPlaybackState());
+    const duck = this.plugin.isDuckActive();
+    const locked = this.plugin.isLocked();
+    this.shownPause = pause;
+    this.shownDuck = duck;
+    this.shownLock = locked;
+
     this.topBar = new TopBar(
       contentEl,
       {
-        onStopAll: () => this.run(this.plugin.stopAllPlayback()),
+        onStopAll: () => {
+          if (isBlockedByLock("stop-all", this.plugin.isLocked())) return;
+          this.run(this.plugin.stopAllPlayback());
+        },
+        onTogglePause: () => this.run(this.plugin.togglePauseAll()),
+        onToggleDuck: () => {
+          this.plugin.toggleDuck();
+        },
+        onToggleLock: () => {
+          this.plugin.toggleLock();
+        },
         onMasterChange: (volume) => {
           this.plugin.settings.masterVolume = volume;
-          this.plugin.engine.setMasterVolume(volume);
+          this.plugin.applyMasterVolume();
           this.plugin.requestSave();
         },
         onQueryChange: (query) => {
@@ -159,7 +206,14 @@ export default class SidebarView extends ItemView {
           this.app.workspace.requestSaveLayout();
         },
       },
-      { master: this.plugin.settings.masterVolume, query: this.query, order: this.order },
+      {
+        master: this.plugin.settings.masterVolume,
+        pause,
+        duck,
+        locked,
+        query: this.query,
+        order: this.order,
+      },
     );
 
     const listEl = contentEl.createDiv({ cls: "bsb-sb-list" });
@@ -179,9 +233,16 @@ export default class SidebarView extends ItemView {
         this.dock = setVolume(this.dock, path, volume);
         this.plugin.setVolumeForPathFromSlider(path, volume, source);
       },
-      onClose: (path) => this.run(this.close(path)),
-      onClear: () => this.run(this.clearDock()),
+      onClose: (path) => {
+        if (isBlockedByLock("close", this.plugin.isLocked())) return;
+        this.run(this.close(path));
+      },
+      onClear: () => {
+        if (isBlockedByLock("clear", this.plugin.isLocked())) return;
+        this.run(this.clearDock());
+      },
     });
+    this.dockView.setLocked(this.plugin.isLocked());
 
     this.renderList();
     this.renderDock();

@@ -48,6 +48,8 @@ export interface SoundboardSettings {
   allowOverlap: boolean;
   exclusivePlayback: boolean;
   masterVolume: number;
+  /** Share of the master volume kept while the duck button is on. */
+  duckLevel: number;
   mediaElementThresholdMB: number; // 0 disables MediaElement playback
   ambienceVolume: number; // global ambience multiplier 0..1
   simpleView: boolean; // global default: true = simple list
@@ -89,6 +91,7 @@ export const DEFAULT_SETTINGS: SoundboardSettings = {
   allowOverlap: true,
   exclusivePlayback: false,
   masterVolume: 1,
+  duckLevel: 0.3,
   mediaElementThresholdMB: 25,
   ambienceVolume: 1,
   simpleView: false,
@@ -274,6 +277,12 @@ export class SoundboardSettingTab extends PluginSettingTab {
             { type: "slider", min: 0, max: 1, step: 0.01 },
           ),
           this.control(
+            "Duck level",
+            "duckLevel",
+            { type: "slider", min: 0, max: 1, step: 0.01 },
+            "Share of the master volume kept while the duck button of the sidebar is on.",
+          ),
+          this.control(
             "Threshold for faster large-file audio playback (mb)",
             "mediaElementThresholdMB",
             { type: "slider", min: 0, max: 512, step: 1 },
@@ -353,7 +362,8 @@ export class SoundboardSettingTab extends PluginSettingTab {
 
     switch (key) {
       case "masterVolume":
-        this.plugin.engine?.setMasterVolume(this.plugin.settings.masterVolume);
+      case "duckLevel":
+        this.plugin.applyMasterVolume();
         break;
       case "mediaElementThresholdMB":
         this.plugin.engine?.setMediaElementThresholdMB(
@@ -689,7 +699,21 @@ export class SoundboardSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.masterVolume)
           .onChange((v) => {
             this.plugin.settings.masterVolume = v;
-            this.plugin.engine?.setMasterVolume(v);
+            this.plugin.applyMasterVolume();
+            this.plugin.requestSave();
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName("Duck level")
+      .setDesc("Share of the master volume kept while the duck button of the sidebar is on.")
+      .addSlider((s) =>
+        s
+          .setLimits(0, 1, 0.01)
+          .setValue(this.plugin.settings.duckLevel)
+          .onChange((v) => {
+            this.plugin.settings.duckLevel = v;
+            this.plugin.applyMasterVolume();
             this.plugin.requestSave();
           }),
       );

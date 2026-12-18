@@ -35,6 +35,13 @@ import {
   sanitizePersistedData,
 } from "./util/persistedData";
 import { singleFadeOutMs, startFadeInMs, stopAllFadeOutMs } from "./util/fades";
+import {
+  DUCK_RAMP_MS,
+  effectiveMasterVolume,
+  emergencyWindowMs,
+  nextPauseStep,
+  type PauseClick,
+} from "./util/globalControls";
 import { isSettingPathAffected, renameKeys } from "./util/prefKeys";
 import { RescanFilterConfig, VaultChangeKind, shouldRescanForChange } from "./util/rescanFilter";
 import { JsonPlaylistEditorModal } from "./ui/JsonPlaylistEditorModal";
@@ -170,6 +177,9 @@ export default class BetterSoundboardPlugin extends Plugin {
   private playlistStates = new Map<string, PlaylistRuntimeState>();
   private playIdToPlaylist = new Map<string, string>();
   private controlsActionListeners = new Set<() => void>();
+  private duckActive = false;
+  private lockActive = false;
+  private lastPauseClick?: PauseClick;
   private playbackStopGeneration = 0;
 
   // Note buttons inside markdown documents
@@ -252,7 +262,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     this.applyCssVars();
 
     this.engine = new AudioEngine(this.app);
-    this.engine.setMasterVolume(this.settings.masterVolume);
+    this.applyMasterVolume();
     this.engine.setMediaElementThresholdMB(this.settings.mediaElementThresholdMB);
     this.engine.setCacheLimitMB(this.settings.maxAudioCacheMB);
     this.engine.setIOSLockscreenCompatibilityMode(this.settings.iosLockscreenCompatibilityMode);
@@ -535,6 +545,74 @@ export default class BetterSoundboardPlugin extends Plugin {
     return this.isPlaybackStartAllowed(stopGeneration);
   }
 
+  /** Sends the master volume to the engine, lowered while the duck is on. */
+  applyMasterVolume(rampMs = 0): void {
+    this.engine?.setMasterVolume(
+      effectiveMasterVolume(this.settings.masterVolume, this.duckActive, this.settings.duckLevel),
+      rampMs,
+    );
+  }
+
+  isDuckActive(): boolean {
+    return this.duckActive;
+  }
+
+  /** Switches the temporary volume duck. The saved master volume is never touched. */
+  toggleDuck(): boolean {
+    this.duckActive = !this.duckActive;
+    this.applyMasterVolume(DUCK_RAMP_MS);
+    this.refreshGlobalControls();
+    return this.duckActive;
+  }
+
+  /** The lock of the sidebar buttons that cut or remove sounds. Not saved. */
+  isLocked(): boolean {
+    return this.lockActive;
+  }
+
+  toggleLock(): boolean {
+    this.lockActive = !this.lockActive;
+    this.refreshGlobalControls();
+    return this.lockActive;
+  }
+
+  /**
+   * Pauses or resumes every sound, for the sidebar button and the external
+   * command. A second click on Pause during the fade cuts the sound at once.
+   */
+  async togglePauseAll(): Promise<void> {
+    const now = Date.now();
+    const fadeMs = stopAllFadeOutMs(this.settings);
+    const step = nextPauseStep(
+      this.engine.getGlobalPlaybackState(),
+      this.lastPauseClick,
+      now,
+      emergencyWindowMs(fadeMs),
+    );
+
+    if (step === "none") {
+      new Notice("No sounds are currently playing.");
+      return;
+    }
+    if (step === "ignore") return;
+
+    this.lastPauseClick = { action: step === "resume-fade" ? "resume" : "pause", at: now };
+
+    if (step === "resume-fade") {
+      await this.engine.resumeAll(fadeMs);
+    } else {
+      await this.engine.pauseAll(step === "pause-now" ? 0 : fadeMs);
+    }
+    this.notifyControlsActionStateChanged();
+  }
+
+  private refreshGlobalControls(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
+      const view = leaf.view;
+      if (view instanceof SidebarView) view.refreshGlobalControls();
+    }
+  }
+
   async stopAllPlayback(
     fadeOutMs = stopAllFadeOutMs(this.settings),
   ): Promise<void> {
@@ -632,18 +710,9 @@ export default class BetterSoundboardPlugin extends Plugin {
         await this.activateSoundboardView();
         return;
 
-      case "playback.pause-all": {
-        const state = this.engine.getGlobalPlaybackState();
-
-        if (state === "none") {
-          new Notice("No sounds are currently playing.");
-        } else if (state === "paused") {
-          await this.engine.resumeAll(this.settings.defaultFadeInMs);
-        } else {
-          await this.engine.pauseAll(this.settings.defaultFadeOutMs);
-        }
+      case "playback.pause-all":
+        await this.togglePauseAll();
         return;
-      }
 
       case "settings.open":
         this.openPluginSettings();

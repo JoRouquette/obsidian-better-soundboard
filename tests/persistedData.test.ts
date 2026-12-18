@@ -16,6 +16,7 @@ const DEFAULTS = {
   includeRootFiles: false,
   folders: ["TTRPG Sounds"],
   masterVolume: 1,
+  duckLevel: 0.3,
   tileHeightPx: 100,
   tileSizingMode: "fixed-height",
   folderViewModes: {} as Record<string, string>,
@@ -30,6 +31,13 @@ describe("mergeWithDefaults", () => {
     for (const raw of [null, undefined, [], "x", 42, {}]) {
       expect(mergeWithDefaults(DEFAULTS, raw)).toEqual(DEFAULTS);
     }
+  });
+
+  it("keeps the duck level inside 0..1 and falls back to the default", () => {
+    expect(mergeWithDefaults(DEFAULTS, { duckLevel: 5 }).duckLevel).toBe(1);
+    expect(mergeWithDefaults(DEFAULTS, { duckLevel: -1 }).duckLevel).toBe(0);
+    expect(mergeWithDefaults(DEFAULTS, { duckLevel: "low" }).duckLevel).toBe(0.3);
+    expect(mergeWithDefaults(DEFAULTS, { masterVolume: 0.5 }).duckLevel).toBe(0.3);
   });
 
   it("does not share references with the defaults", () => {

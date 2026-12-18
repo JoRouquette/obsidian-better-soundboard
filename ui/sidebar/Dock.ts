@@ -14,6 +14,7 @@ export interface DockHandlers {
 export class Dock {
   private readonly sliders = new SliderRegistry<HTMLInputElement>();
   private adjusting = false;
+  private locked = false;
   private pending?: readonly DockEntry[];
 
   constructor(
@@ -41,11 +42,17 @@ export class Dock {
       text: "Clear",
       attr: { type: "button", "aria-label": "Clear the dock" },
     });
+    clear.disabled = this.locked;
     clear.onclick = () => this.handlers.onClear();
 
     const list = this.host.createDiv({ cls: "bsb-sb-dock-list" });
     for (const entry of entries) this.renderRow(list, entry);
     this.host.scrollTop = scrollTop;
+  }
+
+  /** While locked, Clear and Close are off. */
+  setLocked(locked: boolean): void {
+    this.locked = locked;
   }
 
   setVolume(path: string, volume: number, source?: HTMLInputElement): void {
@@ -113,6 +120,7 @@ export class Dock {
       attr: { type: "button", "aria-label": "Close" },
     });
     setIcon(close, "x");
+    close.disabled = this.locked;
     close.onclick = () => this.handlers.onClose(entry.path);
   }
 }
