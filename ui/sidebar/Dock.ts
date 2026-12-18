@@ -1,0 +1,90 @@
+import { setIcon } from "obsidian";
+import { SliderRegistry } from "../../util/sliderRegistry";
+import { toggleAction, type DockEntry } from "../../util/dockState";
+
+export interface DockHandlers {
+  onToggle(path: string): void;
+  onLoop(path: string): void;
+  onVolume(path: string, volume: number, source: HTMLInputElement): void;
+  onClose(path: string): void;
+  onClear(): void;
+}
+
+/** Sounds started from the list, with their own controls. */
+export class Dock {
+  private readonly sliders = new SliderRegistry<HTMLInputElement>();
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly handlers: DockHandlers,
+  ) {}
+
+  render(entries: readonly DockEntry[]): void {
+    this.sliders.clear();
+    this.host.empty();
+    this.host.toggleClass("is-empty", entries.length === 0);
+    if (entries.length === 0) return;
+
+    const header = this.host.createDiv({ cls: "bsb-sb-dock-header" });
+    header.createSpan({ cls: "bsb-sb-label", text: "Playing" });
+    const clear = header.createEl("button", {
+      cls: "bsb-sb-btn bsb-sb-dock-clear",
+      text: "Clear",
+      attr: { type: "button", "aria-label": "Clear the dock" },
+    });
+    clear.onclick = () => this.handlers.onClear();
+
+    const list = this.host.createDiv({ cls: "bsb-sb-dock-list" });
+    for (const entry of entries) this.renderRow(list, entry);
+  }
+
+  setVolume(path: string, volume: number, source?: HTMLInputElement): void {
+    this.sliders.sync(path, volume, source);
+  }
+
+  clear(): void {
+    this.sliders.clear();
+  }
+
+  private renderRow(list: HTMLElement, entry: DockEntry): void {
+    const row = list.createDiv({ cls: `bsb-sb-dock-row is-${entry.state}` });
+
+    row.createSpan({ cls: "bsb-sb-dock-name", text: entry.name, attr: { title: entry.name } });
+
+    const controls = row.createDiv({ cls: "bsb-sb-dock-controls" });
+
+    const action = toggleAction(entry);
+    const play = controls.createEl("button", {
+      cls: "bsb-sb-icon-btn",
+      attr: {
+        type: "button",
+        "aria-label": action === "pause" ? "Pause" : action === "resume" ? "Resume" : "Play again",
+      },
+    });
+    setIcon(play, action === "pause" ? "pause" : "play");
+    play.onclick = () => this.handlers.onToggle(entry.path);
+
+    const loop = controls.createEl("button", {
+      cls: entry.loop ? "bsb-sb-icon-btn is-active" : "bsb-sb-icon-btn",
+      attr: { type: "button", "aria-label": "Loop", "aria-pressed": String(entry.loop) },
+    });
+    setIcon(loop, "repeat");
+    loop.onclick = () => this.handlers.onLoop(entry.path);
+
+    const volume = controls.createEl("input", { type: "range", cls: "bsb-sb-slider" });
+    volume.min = "0";
+    volume.max = "1";
+    volume.step = "0.01";
+    volume.value = String(entry.volume);
+    volume.setAttr("aria-label", "Volume");
+    this.sliders.register(entry.path, volume);
+    volume.oninput = () => this.handlers.onVolume(entry.path, Number(volume.value), volume);
+
+    const close = controls.createEl("button", {
+      cls: "bsb-sb-icon-btn",
+      attr: { type: "button", "aria-label": "Close" },
+    });
+    setIcon(close, "x");
+    close.onclick = () => this.handlers.onClose(entry.path);
+  }
+}

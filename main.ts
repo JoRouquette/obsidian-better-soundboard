@@ -1,6 +1,6 @@
 import { MarkdownView, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from "obsidian";
 import { AudioEngine } from "./audio/AudioEngine";
-import SoundboardView, { VIEW_TYPE_BSB_SOUNDBOARD } from "./ui/SoundboardView";
+import SidebarView, { VIEW_TYPE_BSB_SOUNDBOARD } from "./ui/sidebar/SidebarView";
 import NowPlayingView, { VIEW_TYPE_BSB_NOWPLAYING } from "./ui/NowPlayingView";
 import { SoundboardSettings, DEFAULT_SETTINGS, SoundboardSettingTab } from "./settings";
 import {
@@ -295,7 +295,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     });
 
     // Views
-    this.registerView(VIEW_TYPE_BSB_SOUNDBOARD, (leaf: WorkspaceLeaf) => new SoundboardView(leaf, this));
+    this.registerView(VIEW_TYPE_BSB_SOUNDBOARD, (leaf: WorkspaceLeaf) => new SidebarView(leaf, this));
     this.registerView(VIEW_TYPE_BSB_NOWPLAYING, (leaf: WorkspaceLeaf) => new NowPlayingView(leaf, this));
 
     // Ribbon + commands
@@ -1286,7 +1286,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     for (const type of [VIEW_TYPE_BSB_SOUNDBOARD, VIEW_TYPE_BSB_NOWPLAYING]) {
       for (const leaf of this.app.workspace.getLeavesOfType(type)) {
         const view = leaf.view;
-        if (view instanceof SoundboardView || view instanceof NowPlayingView) {
+        if (view instanceof SidebarView || view instanceof NowPlayingView) {
           view.syncVolumeSlider(path, volume, source);
         }
       }
