@@ -1,21 +1,33 @@
-import { MarkdownView, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf, addIcon } from "obsidian";
+import {
+  MarkdownView,
+  Notice,
+  Platform,
+  Plugin,
+  TAbstractFile,
+  TFile,
+  TFolder,
+  WorkspaceLeaf,
+  addIcon,
+} from "obsidian";
 import { AudioEngine } from "./audio/AudioEngine";
 import { ICON_SVGS } from "./util/iconSvg";
-import SidebarView, { VIEW_TYPE_BSB_SOUNDBOARD } from "./ui/sidebar/SidebarView";
+import SidebarView, {
+  VIEW_TYPE_BSB_SOUNDBOARD,
+} from "./ui/sidebar/SidebarView";
 import { DockController } from "./ui/sidebar/DockController";
 import { indexLibrary } from "./util/libraryIndex";
-import { SoundboardSettings, DEFAULT_SETTINGS, SoundboardSettingTab } from "./settings";
 import {
-  LibraryModel,
-  PlaylistInfo,
-  buildLibrary,
-} from "./util/fileDiscovery";
+  SoundboardSettings,
+  DEFAULT_SETTINGS,
+  SoundboardSettingTab,
+} from "./settings";
+import { LibraryModel, PlaylistInfo, buildLibrary } from "./util/fileDiscovery";
 import { QuickPlayModal, QuickPlayItem } from "./ui/QuickPlayModal";
 import {
   deleteExternalFile,
   externalPathExists,
-	getLibraryFileResourcePath,
-	isExternalAudioFile,
+  getLibraryFileResourcePath,
+  isExternalAudioFile,
   LibraryFile,
   readExternalFileText,
   resolveExternalChildPath,
@@ -31,11 +43,16 @@ import {
 } from "./util/jsonPlaylists";
 import { RescanScheduler } from "./util/rescanScheduler";
 import { DeferredWriter } from "./util/deferredWriter";
-import { legacyAmbienceVolume, migrateAmbienceFolders } from "./util/legacyAmbience";
+import {
+  legacyAmbienceVolume,
+  migrateAmbienceFolders,
+} from "./util/legacyAmbience";
 import {
   SCHEMA_VERSION,
   deepEqual,
+  backupFileName,
   needsBackup,
+  schemaVersionOf,
   toPersistedObject,
   pruneEmptyEntries,
   sanitizePersistedData,
@@ -62,25 +79,39 @@ import {
   type Scene,
 } from "./util/collections";
 import { SceneSuggestModal } from "./ui/SceneSuggestModal";
-import { RescanFilterConfig, VaultChangeKind, shouldRescanForChange } from "./util/rescanFilter";
+import {
+  RescanFilterConfig,
+  VaultChangeKind,
+  shouldRescanForChange,
+} from "./util/rescanFilter";
 import { JsonPlaylistEditorModal } from "./ui/JsonPlaylistEditorModal";
 import { NoteButtonDesignerModal } from "./ui/NoteButtonDesignerModal";
 import {
   ambiencesToReplace,
-  categoryOf,
-  effectiveVolume,
   keepKnownTags,
-  principalTag,
-  setTagVolume,
   type SoundTag,
   type TagType,
 } from "./util/soundTags";
+import {
+  activeBand,
+  categoryOf,
+  effectiveVolume,
+  keepKnownBands,
+  pathsInBand,
+  setBandVolume,
+  type BandVolumes,
+  type UserBand,
+} from "./util/bands";
 
 interface SoundPrefs {
   loop?: boolean;
   volume?: number;
-  /** Ids of the tags of the sound; the first one is the main tag. */
+  /** Ids of the sort tags of the sound. */
   tags?: string[];
+  /** Default band of the sound; absent means an effect. */
+  band?: TagType;
+  /** Id of a band added by the user that replaces the default band. */
+  overwrite?: string;
 }
 
 interface PlaylistPrefs {
@@ -97,7 +128,7 @@ export interface SaveJsonPlaylistOptions {
   parentFolder: string;
   name: string;
   tracks: string[];
-	coverPath?: string;
+  coverPath?: string;
 }
 
 interface DurationEntry {
@@ -125,7 +156,7 @@ interface PlaylistRuntimeState {
   path: string;
   indices: number[]; // selected track indices (0-based)
   position: number; // index into indices[]
-	requestToken: number; // invalidates stale async playlist actions
+  requestToken: number; // invalidates stale async playlist actions
   handle?: {
     id: string;
     stop: (opts?: { fadeOutMs?: number }) => Promise<void> | void;
@@ -159,12 +190,19 @@ interface NoteButtonPresentation {
 }
 
 // Convert unknown thrown values into a usable Error without relying on "[object Object]" stringification.
-function unknownToError(err: unknown, fallbackMessage = "Unknown error"): Error {
+function unknownToError(
+  err: unknown,
+  fallbackMessage = "Unknown error",
+): Error {
   if (err instanceof Error) return err;
 
   if (typeof err === "string") return new Error(err);
 
-  if (typeof err === "number" || typeof err === "boolean" || typeof err === "bigint") {
+  if (
+    typeof err === "number" ||
+    typeof err === "boolean" ||
+    typeof err === "bigint"
+  ) {
     return new Error(String(err));
   }
 
@@ -192,8 +230,14 @@ function unknownToError(err: unknown, fallbackMessage = "Unknown error"): Error 
   return new Error(fallbackMessage);
 }
 
-function hasSetLibrary(v: unknown): v is { setLibrary: (lib: LibraryModel) => void } {
-  return !!v && typeof v === "object" && typeof (v as Record<string, unknown>)["setLibrary"] === "function";
+function hasSetLibrary(
+  v: unknown,
+): v is { setLibrary: (lib: LibraryModel) => void } {
+  return (
+    !!v &&
+    typeof v === "object" &&
+    typeof (v as Record<string, unknown>)["setLibrary"] === "function"
+  );
 }
 
 export default class BetterSoundboardPlugin extends Plugin {
@@ -255,7 +299,10 @@ export default class BetterSoundboardPlugin extends Plugin {
       delayMs: 2000,
       onError: (err) => {
         console.error("Better Soundboard: could not save data.json:", err);
-        this.noticeOnce("save-error", "Could not save settings. Your latest changes may be lost.");
+        this.noticeOnce(
+          "save-error",
+          "Could not save settings. Your latest changes may be lost.",
+        );
       },
     },
   );
@@ -264,6 +311,8 @@ export default class BetterSoundboardPlugin extends Plugin {
   /** Top-level keys of data.json written by another version, written back untouched. */
   private unknownDataKeys: Record<string, unknown> = {};
   private legacyFolderRule = false;
+  /** The copy of an older data.json failed: nothing is written, so the old file is not lost. */
+  private writeBlocked = false;
 
   /** False until the first scan has completed, so views keep their saved folder selection. */
   libraryLoaded = false;
@@ -278,7 +327,7 @@ export default class BetterSoundboardPlugin extends Plugin {
   // Remember the last active MarkdownView so buttons can be inserted
   // even when the user currently focuses the soundboard sidebar.
   private lastMarkdownView: MarkdownView | null = null;
-  
+
   /**
    * Public provider interface for “TTRPG Tools – Controls”.
    * Controls therefore does not access internal views, settings,
@@ -306,9 +355,13 @@ export default class BetterSoundboardPlugin extends Plugin {
 
     this.engine = new AudioEngine(this.app);
     this.applyMasterVolume();
-    this.engine.setMediaElementThresholdMB(this.settings.mediaElementThresholdMB);
+    this.engine.setMediaElementThresholdMB(
+      this.settings.mediaElementThresholdMB,
+    );
     this.engine.setCacheLimitMB(this.settings.maxAudioCacheMB);
-    this.engine.setIOSLockscreenCompatibilityMode(this.settings.iosLockscreenCompatibilityMode);
+    this.engine.setIOSLockscreenCompatibilityMode(
+      this.settings.iosLockscreenCompatibilityMode,
+    );
 
     // One dock for every view: the engine tells it once, each open view draws it.
     this.dockController = new DockController({
@@ -319,7 +372,9 @@ export default class BetterSoundboardPlugin extends Plugin {
         new Notice(message);
       },
     });
-    this.engineDockUnsub = this.engine.on((e) => this.dockController.handleEvent(e));
+    this.engineDockUnsub = this.engine.on((e) =>
+      this.dockController.handleEvent(e),
+    );
 
     // Track the last active MarkdownView.
     this.registerEvent(
@@ -351,11 +406,14 @@ export default class BetterSoundboardPlugin extends Plugin {
         }
       }
       this.updateNoteButtonsPlayingState();
-	  this.notifyControlsActionStateChanged();
+      this.notifyControlsActionStateChanged();
     });
 
     // Views
-    this.registerView(VIEW_TYPE_BSB_SOUNDBOARD, (leaf: WorkspaceLeaf) => new SidebarView(leaf, this));
+    this.registerView(
+      VIEW_TYPE_BSB_SOUNDBOARD,
+      (leaf: WorkspaceLeaf) => new SidebarView(leaf, this),
+    );
 
     // The Now Playing view no longer exists: close the tabs saved in earlier workspaces.
     this.app.workspace.onLayoutReady(() => {
@@ -409,7 +467,9 @@ export default class BetterSoundboardPlugin extends Plugin {
       name: "Launch a scene",
       callback: () => {
         if (this.collections.scenes.length === 0) {
-          new Notice("No scene yet. Save the dock as a scene from the sidebar.");
+          new Notice(
+            "No scene yet. Save the dock as a scene from the sidebar.",
+          );
           return;
         }
         new SceneSuggestModal(this.app, this.collections.scenes, (scene) => {
@@ -417,7 +477,8 @@ export default class BetterSoundboardPlugin extends Plugin {
         }).open();
       },
     });
-    for (const scene of this.collections.scenes) this.registerSceneCommand(scene);
+    for (const scene of this.collections.scenes)
+      this.registerSceneCommand(scene);
 
     this.addCommand({
       id: "preload-audio",
@@ -458,7 +519,7 @@ export default class BetterSoundboardPlugin extends Plugin {
         new QuickPlayModal(this.app, this, items).open();
       },
     });
-		
+
     this.addCommand({
       id: "insert-note-playback-button",
       name: "Insert sound or playlist button into note",
@@ -466,7 +527,7 @@ export default class BetterSoundboardPlugin extends Plugin {
         this.openNoteButtonDesigner();
       },
     });
-		
+
     this.addCommand({
       id: "edit-json-playlists",
       name: "Create or edit JSON playlist",
@@ -476,7 +537,11 @@ export default class BetterSoundboardPlugin extends Plugin {
     });
 
     // Vault events
-    const onVaultChange = (kind: VaultChangeKind, file: TAbstractFile, oldPath?: string) => {
+    const onVaultChange = (
+      kind: VaultChangeKind,
+      file: TAbstractFile,
+      oldPath?: string,
+    ) => {
       const relevant = shouldRescanForChange(
         { kind, path: file.path, oldPath, isFolder: file instanceof TFolder },
         this.getRescanFilterConfig(),
@@ -486,14 +551,24 @@ export default class BetterSoundboardPlugin extends Plugin {
       } else if (kind === "modify" && file instanceof TFile) {
         // An audio file replaced in place keeps its path but changes size/duration.
         const ext = file.extension.toLowerCase();
-        if (this.settings.extensions?.some((e) => e.toLowerCase().replace(/^\./, "") === ext)) {
+        if (
+          this.settings.extensions?.some(
+            (e) => e.toLowerCase().replace(/^\./, "") === ext,
+          )
+        ) {
           this.refreshViews();
         }
       }
     };
-    this.registerEvent(this.app.vault.on("create", (file) => onVaultChange("create", file)));
-    this.registerEvent(this.app.vault.on("delete", (file) => onVaultChange("delete", file)));
-    this.registerEvent(this.app.vault.on("modify", (file) => onVaultChange("modify", file)));
+    this.registerEvent(
+      this.app.vault.on("create", (file) => onVaultChange("create", file)),
+    );
+    this.registerEvent(
+      this.app.vault.on("delete", (file) => onVaultChange("delete", file)),
+    );
+    this.registerEvent(
+      this.app.vault.on("modify", (file) => onVaultChange("modify", file)),
+    );
     this.registerEvent(
       this.app.vault.on("rename", (file: TAbstractFile, oldPath: string) => {
         const isFolder = file instanceof TFolder;
@@ -519,7 +594,8 @@ export default class BetterSoundboardPlugin extends Plugin {
     // Flush deferred writes when the window is hidden or closed, since
     // onunload is not guaranteed to be awaited.
     this.registerDomEvent(activeDocument, "visibilitychange", () => {
-      if (activeDocument.visibilityState === "hidden") void this.persistWriter.flushIfPending();
+      if (activeDocument.visibilityState === "hidden")
+        void this.persistWriter.flushIfPending();
     });
     this.registerDomEvent(window, "pagehide", () => {
       void this.persistWriter.flushIfPending();
@@ -545,7 +621,7 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   // ===== CSS helper =====
-  
+
   private getStyleDocuments(): Document[] {
     const docs = new Set<Document>();
     docs.add(window.activeDocument);
@@ -557,7 +633,7 @@ export default class BetterSoundboardPlugin extends Plugin {
 
     return [...docs];
   }
-  
+
   private getTileAspectRatioValue(preset: string): string {
     if (preset === "16:9") return "16 / 9";
     if (preset === "3:2") return "3 / 2";
@@ -568,22 +644,36 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   applyCssVars() {
-	const docs = this.getStyleDocuments();
-    const h = Math.max(30, Math.min(400, Number(this.settings.tileHeightPx ?? 100)));
+    const docs = this.getStyleDocuments();
+    const h = Math.max(
+      30,
+      Math.min(400, Number(this.settings.tileHeightPx ?? 100)),
+    );
     for (const doc of docs) {
       doc.documentElement.style.setProperty("--bsb-tile-height", `${h}px`);
     }
 
-    const iconSize = Math.max(12, Math.min(200, Number(this.settings.noteIconSizePx ?? 40)));
+    const iconSize = Math.max(
+      12,
+      Math.min(200, Number(this.settings.noteIconSizePx ?? 40)),
+    );
     for (const doc of docs) {
-      doc.documentElement.style.setProperty("--bsb-note-icon-size", `${iconSize}px`);
+      doc.documentElement.style.setProperty(
+        "--bsb-note-icon-size",
+        `${iconSize}px`,
+      );
     }
-	
-    const aspectRatio = this.getTileAspectRatioValue(this.settings.tileAspectRatioPreset);
+
+    const aspectRatio = this.getTileAspectRatioValue(
+      this.settings.tileAspectRatioPreset,
+    );
     const useAspectRatio = this.settings.tileSizingMode === "aspect-ratio";
 
     for (const doc of docs) {
-      doc.documentElement.style.setProperty("--bsb-tile-aspect-ratio", aspectRatio);
+      doc.documentElement.style.setProperty(
+        "--bsb-tile-aspect-ratio",
+        aspectRatio,
+      );
       doc.documentElement.toggleClass(
         "bsb-use-tile-aspect-ratio",
         useAspectRatio,
@@ -633,7 +723,8 @@ export default class BetterSoundboardPlugin extends Plugin {
       await this.engine.stopByFile(file, 0);
     } else if (forceExclusive || this.settings.exclusivePlayback) {
       // The lock protects the playing sounds from every implicit cut.
-      if (!this.lockActive) await this.engine.stopAll(this.settings.defaultFadeOutMs);
+      if (!this.lockActive)
+        await this.engine.stopAll(this.settings.defaultFadeOutMs);
     } else if (!this.settings.allowOverlap) {
       await this.engine.stopByFile(file, 0);
     }
@@ -649,21 +740,34 @@ export default class BetterSoundboardPlugin extends Plugin {
     if (!this.settings.replaceAmbience || this.lockActive) return;
     // The sound was cut while it loaded (Stop all): nothing replaces the others.
     if (this.engine.getPathPlaybackState(startedPath) === "none") return;
-    const running = this.engine.getPlayingFilePaths().map((path) => ({ path, state: "playing" }));
-    const leaving = ambiencesToReplace(running, startedPath, (path) => this.getCategoryForPath(path));
+    const running = this.engine
+      .getPlayingFilePaths()
+      .map((path) => ({ path, state: "playing" }));
+    const leaving = ambiencesToReplace(running, startedPath, (path) =>
+      this.getCategoryForPath(path),
+    );
     for (const path of leaving) {
       const other = this.findLibraryFileByPath(path);
       if (!other) continue;
-      this.engine.stopByFile(other, singleFadeOutMs(this.settings)).catch((err: unknown) => {
-        console.error("Better Soundboard: could not replace an ambience:", err);
-      });
+      this.engine
+        .stopByFile(other, singleFadeOutMs(this.settings))
+        .catch((err: unknown) => {
+          console.error(
+            "Better Soundboard: could not replace an ambience:",
+            err,
+          );
+        });
     }
   }
 
   /** Sends the master volume to the engine, lowered while the duck is on. */
   applyMasterVolume(rampMs = 0): void {
     this.engine?.setMasterVolume(
-      effectiveMasterVolume(this.settings.masterVolume, this.duckActive, this.settings.duckLevel),
+      effectiveMasterVolume(
+        this.settings.masterVolume,
+        this.duckActive,
+        this.settings.duckLevel,
+      ),
       rampMs,
     );
   }
@@ -704,7 +808,8 @@ export default class BetterSoundboardPlugin extends Plugin {
         new Notice("No sounds are currently playing.");
         return;
       }
-      if (state === "paused") await this.engine.resumeAll(this.settings.defaultFadeInMs);
+      if (state === "paused")
+        await this.engine.resumeAll(this.settings.defaultFadeInMs);
       else await this.engine.pauseAll(this.settings.defaultFadeOutMs);
       this.notifyControlsActionStateChanged();
       return;
@@ -725,7 +830,10 @@ export default class BetterSoundboardPlugin extends Plugin {
     }
     if (step === "ignore") return;
 
-    this.lastPauseClick = { action: step === "resume-fade" ? "resume" : "pause", at: now };
+    this.lastPauseClick = {
+      action: step === "resume-fade" ? "resume" : "pause",
+      at: now,
+    };
 
     if (step === "resume-fade") {
       await this.engine.resumeAll(fadeMs);
@@ -736,7 +844,9 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   private refreshGlobalControls(): void {
-    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
+    for (const leaf of this.app.workspace.getLeavesOfType(
+      VIEW_TYPE_BSB_SOUNDBOARD,
+    )) {
       const view = leaf.view;
       if (view instanceof SidebarView) view.refreshGlobalControls();
     }
@@ -800,7 +910,7 @@ export default class BetterSoundboardPlugin extends Plugin {
   private getControlsActions(): SoundboardControlsAction[] {
     const playbackState = this.engine?.getGlobalPlaybackState() ?? "none";
     const resumeAll = playbackState === "paused";
-	const hasActivePlayback = playbackState !== "none";
+    const hasActivePlayback = playbackState !== "none";
 
     return [
       {
@@ -851,7 +961,7 @@ export default class BetterSoundboardPlugin extends Plugin {
         throw new Error(`Unknown Soundboard Controls action: ${actionId}`);
     }
   }
-  
+
   private notifyControlsActionStateChanged() {
     for (const callback of this.controlsActionListeners) {
       try {
@@ -880,7 +990,8 @@ export default class BetterSoundboardPlugin extends Plugin {
     try {
       if (
         this.settings.soundLibraryLocation === "external" &&
-        (!Platform.isDesktopApp || !this.settings.externalSoundFolderPath.trim())
+        (!Platform.isDesktopApp ||
+          !this.settings.externalSoundFolderPath.trim())
       ) {
         this.applyLibrary({
           topFolders: [],
@@ -891,7 +1002,10 @@ export default class BetterSoundboardPlugin extends Plugin {
         this.refreshViews();
         if (Platform.isDesktopApp) this.shownRescanErrors.clear();
         if (!Platform.isDesktopApp) {
-          this.noticeOnce("mobile-external", "External sound folders are only available on desktop.");
+          this.noticeOnce(
+            "mobile-external",
+            "External sound folders are only available on desktop.",
+          );
         }
         return;
       }
@@ -939,7 +1053,10 @@ export default class BetterSoundboardPlugin extends Plugin {
       );
 
       this.refreshViews();
-      this.noticeOnce("load-error", `Could not load sound library. ${error.message}`);
+      this.noticeOnce(
+        "load-error",
+        `Could not load sound library. ${error.message}`,
+      );
     }
   }
 
@@ -951,7 +1068,7 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   /**
    * Once, when the library is known: the sounds under an "Ambience" folder get the
-   * Ambience tag, so they keep behaving as ambiences now that folders no longer decide.
+   * Ambience band, so they keep behaving as ambiences now that folders no longer decide.
    */
   private migrateLegacyAmbience(): void {
     if (this.settings.ambienceFoldersMigrated) return;
@@ -965,18 +1082,16 @@ export default class BetterSoundboardPlugin extends Plugin {
     if (files.length === 0) return;
 
     const result = migrateAmbienceFolders({
-      tags: this.settings.soundTags,
       prefs: this.soundPrefs,
       paths: files.map((file) => file.path),
       keyOf: (path) => this.getPreferenceKey(path),
       volume: legacyAmbienceVolume(this.settings),
     });
     this.settings.ambienceFoldersMigrated = true;
-    if (result.tagged > 0) {
-      this.settings.soundTags = result.tags;
+    if (result.moved > 0) {
       this.soundPrefs = result.prefs;
       new Notice(
-        `Better Soundboard: ${result.tagged} sound(s) in an Ambience folder now carry the Ambience tag.`,
+        `Better Soundboard: ${result.moved} sound(s) in an Ambience folder now belong to the Ambience band.`,
       );
     }
     this.requestSave();
@@ -997,7 +1112,9 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   private getRescanFilterConfig(): RescanFilterConfig {
     const s = this.settings;
-    const thumbs = s.thumbnailFolderEnabled ? s.thumbnailFolderPath?.trim() : "";
+    const thumbs = s.thumbnailFolderEnabled
+      ? s.thumbnailFolderPath?.trim()
+      : "";
     return {
       location: s.soundLibraryLocation,
       rootFolder: s.rootFolder ?? "",
@@ -1040,31 +1157,56 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   // ===== Per-sound / per-playlist prefs =====
-  
+
   /**
    * Keeps per-sound and per-playlist preferences attached to a renamed file or
    * folder. Sound and playlist keys are "<location>:<path>" (vault renames only
    * concern the "vault" location); durations are keyed by the plain path.
    */
-  private migrateRenamedPath(oldPath: string, newPath: string, isFolder: boolean) {
+  private migrateRenamedPath(
+    oldPath: string,
+    newPath: string,
+    isFolder: boolean,
+  ) {
     const oldKey = `vault:${oldPath}`;
     const newKey = `vault:${newPath}`;
 
     const movedSounds = renameKeys(this.soundPrefs, oldKey, newKey, isFolder);
-    const movedPlaylists = renameKeys(this.playlistPrefs, oldKey, newKey, isFolder);
+    const movedPlaylists = renameKeys(
+      this.playlistPrefs,
+      oldKey,
+      newKey,
+      isFolder,
+    );
     const movedDurations =
       this.settings.soundLibraryLocation === "vault" &&
       renameKeys(this.durations, oldPath, newPath, isFolder);
-    const movedViewModes = renameKeys(this.settings.folderViewModes ?? {}, oldPath, newPath, isFolder);
+    const movedViewModes = renameKeys(
+      this.settings.folderViewModes ?? {},
+      oldPath,
+      newPath,
+      isFolder,
+    );
     let movedCollections = false;
     if (this.settings.soundLibraryLocation === "vault") {
-      const moved = renameInCollections(this.collections, oldPath, newPath, isFolder);
+      const moved = renameInCollections(
+        this.collections,
+        oldPath,
+        newPath,
+        isFolder,
+      );
       movedCollections = moved.changed;
       this.collections = moved.collections;
       // A row of the dock follows the file; every open sidebar draws it again.
       this.dockController.renameDockPath(oldPath, newPath, isFolder);
     }
-    if (movedSounds || movedPlaylists || movedDurations || movedViewModes || movedCollections) {
+    if (
+      movedSounds ||
+      movedPlaylists ||
+      movedDurations ||
+      movedViewModes ||
+      movedCollections
+    ) {
       void this.saveSettings();
       this.refreshViews();
     }
@@ -1074,8 +1216,11 @@ export default class BetterSoundboardPlugin extends Plugin {
       const s = this.settings;
       const affected =
         isSettingPathAffected(s.rootFolder ?? "", oldPath) ||
-        (s.rootFolder?.trim() ? false : (s.folders ?? []).some((f) => isSettingPathAffected(f, oldPath))) ||
-        (s.thumbnailFolderEnabled && isSettingPathAffected(s.thumbnailFolderPath ?? "", oldPath));
+        (s.rootFolder?.trim()
+          ? false
+          : (s.folders ?? []).some((f) => isSettingPathAffected(f, oldPath))) ||
+        (s.thumbnailFolderEnabled &&
+          isSettingPathAffected(s.thumbnailFolderPath ?? "", oldPath));
       if (affected) {
         new Notice(
           `Better Soundboard: the folder "${oldPath}" was renamed. Update the folder paths in the plugin settings.`,
@@ -1132,27 +1277,38 @@ export default class BetterSoundboardPlugin extends Plugin {
     this.collections = data.collections;
     this.unknownDataKeys = data.unknownKeys;
     // A file of an older schema had folder-based ambiences: only then are the folders migrated.
-    this.legacyFolderRule = needsBackup(raw);
+    this.legacyFolderRule = needsBackup(raw) && schemaVersionOf(raw) < 2;
 
     // Write the cleaned-up file back once if anything had to be fixed or upgraded.
-    // A file from an older schema is copied first: the cleanup drops fields for good.
+    // A file from an older schema is copied first (data.json.v<version>.bak): the upgrade drops fields for good.
     this.schemaVersion = data.schemaVersion;
-    if (needsBackup(raw)) await this.backupDataFile(raw);
+    // Without its copy the old file must stay as it is: nothing is written until the next start.
+    if (needsBackup(raw) && !(await this.backupDataFile(raw))) {
+      this.writeBlocked = true;
+      return;
+    }
     if (raw && !deepEqual(raw, toPersistedObject(data))) this.requestSave();
   }
 
-  /** Copies the file as it was read to data.json.bak, once; an existing copy is never replaced. */
-  private async backupDataFile(raw: unknown): Promise<void> {
+  /**
+   * Copies the file as it was read to data.json.v<version>.bak, once; an existing copy is never replaced.
+   * Returns false when no copy exists, so the caller keeps the old file untouched.
+   */
+  private async backupDataFile(raw: unknown): Promise<boolean> {
     try {
       const adapter = this.app.vault.adapter;
       const dir = this.manifest.dir;
-      if (!dir) return;
-      const target = `${dir}/data.json.bak`;
-      if (await adapter.exists(target)) return;
+      if (!dir) throw new Error("no plugin folder");
+      const target = `${dir}/${backupFileName(raw)}`;
+      if (await adapter.exists(target)) return true;
       await adapter.write(target, JSON.stringify(raw, null, 2));
+      return true;
     } catch (err) {
       console.error("Better Soundboard: could not back up data.json:", err);
-      new Notice("Better Soundboard: could not copy data.json before updating it.");
+      new Notice(
+        "Better Soundboard: could not copy data.json before updating it. Your settings are not saved this session.",
+      );
+      return false;
     }
   }
 
@@ -1168,6 +1324,13 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   private async persistNow(): Promise<void> {
+    if (this.writeBlocked) {
+      this.noticeOnce(
+        "write-blocked",
+        "Better Soundboard: your changes are not saved this session, data.json could not be copied first.",
+      );
+      return;
+    }
     const data: PersistedData & Record<string, unknown> = {
       ...this.unknownDataKeys,
       schemaVersion: this.schemaVersion,
@@ -1192,14 +1355,14 @@ export default class BetterSoundboardPlugin extends Plugin {
     }
     return [...unique.values()];
   }
-  
+
   findLibraryFileByPath(path: string): LibraryFile | null {
     return (
       this.getAllAudioFilesInLibrary().find((file) => file.path === path) ??
       null
     );
   }
-	
+
   /**
    * Public read-only list used by the JSON playlist editor.
    */
@@ -1247,11 +1410,7 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   openJsonPlaylistEditor(existingPlaylistPath?: string) {
-    new JsonPlaylistEditorModal(
-      this.app,
-      this,
-      existingPlaylistPath,
-    ).open();
+    new JsonPlaylistEditorModal(this.app, this, existingPlaylistPath).open();
   }
 
   async loadJsonPlaylistDocument(
@@ -1271,9 +1430,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     return parseJsonPlaylistDocument(text, playlist.path);
   }
 
-  async saveJsonPlaylist(
-    options: SaveJsonPlaylistOptions,
-  ): Promise<string> {
+  async saveJsonPlaylist(options: SaveJsonPlaylistOptions): Promise<string> {
     const parentFolder = options.parentFolder.trim();
     const name = options.name.trim();
 
@@ -1349,10 +1506,7 @@ export default class BetterSoundboardPlugin extends Plugin {
         : undefined;
     const targetFile = this.app.vault.getAbstractFileByPath(targetPath);
 
-    if (
-      targetPath !== oldPath &&
-      targetFile instanceof TFile
-    ) {
+    if (targetPath !== oldPath && targetFile instanceof TFile) {
       throw new Error(
         `A file named "${fileName}" already exists in this category.`,
       );
@@ -1393,90 +1547,197 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   // ===== Ambience + volume helpers =====
 
-  /** Tags created in the settings. */
+  /** Sort tags created in the settings. */
   getSoundTags(): readonly SoundTag[] {
     return this.settings.soundTags;
   }
 
-  /** Ids of the tags of a sound, the main tag first. */
+  /** Volume of each default band. */
+  getBandVolumes(): Readonly<BandVolumes> {
+    return this.settings.bandVolumes;
+  }
+
+  /** Bands added by the user. */
+  getUserBands(): readonly UserBand[] {
+    return this.settings.userBands;
+  }
+
+  /** Ids of the sort tags of a sound, in the order the user gave them. */
   getTagIdsForPath(path: string): readonly string[] {
     return this.soundPrefs[this.getPreferenceKey(path)]?.tags ?? [];
   }
 
-  /** The type of the main tag decides the behaviour; no tag means an effect. */
+  /** The default band and the overwrite of a sound. */
+  getBandsForPath(path: string): { band?: TagType; overwrite?: string } {
+    const pref = this.soundPrefs[this.getPreferenceKey(path)];
+    return { band: pref?.band, overwrite: pref?.overwrite };
+  }
+
+  /** The band that counts for a sound: the overwrite when it exists, else the default band. */
+  getActiveBandForPath(path: string) {
+    return activeBand(
+      this.soundPrefs[this.getPreferenceKey(path)],
+      this.settings.bandVolumes,
+      this.settings.userBands,
+    );
+  }
+
+  /** The type of the band decides the behaviour; no band means an effect. */
   getCategoryForPath(path: string): TagType {
-    return categoryOf(this.getTagIdsForPath(path), this.settings.soundTags);
+    return categoryOf(
+      this.soundPrefs[this.getPreferenceKey(path)],
+      this.settings.bandVolumes,
+      this.settings.userBands,
+    );
   }
 
   /** Fade in of a single sound: ambiences fade in, the others start at once. */
   getFadeInMsForPath(path: string): number {
-    return startFadeInMs(this.getCategoryForPath(path) === "ambience", this.settings);
+    return startFadeInMs(
+      this.getCategoryForPath(path) === "ambience",
+      this.settings,
+    );
   }
 
-  /** Volume sent to the engine: the volume of the sound times the volume of its main tag. */
+  /** Volume sent to the engine: the volume of the sound times the volume of its band. */
   getEffectiveVolumeForPath(path: string, rawVolume?: number): number {
-    const raw = rawVolume ?? this.soundPrefs[this.getPreferenceKey(path)]?.volume ?? 1;
-    return effectiveVolume(raw, this.getTagIdsForPath(path), this.settings.soundTags);
+    const pref = this.soundPrefs[this.getPreferenceKey(path)];
+    return effectiveVolume(
+      rawVolume ?? pref?.volume ?? 1,
+      pref,
+      this.settings.bandVolumes,
+      this.settings.userBands,
+    );
   }
 
   /**
    * Apply a volume (0..1) of the sound to every playing instance of the path;
-   * the volume of the main tag is applied on top.
+   * the volume of its band is applied on top.
    */
   applyEffectiveVolumeForSingle(path: string, rawVolume: number) {
-    this.engine.setVolumeForPath(path, this.getEffectiveVolumeForPath(path, rawVolume));
+    this.engine.setVolumeForPath(
+      path,
+      this.getEffectiveVolumeForPath(path, rawVolume),
+    );
   }
 
-  /** Replaces the tag definitions and drops the removed tags from every sound. */
+  /** Replaces the sort tag definitions and drops the removed tags from every sound. */
   setSoundTags(tags: SoundTag[]): void {
-    const tagged = this.playingPathsWhere((tagIds) => tagIds.length > 0);
     this.settings.soundTags = tags;
     this.soundPrefs = keepKnownTags(this.soundPrefs, tags);
-    this.reapplyTagVolumes(tagged);
     this.refreshTagViews();
     this.requestSave();
   }
 
-  /** Sets the tags of one sound; an empty list removes the field. */
+  /** Sets the sort tags of one sound; an empty list removes the field. */
   setTagIdsForPath(path: string, ids: readonly string[]): void {
     const pref = this.getSoundPref(path);
     if (ids.length > 0) pref.tags = [...ids];
     else delete pref.tags;
     this.setSoundPref(path, pref);
-    this.reapplyTagVolumes([path]);
     this.refreshTagViews();
     this.requestSave();
   }
 
-  /** Called by the sliders of the Mix band. */
-  setTagVolumeFromSlider(tagId: string, volume: number): void {
-    this.settings.soundTags = setTagVolume(this.settings.soundTags, tagId, volume);
-    this.reapplyTagVolumes(
-      this.playingPathsWhere(
-        (tagIds) => principalTag(tagIds, this.settings.soundTags)?.id === tagId,
+  /**
+   * Sets the default band and the overwrite of one sound. An effect default is stored as no field,
+   * an unknown overwrite is dropped. The volume of the new band applies to the playing sound.
+   */
+  setBandsForPath(
+    path: string,
+    band: TagType | undefined,
+    overwrite: string | undefined,
+  ): void {
+    const pref = this.getSoundPref(path);
+    if (band && band !== "effect") pref.band = band;
+    else delete pref.band;
+    if (
+      overwrite &&
+      this.settings.userBands.some((candidate) => candidate.id === overwrite)
+    ) {
+      pref.overwrite = overwrite;
+    } else {
+      delete pref.overwrite;
+    }
+    this.setSoundPref(path, pref);
+    this.reapplyBandVolumes([path]);
+    this.refreshTagViews();
+    this.requestSave();
+  }
+
+  /** Replaces the bands added by the user; the sounds that pointed to a removed band fall back on their default band. */
+  setUserBands(bands: UserBand[]): void {
+    const affected = this.playingPathsWhere((path) => {
+      const overwrite = this.soundPrefs[this.getPreferenceKey(path)]?.overwrite;
+      return overwrite !== undefined;
+    });
+    this.settings.userBands = bands;
+    this.soundPrefs = pruneEmptyEntries(keepKnownBands(this.soundPrefs, bands));
+    this.reapplyBandVolumes(affected);
+    this.refreshTagViews();
+    this.requestSave();
+  }
+
+  /** Called by the sliders of the Mix band: the id of a default band is its type. */
+  setBandVolumeFromSlider(bandId: string, volume: number): void {
+    const next = setBandVolume(
+      this.settings.bandVolumes,
+      this.settings.userBands,
+      bandId,
+      volume,
+    );
+    this.settings.bandVolumes = next.volumes;
+    this.settings.userBands = next.bands;
+    this.reapplyBandVolumes(
+      pathsInBand(
+        this.engine?.getPlayingFilePaths() ?? [],
+        (path) => this.bandsOfSound(path),
+        this.settings.bandVolumes,
+        this.settings.userBands,
+        bandId,
       ),
     );
     this.requestSave();
   }
 
-  /** Playing sounds whose tags satisfy the test; playlist tracks have no tags and never match. */
-  private playingPathsWhere(test: (tagIds: readonly string[]) => boolean): string[] {
-    return (this.engine?.getPlayingFilePaths() ?? []).filter((path) =>
-      test(this.getTagIdsForPath(path)),
+  /** The track a playlist is playing now: it follows the volume of its playlist, never a band. */
+  private isPlaylistTrack(path: string): boolean {
+    for (const state of this.playlistStates.values()) {
+      if (state.currentTrackPath === path) return true;
+    }
+    return false;
+  }
+
+  /** The band fields of a sound; null for a playlist track, which no band slider moves. */
+  private bandsOfSound(path: string): SoundPrefs | undefined | null {
+    if (this.isPlaylistTrack(path)) return null;
+    return this.soundPrefs[this.getPreferenceKey(path)];
+  }
+
+  /** Playing sounds that satisfy the test; the track of a playlist never matches. */
+  private playingPathsWhere(test: (path: string) => boolean): string[] {
+    return (this.engine?.getPlayingFilePaths() ?? []).filter(
+      (path) => !this.isPlaylistTrack(path) && test(path),
     );
   }
 
   /** Sends the volume again to the given sounds only, so other volumes and fades are left alone. */
-  private reapplyTagVolumes(paths: readonly string[]): void {
+  private reapplyBandVolumes(paths: readonly string[]): void {
     const playing = new Set(this.engine?.getPlayingFilePaths() ?? []);
     for (const path of paths) {
-      if (playing.has(path)) this.engine.setVolumeForPath(path, this.getEffectiveVolumeForPath(path));
+      if (playing.has(path))
+        this.engine.setVolumeForPath(
+          path,
+          this.getEffectiveVolumeForPath(path),
+        );
     }
   }
 
   /** Redraws the Mix band, the tiles and the dock of every sidebar. */
   refreshTagViews(): void {
-    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
+    for (const leaf of this.app.workspace.getLeavesOfType(
+      VIEW_TYPE_BSB_SOUNDBOARD,
+    )) {
       const view = leaf.view;
       if (view instanceof SidebarView) view.refreshTags();
     }
@@ -1489,7 +1750,10 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   toggleFavoritePath(path: string): void {
-    this.collections.favorites = toggleFavorite(this.collections.favorites, path);
+    this.collections.favorites = toggleFavorite(
+      this.collections.favorites,
+      path,
+    );
     this.collectionsChanged();
   }
 
@@ -1566,7 +1830,9 @@ export default class BetterSoundboardPlugin extends Plugin {
   private collectionsChanged(refresh = true): void {
     this.requestSave();
     if (!refresh) return;
-    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
+    for (const leaf of this.app.workspace.getLeavesOfType(
+      VIEW_TYPE_BSB_SOUNDBOARD,
+    )) {
       const view = leaf.view;
       if (view instanceof SidebarView) view.refreshCollections();
     }
@@ -1582,7 +1848,11 @@ export default class BetterSoundboardPlugin extends Plugin {
    * - applies the effective volume to all currently playing instances
    * - synchronises all sliders for this path in all open views
    */
-  setVolumeForPathFromSlider(path: string, rawVolume: number, source?: HTMLInputElement) {
+  setVolumeForPathFromSlider(
+    path: string,
+    rawVolume: number,
+    source?: HTMLInputElement,
+  ) {
     const v = Math.max(0, Math.min(1, rawVolume));
     const pref = this.getSoundPref(path);
     pref.volume = v;
@@ -1595,9 +1865,15 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   /** Mirrors a volume change on the sliders owned by each open view. */
-  private syncVolumeSlidersForPath(path: string, volume: number, source?: HTMLInputElement) {
+  private syncVolumeSlidersForPath(
+    path: string,
+    volume: number,
+    source?: HTMLInputElement,
+  ) {
     this.dockController.setVolume(path, volume);
-    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
+    for (const leaf of this.app.workspace.getLeavesOfType(
+      VIEW_TYPE_BSB_SOUNDBOARD,
+    )) {
       const view = leaf.view;
       if (view instanceof SidebarView) {
         view.syncVolumeSlider(path, volume, source);
@@ -1702,9 +1978,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     }
   }
 
-  private async loadDurationWithHtmlAudio(
-    file: LibraryFile,
-  ): Promise<number> {
+  private async loadDurationWithHtmlAudio(file: LibraryFile): Promise<number> {
     return new Promise<number>((resolve, reject) => {
       try {
         const audio = new Audio();
@@ -1788,13 +2062,18 @@ export default class BetterSoundboardPlugin extends Plugin {
     const path = file.path;
 
     // With the sidebar open, the sound follows the same rules and gets its row in the dock.
-    if (this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD).length > 0) {
+    if (
+      this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD).length > 0
+    ) {
       // The dock does not index every sound (root files, JSON playlist tracks): then fall through.
       if (await this.dockController.playPath(path)) return;
     }
 
     // A music or an ambience does not start twice; an effect can overlap itself.
-    if (this.getCategoryForPath(path) !== "effect" && this.engine.getPathInstanceCount(path) > 0) {
+    if (
+      this.getCategoryForPath(path) !== "effect" &&
+      this.engine.getPathInstanceCount(path) > 0
+    ) {
       new Notice(`Better Soundboard: ${file.basename} is already playing.`);
       return;
     }
@@ -1834,11 +2113,14 @@ export default class BetterSoundboardPlugin extends Plugin {
     const requestToken = this.beginPlaylistRequest(st);
     const stopGeneration = this.playbackStopGeneration;
 
-    const indices = this.normalizeSelectionIndices(selectionIndices, trackCount);
+    const indices = this.normalizeSelectionIndices(
+      selectionIndices,
+      trackCount,
+    );
     if (!indices.length) return;
 
     const pref = this.getPlaylistPref(pl.path);
-	const fadeOutMs = pref.fadeOutMs ?? this.settings.defaultFadeOutMs;
+    const fadeOutMs = pref.fadeOutMs ?? this.settings.defaultFadeOutMs;
 
     st.indices = pref.randomSingleTrackLoop
       ? indices
@@ -1856,14 +2138,14 @@ export default class BetterSoundboardPlugin extends Plugin {
         // Ignore errors when stopping an already-stopped handle.
       }
     }
-		
+
     if (
       !this.isPlaylistRequestCurrent(st, requestToken) ||
       !this.isPlaybackStartAllowed(stopGeneration)
     ) {
       return;
     }
-	
+
     // The lock protects the playing sounds from every implicit cut.
     if (forceExclusive && !this.lockActive) {
       await this.engine.stopAll(fadeOutMs);
@@ -1892,7 +2174,7 @@ export default class BetterSoundboardPlugin extends Plugin {
         path: pl.path,
         indices: [],
         position: 0,
-				requestToken: 0,
+        requestToken: 0,
         active: false,
       };
       this.playlistStates.set(pl.path, st);
@@ -1921,7 +2203,10 @@ export default class BetterSoundboardPlugin extends Plugin {
     return arr;
   }
 
-  private normalizeSelectionIndices(selection: number[] | undefined, trackCount: number): number[] {
+  private normalizeSelectionIndices(
+    selection: number[] | undefined,
+    trackCount: number,
+  ): number[] {
     if (trackCount <= 0) return [];
 
     if (!selection || !selection.length) {
@@ -1953,7 +2238,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     }
     return a;
   }
-	
+
   private getRandomPlaylistPosition(
     st: PlaylistRuntimeState,
     avoidPosition?: number,
@@ -1975,7 +2260,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     st: PlaylistRuntimeState,
     position: number,
     requestToken: number,
-		stopGeneration: number,
+    stopGeneration: number,
   ): Promise<void> {
     if (
       !this.isPlaylistRequestCurrent(st, requestToken) ||
@@ -2011,13 +2296,7 @@ export default class BetterSoundboardPlugin extends Plugin {
         st.currentTrackPath = undefined;
         return;
       }
-      await this.playPlaylistIndex(
-        pl,
-        st,
-        0,
-        requestToken,
-        stopGeneration,
-      );
+      await this.playPlaylistIndex(pl, st, 0, requestToken, stopGeneration);
       return;
     }
 
@@ -2025,10 +2304,12 @@ export default class BetterSoundboardPlugin extends Plugin {
     const pref = this.getPlaylistPref(pl.path);
     const effectiveVol = pref.volume ?? 1;
     const fadeInMs = pref.fadeInMs ?? this.settings.defaultFadeInMs;
-		const loopSingleTrack = !!pref.randomSingleTrackLoop;
-	
+    const loopSingleTrack = !!pref.randomSingleTrackLoop;
+
     if (this.settings.exclusivePlayback && !this.lockActive) {
-      await this.engine.stopAll(pref.fadeOutMs ?? this.settings.defaultFadeOutMs);
+      await this.engine.stopAll(
+        pref.fadeOutMs ?? this.settings.defaultFadeOutMs,
+      );
     }
 
     if (
@@ -2037,8 +2318,8 @@ export default class BetterSoundboardPlugin extends Plugin {
     ) {
       return;
     }
-		
-		st.position = position;
+
+    st.position = position;
     st.active = true;
     st.currentTrackPath = file.path;
 
@@ -2074,14 +2355,20 @@ export default class BetterSoundboardPlugin extends Plugin {
         return;
       }
 
-      console.error("Better Soundboard: failed to play playlist track", pl.path, err);
+      console.error(
+        "Better Soundboard: failed to play playlist track",
+        pl.path,
+        err,
+      );
       st.active = false;
       st.handle = undefined;
       st.currentTrackPath = undefined;
     }
   }
 
-  private async onPlaylistTrackEndedNaturally(playlistPath: string): Promise<void> {
+  private async onPlaylistTrackEndedNaturally(
+    playlistPath: string,
+  ): Promise<void> {
     const pl = this.findPlaylistByPath(playlistPath);
     if (!pl) return;
 
@@ -2125,13 +2412,7 @@ export default class BetterSoundboardPlugin extends Plugin {
         if (pref.shuffle) {
           st.indices = this.shuffleArray(st.indices);
         }
-        await this.playPlaylistIndex(
-          pl,
-          st,
-          0,
-          requestToken,
-          stopGeneration,
-        );
+        await this.playPlaylistIndex(pl, st, 0, requestToken, stopGeneration);
       } else {
         st.handle = undefined;
         st.active = false;
@@ -2143,11 +2424,11 @@ export default class BetterSoundboardPlugin extends Plugin {
         st,
         st.position + 1,
         requestToken,
-				stopGeneration,
+        stopGeneration,
       );
     }
   }
-	
+
   private beginPlaylistRequest(st: PlaylistRuntimeState): number {
     st.requestToken++;
     return st.requestToken;
@@ -2171,7 +2452,10 @@ export default class BetterSoundboardPlugin extends Plugin {
     return null;
   }
 
-  private parsePlaylistRangeSpec(rangeSpec: string | undefined, trackCount: number): number[] {
+  private parsePlaylistRangeSpec(
+    rangeSpec: string | undefined,
+    trackCount: number,
+  ): number[] {
     if (trackCount <= 0) return [];
     if (!rangeSpec || !rangeSpec.trim()) {
       return this.buildFullTrackIndexList(trackCount);
@@ -2246,7 +2530,7 @@ export default class BetterSoundboardPlugin extends Plugin {
 
     await this.startPlaylist(pl, indices, forceExclusive);
   }
-	
+
   // ===== Note-button designer =====
 
   openNoteButtonDesigner() {
@@ -2255,7 +2539,9 @@ export default class BetterSoundboardPlugin extends Plugin {
       this.app.workspace.getActiveViewOfType(MarkdownView);
 
     if (!markdownView?.editor) {
-      new Notice("Open a note in editing mode before inserting a soundboard button.");
+      new Notice(
+        "Open a note in editing mode before inserting a soundboard button.",
+      );
       return;
     }
 
@@ -2347,13 +2633,14 @@ export default class BetterSoundboardPlugin extends Plugin {
    * into clickable buttons that trigger playback.
    */
   private processNoteButtons(root: HTMLElement) {
-	const doc = root.doc ?? window.activeDocument;
+    const doc = root.doc ?? window.activeDocument;
     const anchors = root.querySelectorAll<HTMLAnchorElement>(
       'a[href^="bsb-sound:"], a[href^="bsb-exclusive-sound:"], a[href^="bsb-playlist:"], a[href^="bsb-exclusive-playlist:"]',
     );
 
     for (const a of Array.from(anchors)) {
-      const hrefAttr = a.getAttribute("data-href") ?? a.getAttribute("href") ?? "";
+      const hrefAttr =
+        a.getAttribute("data-href") ?? a.getAttribute("href") ?? "";
       if (!hrefAttr) continue;
 
       const label = a.textContent || "";
@@ -2361,9 +2648,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       const isExclusiveSound = hrefAttr.startsWith("bsb-exclusive-sound:");
 
       if (hrefAttr.startsWith("bsb-sound:") || isExclusiveSound) {
-        const prefix = isExclusiveSound
-          ? "bsb-exclusive-sound:"
-          : "bsb-sound:";
+        const prefix = isExclusiveSound ? "bsb-exclusive-sound:" : "bsb-sound:";
         const raw = hrefAttr.slice(prefix.length);
         const path = raw.replace(/^\/+/, "");
 
@@ -2389,7 +2674,9 @@ export default class BetterSoundboardPlugin extends Plugin {
         this.noteButtons.add(button);
         a.replaceWith(button);
       } else {
-        const isExclusivePlaylist = hrefAttr.startsWith("bsb-exclusive-playlist:");
+        const isExclusivePlaylist = hrefAttr.startsWith(
+          "bsb-exclusive-playlist:",
+        );
         const prefix = isExclusivePlaylist
           ? "bsb-exclusive-playlist:"
           : "bsb-playlist:";
@@ -2439,7 +2726,11 @@ export default class BetterSoundboardPlugin extends Plugin {
     const textNodes: Text[] = [];
     let node: Node | null;
     while ((node = walker.nextNode())) {
-      if (node.nodeType === Node.TEXT_NODE && node.nodeValue && node.nodeValue.includes("bsb-")) {
+      if (
+        node.nodeType === Node.TEXT_NODE &&
+        node.nodeValue &&
+        node.nodeValue.includes("bsb-")
+      ) {
         const parent = node.parentElement;
         if (parent && (parent.tagName === "CODE" || parent.tagName === "PRE")) {
           continue;
@@ -2452,7 +2743,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       const parent = textNode.parentElement;
       if (!parent) continue;
 
-       const original = textNode.nodeValue ?? "";
+      const original = textNode.nodeValue ?? "";
       let lastIndex = 0;
 
       pattern.lastIndex = 0;
@@ -2480,11 +2771,7 @@ export default class BetterSoundboardPlugin extends Plugin {
             button.dataset.exclusive = "true";
           }
 
-          this.applyNoteButtonPresentation(
-            button,
-            label,
-            thumbPathRaw,
-          );
+          this.applyNoteButtonPresentation(button, label, thumbPathRaw);
 
           button.onclick = (ev: MouseEvent) => {
             ev.preventDefault();
@@ -2609,7 +2896,9 @@ export default class BetterSoundboardPlugin extends Plugin {
   // ===== Insert buttons into active note (from settings modals) =====
 
   insertSoundButtonIntoActiveNote(filePath: string, exclusive = false) {
-    const mdView = this.lastMarkdownView ?? this.app.workspace.getActiveViewOfType(MarkdownView);
+    const mdView =
+      this.lastMarkdownView ??
+      this.app.workspace.getActiveViewOfType(MarkdownView);
     if (!mdView) {
       new Notice("No active editor to insert button.");
       return;
@@ -2630,7 +2919,9 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   insertPlaylistButtonIntoActiveNote(playlistPath: string, exclusive = false) {
-    const mdView = this.lastMarkdownView ?? this.app.workspace.getActiveViewOfType(MarkdownView);
+    const mdView =
+      this.lastMarkdownView ??
+      this.app.workspace.getActiveViewOfType(MarkdownView);
     if (!mdView) {
       new Notice("No active editor to insert button.");
       return;
@@ -2656,9 +2947,7 @@ export default class BetterSoundboardPlugin extends Plugin {
 
     const label = pl.name;
     const spec = count === 1 ? "1" : `1-${count}`;
-    const scheme = exclusive
-      ? "bsb-exclusive-playlist"
-      : "bsb-playlist";
+    const scheme = exclusive ? "bsb-exclusive-playlist" : "bsb-playlist";
     const text = `[${label}](${scheme}:${playlistPath}#${spec})`;
     editor.replaceSelection(text);
   }

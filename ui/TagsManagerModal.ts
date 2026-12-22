@@ -1,29 +1,16 @@
-import { Modal, Setting, type App } from "obsidian";
+import { Modal, Notice, Setting, type App } from "obsidian";
 import type BetterSoundboardPlugin from "../main";
-import {
-  TAG_TYPES,
-  addTag,
-  removeTag,
-  renameTag,
-  setTagType,
-  setTagVolume,
-  isTagType,
-  type SoundTag,
-  type TagType,
-} from "../util/soundTags";
+import { addTag, removeTag, renameTag, type SoundTag } from "../util/soundTags";
 
-const TYPE_LABELS: Record<TagType, string> = {
-  ambience: "Ambience",
-  music: "Music",
-  effect: "Effect",
-};
+const NAME_REFUSED = "That name is empty or already used by another tag.";
 
-/** Creates, renames and removes tags; each tag has a type and a volume. */
+/** Creates, renames and removes the sort tags. A tag finds sounds: it has no type and no volume. */
 export class TagsManagerModal extends Modal {
   private newName = "";
-  private newType: TagType = "effect";
   /** The tag whose trash button was clicked once: a second click deletes it. */
   private confirmDeleteId: string | null = null;
+  /** Put the focus back in the name field after a redraw. */
+  private focusNewName = false;
 
   constructor(
     app: App,
@@ -51,42 +38,53 @@ export class TagsManagerModal extends Modal {
 
     contentEl.createEl("p", {
       cls: "setting-item-description",
-      text: "The type of a tag decides how its sounds behave: an ambience loops, fades in and replaces the other ambiences; a music keeps playing; an effect can play several times at once. The volume applies to every sound whose main tag this is.",
+      text: "A tag sorts the sounds: search finds a sound by its tags and the Mix band has a dice for each tag. It does not change how a sound plays or how loud it is; bands do that.",
     });
 
     for (const tag of this.tags()) this.renderTag(tag);
     if (this.tags().length === 0) {
-      contentEl.createEl("p", { cls: "setting-item-description", text: "No tag yet." });
+      contentEl.createEl("p", {
+        cls: "setting-item-description",
+        text: "No tag yet. Type a name below to add one.",
+      });
     }
 
     const add = new Setting(contentEl).setName("New tag");
-    add.addText((text) =>
+    add.addText((text) => {
       text
         .setPlaceholder("Name")
         .setValue(this.newName)
         .onChange((value) => {
           this.newName = value;
-        }),
-    );
-    add.addDropdown((dropdown) => {
-      for (const type of TAG_TYPES) dropdown.addOption(type, TYPE_LABELS[type]);
-      dropdown.setValue(this.newType).onChange((value) => {
-        if (isTagType(value)) this.newType = value;
+        });
+      text.inputEl.setAttr("aria-label", "Name of the new tag");
+      text.inputEl.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") this.addNewTag();
       });
+      if (this.focusNewName) {
+        this.focusNewName = false;
+        text.inputEl.focus();
+      }
     });
     add.addButton((button) =>
       button
         .setButtonText("Add")
         .setCta()
-        .onClick(() => {
-          const before = this.tags();
-          const next = addTag(before, this.newName, this.newType);
-          if (next.length === before.length) return;
-          this.plugin.setSoundTags(next);
-          this.newName = "";
-          this.render();
-        }),
+        .onClick(() => this.addNewTag()),
     );
+  }
+
+  private addNewTag(): void {
+    const before = this.tags();
+    const next = addTag(before, this.newName);
+    if (next.length === before.length) {
+      new Notice(NAME_REFUSED);
+      return;
+    }
+    this.plugin.setSoundTags(next);
+    this.newName = "";
+    this.focusNewName = true;
+    this.render();
   }
 
   private renderTag(tag: SoundTag): void {
@@ -97,33 +95,24 @@ export class TagsManagerModal extends Modal {
       text.inputEl.addEventListener("change", () => {
         const next = renameTag(this.tags(), tag.id, text.getValue());
         const renamed = next.find((candidate) => candidate.id === tag.id);
-        const current = this.tags().find((candidate) => candidate.id === tag.id)?.name;
+        const current = this.tags().find(
+          (candidate) => candidate.id === tag.id,
+        )?.name;
         if (renamed && renamed.name !== current) this.plugin.setSoundTags(next);
+        else if (text.getValue().trim() !== current) new Notice(NAME_REFUSED);
         text.setValue(renamed?.name ?? current ?? tag.name);
       });
+      text.inputEl.setAttr("aria-label", `Name of the tag ${tag.name}`);
     });
-    setting.addDropdown((dropdown) => {
-      for (const type of TAG_TYPES) dropdown.addOption(type, TYPE_LABELS[type]);
-      dropdown.setValue(tag.type).onChange((value) => {
-        if (isTagType(value)) this.plugin.setSoundTags(setTagType(this.tags(), tag.id, value));
-      });
-    });
-    setting.addSlider((slider) =>
-      slider
-        .setLimits(0, 1, 0.01)
-        .setValue(tag.volume)
-        .onChange((value) => {
-          this.plugin.setSoundTags(setTagVolume(this.tags(), tag.id, value));
-        }),
-    );
-    setting.addExtraButton((button) =>
-      button
+    const armed = this.confirmDeleteId === tag.id;
+    setting.addExtraButton((button) => {
+      const label = armed
+        ? `Click again to delete ${tag.name}; its sounds lose it`
+        : `Delete ${tag.name}; its sounds lose it`;
+      button.extraSettingsEl.setAttr("aria-label", label);
+      return button
         .setIcon("trash")
-        .setTooltip(
-          this.confirmDeleteId === tag.id
-            ? "Click again to delete the tag; its sounds lose it"
-            : "Delete the tag; its sounds lose it",
-        )
+        .setTooltip(label)
         .onClick(() => {
           if (this.confirmDeleteId !== tag.id) {
             this.confirmDeleteId = tag.id;
@@ -133,8 +122,11 @@ export class TagsManagerModal extends Modal {
           this.confirmDeleteId = null;
           this.plugin.setSoundTags(removeTag(this.tags(), tag.id));
           this.render();
-        }),
-    );
-    if (this.confirmDeleteId === tag.id) setting.settingEl.addClass("mod-warning");
+        });
+    });
+    if (armed) {
+      setting.settingEl.addClass("mod-warning");
+      setting.setDesc("Click the trash again to delete this tag.");
+    }
   }
 }

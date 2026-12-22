@@ -5,15 +5,25 @@ import type { LibraryFile } from "../../util/externalFiles";
 import type { DockController } from "./DockController";
 import { indexLibrary } from "../../util/libraryIndex";
 import { buildTree, filterTree, type SortOrder } from "../../util/libraryTree";
-import { isExpanded, parseExpanded, pruneExpanded, setFolderOpen } from "../../util/folderExpansion";
+import {
+  isExpanded,
+  parseExpanded,
+  pruneExpanded,
+  setFolderOpen,
+} from "../../util/folderExpansion";
 import { folderPaths } from "../../util/libraryTree";
 import { bottomInset } from "../../util/bottomInset";
-import { TopBar } from "./TopBar";
-import { globalPauseAction, isBlockedByLock, type PauseAction } from "../../util/globalControls";
+import { TopBar, type MixRow } from "./TopBar";
+import {
+  globalPauseAction,
+  isBlockedByLock,
+  type PauseAction,
+} from "../../util/globalControls";
 import { FolderList } from "./FolderList";
 import { Dock } from "./Dock";
 import { TagsModal } from "./TagsModal";
-import { principalTag, tagNamesOf } from "../../util/soundTags";
+import { TAG_TYPES, tagNamesOf } from "../../util/soundTags";
+import { DEFAULT_BAND_NAMES } from "../../util/bands";
 import { formatRemaining, remainingSeconds } from "../../util/remainingTime";
 import { Shortcuts, type ShortcutSection } from "./Shortcuts";
 import { SceneNameModal } from "./SceneNameModal";
@@ -86,7 +96,9 @@ export default class SidebarView extends ItemView {
 
   async setState(state: unknown): Promise<void> {
     const raw: Record<string, unknown> =
-      state && typeof state === "object" ? (state as Record<string, unknown>) : {};
+      state && typeof state === "object"
+        ? (state as Record<string, unknown>)
+        : {};
     this.expanded = parseExpanded(raw.expanded);
     this.order = raw.order === "desc" ? "desc" : "asc";
     this.mixOpen = raw.mixOpen === true;
@@ -109,11 +121,15 @@ export default class SidebarView extends ItemView {
     this.renderDock();
 
     // The remaining time of the rows that play follows the engine once a second.
-    this.registerInterval(window.setInterval(() => this.updateRemaining(), 1000));
+    this.registerInterval(
+      window.setInterval(() => this.updateRemaining(), 1000),
+    );
 
     this.watchBottomBar();
 
-    this.unsubEngine = this.plugin.engine.on(() => this.refreshGlobalControls());
+    this.unsubEngine = this.plugin.engine.on(() =>
+      this.refreshGlobalControls(),
+    );
     // Last, so that a failure above never leaves a listener without its onClose.
     this.unsubDock?.();
     this.unsubDock = this.controller.subscribe(() => this.renderDock());
@@ -154,7 +170,8 @@ export default class SidebarView extends ItemView {
 
   private updateBottomInset(): void {
     if (!this.bottomObserver) return;
-    const bar = this.contentEl.doc.querySelector<HTMLElement>(".status-bar") ?? undefined;
+    const bar =
+      this.contentEl.doc.querySelector<HTMLElement>(".status-bar") ?? undefined;
     if (bar !== this.observedBar) {
       if (this.observedBar) this.bottomObserver?.unobserve(this.observedBar);
       if (bar) this.bottomObserver?.observe(bar);
@@ -185,13 +202,17 @@ export default class SidebarView extends ItemView {
   }
 
   /** Called by the plugin to mirror a volume change made on another slider. */
-  syncVolumeSlider(path: string, volume: number, source?: HTMLInputElement): void {
+  syncVolumeSlider(
+    path: string,
+    volume: number,
+    source?: HTMLInputElement,
+  ): void {
     this.dockView?.setVolume(path, volume, source);
   }
 
   /** Called by the plugin when the tags or the tags of a sound change. */
   refreshTags(): void {
-    this.topBar?.setMix(this.plugin.getSoundTags());
+    this.topBar?.setMix(this.mixRows());
     this.renderList();
     this.renderDock();
   }
@@ -206,7 +227,9 @@ export default class SidebarView extends ItemView {
   refreshGlobalControls(): void {
     if (!this.topBar) return;
 
-    const pause = globalPauseAction(this.plugin.engine.getGlobalPlaybackState());
+    const pause = globalPauseAction(
+      this.plugin.engine.getGlobalPlaybackState(),
+    );
     if (pause !== this.shownPause) {
       this.shownPause = pause;
       this.topBar.setPauseAction(pause);
@@ -233,7 +256,9 @@ export default class SidebarView extends ItemView {
     const { contentEl } = this;
     contentEl.empty();
 
-    const pause = globalPauseAction(this.plugin.engine.getGlobalPlaybackState());
+    const pause = globalPauseAction(
+      this.plugin.engine.getGlobalPlaybackState(),
+    );
     const duck = this.plugin.isDuckActive();
     const locked = this.plugin.isLocked();
     this.shownPause = pause;
@@ -263,8 +288,13 @@ export default class SidebarView extends ItemView {
           this.query = query;
           this.renderList();
         },
-        onMixVolume: (tagId, volume) => this.plugin.setTagVolumeFromSlider(tagId, volume),
-        onMixRandom: (tagId) => this.random(`tag:${tagId}`, this.pathsWithTag(tagId)),
+        onMixVolume: (bandId, volume) =>
+          this.plugin.setBandVolumeFromSlider(bandId, volume),
+        onMixRandom: (kind, id) =>
+          this.random(
+            `${kind}:${id}`,
+            kind === "band" ? this.pathsInBand(id) : this.pathsWithTag(id),
+          ),
         onMixToggle: (open) => {
           if (open === this.mixOpen) return;
           this.mixOpen = open;
@@ -285,38 +315,44 @@ export default class SidebarView extends ItemView {
         query: this.query,
         order: this.order,
         mixOpen: this.mixOpen,
-        tags: this.plugin.getSoundTags(),
+        mix: this.mixRows(),
       },
     );
 
     const listEl = contentEl.createDiv({ cls: "bsb-sb-list" });
-    this.shortcuts = new Shortcuts(listEl.createDiv({ cls: "bsb-sb-shortcuts" }), {
-      onToggleSection: (section: ShortcutSection, open: boolean) => {
-        this.sections = setFolderOpen(this.sections, section, open);
-        this.app.workspace.requestSaveLayout();
+    this.shortcuts = new Shortcuts(
+      listEl.createDiv({ cls: "bsb-sb-shortcuts" }),
+      {
+        onToggleSection: (section: ShortcutSection, open: boolean) => {
+          this.sections = setFolderOpen(this.sections, section, open);
+          this.app.workspace.requestSaveLayout();
+        },
+        isOpen: (section) => isExpanded(this.sections, section),
+        onPick: (path) => this.run(this.controller.pickPath(path, true)),
+        onLaunch: (id) => this.run(this.plugin.launchScene(id)),
+        onEditScene: (id) => this.editScene(id),
       },
-      isOpen: (section) => isExpanded(this.sections, section),
-      onPick: (path) => this.run(this.controller.pickPath(path, true)),
-      onLaunch: (id) => this.run(this.plugin.launchScene(id)),
-      onEditScene: (id) => this.editScene(id),
-    });
-    this.folderList = new FolderList(listEl.createDiv({ cls: "bsb-sb-folders" }), {
-      onFavorite: (path) => this.plugin.toggleFavoritePath(path),
-      onRandom: (scope, files) =>
-        this.random(
-          scope,
-          files.map((file) => file.path),
-        ),
-      onToggle: (path, open) => {
-        this.expanded = setFolderOpen(this.expanded, path, open);
-        this.app.workspace.requestSaveLayout();
+    );
+    this.folderList = new FolderList(
+      listEl.createDiv({ cls: "bsb-sb-folders" }),
+      {
+        onFavorite: (path) => this.plugin.toggleFavoritePath(path),
+        onRandom: (scope, files) =>
+          this.random(
+            scope,
+            files.map((file) => file.path),
+          ),
+        onToggle: (path, open) => {
+          this.expanded = setFolderOpen(this.expanded, path, open);
+          this.app.workspace.requestSaveLayout();
+        },
+        onPick: (file) => this.run(this.controller.pickPath(file.path)),
+        onMenu: (file) => {
+          const name = this.filesByPath.get(file.path)?.basename ?? file.name;
+          new TagsModal(this.app, this.plugin, file.path, name).open();
+        },
       },
-      onPick: (file) => this.run(this.controller.pickPath(file.path)),
-      onMenu: (file) => {
-        const name = this.filesByPath.get(file.path)?.basename ?? file.name;
-        new TagsModal(this.app, this.plugin, file.path, name).open();
-      },
-    });
+    );
 
     const dockEl = contentEl.createDiv({ cls: "bsb-sb-dock" });
     this.dockView = new Dock(dockEl, {
@@ -346,8 +382,10 @@ export default class SidebarView extends ItemView {
     if (!this.folderList || !this.library) return;
     // A sound is found by its name or by the name of one of its tags.
     const tags = this.plugin.getSoundTags();
-    const tree = filterTree(buildTree(this.library, this.order), this.query, (file) =>
-      tagNamesOf(this.plugin.getTagIdsForPath(file.path), tags),
+    const tree = filterTree(
+      buildTree(this.library, this.order),
+      this.query,
+      (file) => tagNamesOf(this.plugin.getTagIdsForPath(file.path), tags),
     );
     const searching = this.query.trim() !== "";
     this.folderList.render(tree, {
@@ -401,9 +439,17 @@ export default class SidebarView extends ItemView {
     if (!this.dockView) return;
     for (const entry of this.controller.entries) {
       const running = entry.state === "playing" || entry.state === "paused";
-      const progress = running && !entry.loop ? this.plugin.engine.getPathProgress(entry.path) : null;
-      const left = progress ? remainingSeconds(progress.elapsedSeconds, progress.durationSeconds) : null;
-      this.dockView.setRemaining(entry.path, left === null ? "" : `-${formatRemaining(left)}`);
+      const progress =
+        running && !entry.loop
+          ? this.plugin.engine.getPathProgress(entry.path)
+          : null;
+      const left = progress
+        ? remainingSeconds(progress.elapsedSeconds, progress.durationSeconds)
+        : null;
+      this.dockView.setRemaining(
+        entry.path,
+        left === null ? "" : `-${formatRemaining(left)}`,
+      );
     }
   }
 
@@ -411,11 +457,46 @@ export default class SidebarView extends ItemView {
     this.controller.playRandom(scope, paths, (promise) => this.run(promise));
   }
 
-  private pathsWithTag(tagId: string): string[] {
-    // Same scope as the slider of the tag: the sounds whose main tag it is.
-    const tags = this.plugin.getSoundTags();
+  /** Rows of the Mix band: the default bands, the bands of the user, then the sort tags. */
+  private mixRows(): MixRow[] {
+    const volumes = this.plugin.getBandVolumes();
+    const rows: MixRow[] = TAG_TYPES.map((type) => ({
+      kind: "band" as const,
+      id: type,
+      name: DEFAULT_BAND_NAMES[type],
+      title: `${DEFAULT_BAND_NAMES[type]} band`,
+      volume: volumes[type],
+    }));
+    for (const band of this.plugin.getUserBands()) {
+      rows.push({
+        kind: "band",
+        id: band.id,
+        name: band.name,
+        title: `${band.name} (${band.type})`,
+        volume: band.volume,
+      });
+    }
+    for (const tag of this.plugin.getSoundTags()) {
+      rows.push({
+        kind: "tag",
+        id: tag.id,
+        name: tag.name,
+        title: `${tag.name} (tag)`,
+      });
+    }
+    return rows;
+  }
+
+  /** The sounds of a band: those whose active band it is, the scope of its slider. */
+  private pathsInBand(bandId: string): string[] {
     return [...this.filesByPath.keys()].filter(
-      (path) => principalTag(this.plugin.getTagIdsForPath(path), tags)?.id === tagId,
+      (path) => this.plugin.getActiveBandForPath(path).id === bandId,
+    );
+  }
+
+  private pathsWithTag(tagId: string): string[] {
+    return [...this.filesByPath.keys()].filter((path) =>
+      this.plugin.getTagIdsForPath(path).includes(tagId),
     );
   }
 
@@ -446,7 +527,9 @@ export default class SidebarView extends ItemView {
   }
 
   private editScene(id: string): void {
-    const scene = this.plugin.getCollections().scenes.find((entry) => entry.id === id);
+    const scene = this.plugin
+      .getCollections()
+      .scenes.find((entry) => entry.id === id);
     if (!scene) return;
     new SceneNameModal(this.app, {
       title: "Scene",

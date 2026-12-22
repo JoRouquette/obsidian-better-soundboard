@@ -1,9 +1,12 @@
 import { Modal, Setting, type App } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
 import { isFavorite } from "../../util/collections";
-import { makePrincipalId, principalTag, toggleTagId } from "../../util/soundTags";
+import { DEFAULT_BAND_NAMES } from "../../util/bands";
+import { TAG_TYPES, isTagType, toggleTagId } from "../../util/soundTags";
 
-/** Ticks the tags of one sound; the main tag decides its behaviour. */
+const NO_OVERWRITE = "";
+
+/** Sets the sort tags, the default band and the overwrite of one sound. */
 export class TagsModal extends Modal {
   constructor(
     app: App,
@@ -16,7 +19,7 @@ export class TagsModal extends Modal {
   }
 
   onOpen(): void {
-    this.setTitle(`Tags of ${this.soundName}`);
+    this.setTitle(`${this.soundName}: band and tags`);
     this.render();
   }
 
@@ -33,11 +36,83 @@ export class TagsModal extends Modal {
       toggle
         .setValue(isFavorite(this.plugin.getCollections().favorites, this.path))
         .onChange((value) => {
-          if (value === isFavorite(this.plugin.getCollections().favorites, this.path)) return;
+          if (
+            value ===
+            isFavorite(this.plugin.getCollections().favorites, this.path)
+          )
+            return;
           this.plugin.toggleFavoritePath(this.path);
         }),
     );
 
+    this.renderBands();
+    this.renderTags();
+  }
+
+  /** The default band and the overwrite decide the behaviour and the volume of the sound. */
+  private renderBands(): void {
+    const { contentEl } = this;
+    contentEl.createEl("p", {
+      cls: "setting-item-description",
+      text: "The band sets the loop, the ambience replacement and the volume of the sound.",
+    });
+    const current = this.plugin.getBandsForPath(this.path);
+    const userBands = this.plugin.getUserBands();
+    const active = this.plugin.getActiveBandForPath(this.path);
+    const activeName =
+      userBands.find((band) => band.id === active.id)?.name ??
+      (isTagType(active.id) ? DEFAULT_BAND_NAMES[active.id] : active.id);
+    contentEl.createEl("p", {
+      cls: "setting-item-description",
+      text: `Active band: ${activeName}.`,
+    });
+
+    new Setting(contentEl)
+      .setName("Default band")
+      .setDesc("A sound with no band of its own plays as an effect.")
+      .addDropdown((dropdown) => {
+        for (const type of TAG_TYPES)
+          dropdown.addOption(type, DEFAULT_BAND_NAMES[type]);
+        dropdown.setValue(current.band ?? "effect").onChange((value) => {
+          if (!isTagType(value)) return;
+          const now = this.plugin.getBandsForPath(this.path);
+          this.plugin.setBandsForPath(this.path, value, now.overwrite);
+          this.render();
+        });
+      });
+
+    if (userBands.length === 0) {
+      contentEl.createEl("p", {
+        cls: "setting-item-description",
+        text: "Add your own bands in the plugin settings, with Manage bands.",
+      });
+      return;
+    }
+    new Setting(contentEl)
+      .setName("Overwrite band")
+      .setDesc(
+        "Plays with this band instead of the default one, including its volume.",
+      )
+      .addDropdown((dropdown) => {
+        dropdown.addOption(NO_OVERWRITE, "None");
+        for (const band of userBands)
+          dropdown.addOption(band.id, `${band.name} (${band.type})`);
+        dropdown
+          .setValue(current.overwrite ?? NO_OVERWRITE)
+          .onChange((value) => {
+            const now = this.plugin.getBandsForPath(this.path);
+            this.plugin.setBandsForPath(
+              this.path,
+              now.band,
+              value === NO_OVERWRITE ? undefined : value,
+            );
+            this.render();
+          });
+      });
+  }
+
+  private renderTags(): void {
+    const { contentEl } = this;
     const tags = this.plugin.getSoundTags();
     if (tags.length === 0) {
       contentEl.createEl("p", {
@@ -47,33 +122,16 @@ export class TagsModal extends Modal {
     }
 
     const ids = this.plugin.getTagIdsForPath(this.path);
-    const mainId = principalTag(ids, tags)?.id;
-    contentEl.createEl("p", {
-      cls: "setting-item-description",
-      text: "The main tag sets the volume, the loop and the ambience replacement. A sound without a tag plays as an effect.",
-    });
-
     for (const tag of tags) {
-      const has = ids.includes(tag.id);
-      const setting = new Setting(contentEl).setName(tag.name).setDesc(tag.type);
-      setting.addToggle((toggle) =>
-        toggle.setValue(has).onChange((value) => {
-          if (value === this.plugin.getTagIdsForPath(this.path).includes(tag.id)) return;
-          const current = this.plugin.getTagIdsForPath(this.path);
-          this.plugin.setTagIdsForPath(this.path, toggleTagId(current, tag.id));
-          this.render();
+      new Setting(contentEl).setName(tag.name).addToggle((toggle) =>
+        toggle.setValue(ids.includes(tag.id)).onChange((value) => {
+          if (
+            value === this.plugin.getTagIdsForPath(this.path).includes(tag.id)
+          )
+            return;
+          const now = this.plugin.getTagIdsForPath(this.path);
+          this.plugin.setTagIdsForPath(this.path, toggleTagId(now, tag.id));
         }),
-      );
-      if (!has) continue;
-      setting.addButton((button) =>
-        button
-          .setButtonText(tag.id === mainId ? "Main tag" : "Make main")
-          .setDisabled(tag.id === mainId)
-          .onClick(() => {
-            const current = this.plugin.getTagIdsForPath(this.path);
-            this.plugin.setTagIdsForPath(this.path, makePrincipalId(current, tag.id));
-            this.render();
-          }),
       );
     }
   }

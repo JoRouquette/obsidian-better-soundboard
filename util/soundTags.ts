@@ -1,50 +1,53 @@
 /**
- * Tags of the sounds. A sound carries several tags; the first one is its
- * main tag and decides its behaviour (volume, ambience replacement, overlap).
- * A sound without a known tag behaves as an effect. Pure functions: no DOM,
- * no engine, so each rule can be unit tested.
+ * Tags and behaviour types of the sounds. A sound carries sort tags (a name, no volume) and one or
+ * two bands that decide how it behaves and how loud it is (see bands.ts). A sound without a band
+ * behaves as an effect. Pure functions: no DOM, no engine, so each rule can be unit tested.
  */
 
 export type TagType = "ambience" | "music" | "effect";
 
 export const TAG_TYPES: readonly TagType[] = ["ambience", "music", "effect"];
 
-/** Behaviour of a sound that has no tag. */
+/** Behaviour of a sound that has no band. */
 export const UNTAGGED_TYPE: TagType = "effect";
 
+/** A sort tag: it finds sounds, it never changes how they play. */
 export interface SoundTag {
   id: string;
   name: string;
-  type: TagType;
-  /** Linear volume between 0 and 1, applied to every sound whose main tag this is. */
-  volume: number;
 }
 
-const MAX_NAME_LENGTH = 60;
+export const MAX_NAME_LENGTH = 60;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-function clamp01(value: number, fallback = 1): number {
-  if (!Number.isFinite(value)) return fallback;
-  return Math.min(1, Math.max(0, value));
-}
-
 export function isTagType(value: unknown): value is TagType {
-  return typeof value === "string" && (TAG_TYPES as readonly string[]).includes(value);
+  return (
+    typeof value === "string" &&
+    (TAG_TYPES as readonly string[]).includes(value)
+  );
 }
 
-function cleanName(value: unknown): string {
-  return typeof value === "string" ? value.trim().slice(0, MAX_NAME_LENGTH) : "";
+export function cleanName(value: unknown): string {
+  return typeof value === "string"
+    ? value.trim().slice(0, MAX_NAME_LENGTH)
+    : "";
 }
 
-function nameTaken(tags: readonly SoundTag[], name: string, exceptId?: string): boolean {
+function nameTaken(
+  tags: readonly SoundTag[],
+  name: string,
+  exceptId?: string,
+): boolean {
   const lower = name.toLowerCase();
-  return tags.some((tag) => tag.id !== exceptId && tag.name.toLowerCase() === lower);
+  return tags.some(
+    (tag) => tag.id !== exceptId && tag.name.toLowerCase() === lower,
+  );
 }
 
-/** Reads the saved tag definitions: invalid items are dropped, bad fields fall back. */
+/** Reads the saved tag definitions: invalid items are dropped; a type or volume of an old file is ignored. */
 export function sanitizeTags(raw: unknown): SoundTag[] {
   if (!Array.isArray(raw)) return [];
   const out: SoundTag[] = [];
@@ -55,12 +58,7 @@ export function sanitizeTags(raw: unknown): SoundTag[] {
     const name = cleanName(item.name);
     if (!id || !name || ids.has(id) || nameTaken(out, name)) continue;
     ids.add(id);
-    out.push({
-      id,
-      name,
-      type: isTagType(item.type) ? item.type : UNTAGGED_TYPE,
-      volume: typeof item.volume === "number" ? clamp01(item.volume) : 1,
-    });
+    out.push({ id, name });
   }
   return out;
 }
@@ -73,92 +71,48 @@ export function newTagId(tags: readonly SoundTag[]): string {
 }
 
 /** Adds a tag. An empty or already used name leaves the list as it is. */
-export function addTag(
-  tags: readonly SoundTag[],
-  name: string,
-  type: TagType = UNTAGGED_TYPE,
-): SoundTag[] {
+export function addTag(tags: readonly SoundTag[], name: string): SoundTag[] {
   const clean = cleanName(name);
   if (!clean || nameTaken(tags, clean)) return [...tags];
-  return [...tags, { id: newTagId(tags), name: clean, type, volume: 1 }];
+  return [...tags, { id: newTagId(tags), name: clean }];
 }
 
-function updateTag(
+export function renameTag(
   tags: readonly SoundTag[],
   id: string,
-  change: (tag: SoundTag) => SoundTag,
+  name: string,
 ): SoundTag[] {
-  return tags.map((tag) => (tag.id === id ? change(tag) : tag));
-}
-
-export function renameTag(tags: readonly SoundTag[], id: string, name: string): SoundTag[] {
   const clean = cleanName(name);
   if (!clean || nameTaken(tags, clean, id)) return [...tags];
-  return updateTag(tags, id, (tag) => ({ ...tag, name: clean }));
-}
-
-export function setTagType(tags: readonly SoundTag[], id: string, type: TagType): SoundTag[] {
-  return updateTag(tags, id, (tag) => ({ ...tag, type }));
-}
-
-export function setTagVolume(tags: readonly SoundTag[], id: string, volume: number): SoundTag[] {
-  return updateTag(tags, id, (tag) => ({ ...tag, volume: clamp01(volume) }));
+  return tags.map((tag) => (tag.id === id ? { ...tag, name: clean } : tag));
 }
 
 export function removeTag(tags: readonly SoundTag[], id: string): SoundTag[] {
   return tags.filter((tag) => tag.id !== id);
 }
+
 // ===== Tags of one sound =====
 
 /** Keeps the ids of known tags, once each, in their order. */
-export function cleanSoundTagIds(ids: unknown, tags: readonly SoundTag[]): string[] {
+export function cleanSoundTagIds(
+  ids: unknown,
+  tags: readonly SoundTag[],
+): string[] {
   if (!Array.isArray(ids)) return [];
   const known = new Set(tags.map((tag) => tag.id));
   const out: string[] = [];
   for (const id of ids) {
-    if (typeof id === "string" && known.has(id) && !out.includes(id)) out.push(id);
+    if (typeof id === "string" && known.has(id) && !out.includes(id))
+      out.push(id);
   }
   return out;
 }
 
-/** The main tag: the first tag of the sound that still exists. */
-export function principalTag(
-  ids: readonly string[] | undefined,
-  tags: readonly SoundTag[],
-): SoundTag | undefined {
-  for (const id of ids ?? []) {
-    const tag = tags.find((candidate) => candidate.id === id);
-    if (tag) return tag;
-  }
-  return undefined;
-}
-
-export function categoryOf(ids: readonly string[] | undefined, tags: readonly SoundTag[]): TagType {
-  return principalTag(ids, tags)?.type ?? UNTAGGED_TYPE;
-}
-
-/** Volume of the tag of a sound: 1 when the sound has no tag. */
-export function tagVolumeOf(ids: readonly string[] | undefined, tags: readonly SoundTag[]): number {
-  return principalTag(ids, tags)?.volume ?? 1;
-}
-
-/** Volume sent to the engine: the volume of the sound times the volume of its main tag. */
-export function effectiveVolume(
-  rawVolume: number,
-  ids: readonly string[] | undefined,
-  tags: readonly SoundTag[],
-): number {
-  return clamp01(rawVolume) * tagVolumeOf(ids, tags);
-}
-
 /** Adds the tag at the end, or removes it when the sound already has it. */
 export function toggleTagId(ids: readonly string[], tagId: string): string[] {
-  return ids.includes(tagId) ? ids.filter((id) => id !== tagId) : [...ids, tagId];
-}
-
-/** Moves the tag to the front, which makes it the main tag. */
-export function makePrincipalId(ids: readonly string[], tagId: string): string[] {
-  return [tagId, ...ids.filter((id) => id !== tagId)];
+  return ids.includes(tagId)
+    ? ids.filter((id) => id !== tagId)
+    : [...ids, tagId];
 }
 
 /**
@@ -181,7 +135,6 @@ export function keepKnownTags<T extends { tags?: string[] }>(
   }
   return out;
 }
-
 // ===== Ambience replacement =====
 
 export interface DockLike {
@@ -221,7 +174,8 @@ export function ambiencesToLeave(
   scenePaths: readonly string[],
   categoryOfPath: (path: string) => TagType,
 ): string[] {
-  if (!scenePaths.some((path) => categoryOfPath(path) === "ambience")) return [];
+  if (!scenePaths.some((path) => categoryOfPath(path) === "ambience"))
+    return [];
   return running
     .filter(
       (entry) =>
@@ -233,7 +187,10 @@ export function ambiencesToLeave(
 }
 
 /** The names of the tags of a sound, for the search. Unknown ids give nothing. */
-export function tagNamesOf(ids: readonly string[] | undefined, tags: readonly SoundTag[]): string {
+export function tagNamesOf(
+  ids: readonly string[] | undefined,
+  tags: readonly SoundTag[],
+): string {
   return (ids ?? [])
     .map((id) => tags.find((tag) => tag.id === id)?.name)
     .filter((name): name is string => name !== undefined)
