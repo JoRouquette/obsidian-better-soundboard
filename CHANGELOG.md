@@ -1,3 +1,5 @@
+## [3.1.2](https://github.com/JoRouquette/obsidian-better-soundboard/compare/3.1.1...3.1.2) (2026-12-22)
+
 ## [3.1.1](https://github.com/JoRouquette/obsidian-better-soundboard/compare/3.1.0...3.1.1) (2026-12-22)
 
 ### Bug Fixes
