@@ -2,42 +2,21 @@ import { ItemView, Notice, WorkspaceLeaf } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
 import type { LibraryModel } from "../../util/fileDiscovery";
 import type { LibraryFile } from "../../util/externalFiles";
-import {
-  addEntry,
-  applyEvent,
-  applyEventWithInstances,
-  clearEntries,
-  closeEntry,
-  renameEntries,
-  hasEntry,
-  setLoop,
-  setVolume,
-  toggleAction,
-  type DockEntry,
-} from "../../util/dockState";
-import { buildTree, filterTree, type SortOrder, type TreeFile } from "../../util/libraryTree";
+import { DockController } from "./DockController";
+import { buildTree, filterTree, type SortOrder } from "../../util/libraryTree";
 import { isExpanded, parseExpanded, pruneExpanded, setFolderOpen } from "../../util/folderExpansion";
 import { folderPaths } from "../../util/libraryTree";
-import { singleFadeOutMs } from "../../util/fades";
 import { bottomInset } from "../../util/bottomInset";
 import { TopBar } from "./TopBar";
 import { globalPauseAction, isBlockedByLock, type PauseAction } from "../../util/globalControls";
 import { FolderList } from "./FolderList";
 import { Dock } from "./Dock";
 import { TagsModal } from "./TagsModal";
-import { ambiencesToLeave, principalTag, tagNamesOf } from "../../util/soundTags";
-import { nextRandom } from "../../util/randomPick";
+import { principalTag, tagNamesOf } from "../../util/soundTags";
 import { formatRemaining, remainingSeconds } from "../../util/remainingTime";
 import { Shortcuts, type ShortcutSection } from "./Shortcuts";
 import { SceneNameModal } from "./SceneNameModal";
-import {
-  dockPathsOf,
-  existingPaths,
-  isFavorite,
-  mergeDockPaths,
-  restoreDockEntries,
-  type Scene,
-} from "../../util/collections";
+import { existingPaths, isFavorite, type Scene } from "../../util/collections";
 
 export const VIEW_TYPE_BSB_SOUNDBOARD = "bsb-soundboard-view";
 
@@ -55,18 +34,14 @@ export default class SidebarView extends ItemView {
   private order: SortOrder = "asc";
   private mixOpen = false;
   private sections: string[] = [];
-  /** Set once the saved dock was read; before that, the dock is never written back. */
-  private dockRestored = false;
   private query = "";
-  private dock: DockEntry[] = [];
   private shownPause?: PauseAction;
   private shownDuck?: boolean;
   private shownLock?: boolean;
   private library?: LibraryModel;
   private filesByPath = new Map<string, LibraryFile>();
-  private readonly starting = new Set<string>();
-  /** What the dice already played, per folder or tag. Kept while the view is open. */
-  private readonly randomMemory = new Map<string, string[]>();
+  /** The rows of this view and the rules that start and stop them. */
+  private readonly controller: DockController;
 
   private topBar?: TopBar;
   private shortcuts?: Shortcuts;
@@ -83,6 +58,15 @@ export default class SidebarView extends ItemView {
     private readonly plugin: BetterSoundboardPlugin,
   ) {
     super(leaf);
+    this.controller = new DockController({
+      plugin,
+      file: (path) => this.filesByPath.get(path),
+      hasLibrary: () => this.filesByPath.size > 0,
+      notify: (message) => {
+        new Notice(message);
+      },
+      changed: () => this.renderDock(),
+    });
   }
 
   getViewType(): string {
@@ -126,25 +110,8 @@ export default class SidebarView extends ItemView {
 
     this.build();
 
-    // Sounds already playing when the view opens (the view was closed and reopened).
-    for (const path of this.plugin.engine.getPlayingFilePaths()) {
-      const file = this.filesByPath.get(path);
-      if (file && !hasEntry(this.dock, path)) {
-        this.dock = addEntry(this.dock, {
-          path,
-          name: file.basename,
-          loop: this.plugin.getEffectiveLoopForPath(path),
-          volume: this.plugin.getSoundPref(path).volume ?? 1,
-        });
-        this.dock = applyEventWithInstances(
-          this.dock,
-          { type: "start", filePath: path },
-          this.plugin.engine.getPathInstanceCount(path),
-          this.plugin.engine.getPathPlaybackState(path) === "paused",
-        );
-      }
-    }
-    this.restoreDock();
+    this.controller.adoptRunning();
+    this.controller.restore();
     this.renderDock();
 
     // The remaining time of the rows that play follows the engine once a second.
@@ -154,15 +121,7 @@ export default class SidebarView extends ItemView {
 
     this.unsubEngine = this.plugin.engine.on((event) => {
       this.refreshGlobalControls();
-      if (!hasEntry(this.dock, event.filePath)) return;
-      // An effect can overlap itself: the row follows the playbacks that are left.
-      this.dock = applyEventWithInstances(
-        this.dock,
-        event,
-        this.plugin.engine.getPathInstanceCount(event.filePath),
-        this.plugin.engine.getPathPlaybackState(event.filePath) === "paused",
-      );
-      this.renderDock();
+      this.controller.handleEvent(event);
     });
     await Promise.resolve();
   }
@@ -218,7 +177,7 @@ export default class SidebarView extends ItemView {
   setLibrary(library: LibraryModel): void {
     this.library = library;
     this.indexFiles();
-    this.restoreDock();
+    this.controller.restore();
     this.renderDock();
     if (library.topFolders.length > 0) {
       const pruned = pruneExpanded(this.expanded, this.allFolderPaths());
@@ -232,7 +191,7 @@ export default class SidebarView extends ItemView {
 
   /** Called by the plugin to mirror a volume change made on another slider. */
   syncVolumeSlider(path: string, volume: number, source?: HTMLInputElement): void {
-    this.dock = setVolume(this.dock, path, volume);
+    this.controller.setVolume(path, volume);
     this.dockView?.setVolume(path, volume, source);
   }
 
@@ -311,7 +270,7 @@ export default class SidebarView extends ItemView {
           this.renderList();
         },
         onMixVolume: (tagId, volume) => this.plugin.setTagVolumeFromSlider(tagId, volume),
-        onMixRandom: (tagId) => this.playRandom(`tag:${tagId}`, this.pathsWithTag(tagId)),
+        onMixRandom: (tagId) => this.random(`tag:${tagId}`, this.pathsWithTag(tagId)),
         onMixToggle: (open) => {
           if (open === this.mixOpen) return;
           this.mixOpen = open;
@@ -343,14 +302,14 @@ export default class SidebarView extends ItemView {
         this.app.workspace.requestSaveLayout();
       },
       isOpen: (section) => isExpanded(this.sections, section),
-      onPick: (path) => this.run(this.pickPath(path, true)),
+      onPick: (path) => this.run(this.controller.pickPath(path, true)),
       onLaunch: (id) => this.run(this.plugin.launchScene(id)),
       onEditScene: (id) => this.editScene(id),
     });
     this.folderList = new FolderList(listEl.createDiv({ cls: "bsb-sb-folders" }), {
       onFavorite: (path) => this.plugin.toggleFavoritePath(path),
       onRandom: (scope, files) =>
-        this.playRandom(
+        this.random(
           scope,
           files.map((file) => file.path),
         ),
@@ -358,7 +317,7 @@ export default class SidebarView extends ItemView {
         this.expanded = setFolderOpen(this.expanded, path, open);
         this.app.workspace.requestSaveLayout();
       },
-      onPick: (file) => this.run(this.pick(file)),
+      onPick: (file) => this.run(this.controller.pickPath(file.path)),
       onMenu: (file) => {
         const name = this.filesByPath.get(file.path)?.basename ?? file.name;
         new TagsModal(this.app, this.plugin, file.path, name).open();
@@ -367,19 +326,19 @@ export default class SidebarView extends ItemView {
 
     const dockEl = contentEl.createDiv({ cls: "bsb-sb-dock" });
     this.dockView = new Dock(dockEl, {
-      onToggle: (path) => this.run(this.toggle(path)),
-      onLoop: (path) => this.toggleLoop(path),
+      onToggle: (path) => this.run(this.controller.toggle(path)),
+      onLoop: (path) => this.controller.toggleLoop(path),
       onVolume: (path, volume, source) => {
-        this.dock = setVolume(this.dock, path, volume);
+        this.controller.setVolume(path, volume);
         this.plugin.setVolumeForPathFromSlider(path, volume, source);
       },
       onClose: (path) => {
         if (isBlockedByLock("close", this.plugin.isLocked())) return;
-        this.run(this.close(path));
+        this.run(this.controller.close(path));
       },
       onClear: () => {
         if (isBlockedByLock("clear", this.plugin.isLocked())) return;
-        this.run(this.clearDock());
+        this.run(this.controller.clear());
       },
       onSaveScene: () => this.saveDockAsScene(),
     });
@@ -400,7 +359,7 @@ export default class SidebarView extends ItemView {
     this.folderList.render(tree, {
       expanded: this.expanded,
       forceOpen: searching,
-      isDocked: (path) => this.isGreyedOut(path),
+      isDocked: (path) => this.controller.isGreyedOut(path),
       isFavorite: (path) => this.isFavoritePath(path),
       emptyText: searching ? "No matching sound or folder." : "No sound found.",
     });
@@ -428,7 +387,7 @@ export default class SidebarView extends ItemView {
             name: scene.name,
             available: existingPaths(scene.paths, has).length,
           })),
-      isDocked: (path) => this.isGreyedOut(path),
+      isDocked: (path) => this.controller.isGreyedOut(path),
     });
   }
 
@@ -437,16 +396,16 @@ export default class SidebarView extends ItemView {
   }
 
   private renderDock(): void {
-    this.dockView?.render(this.dock);
-    this.folderList?.refreshDocked((path) => this.isGreyedOut(path));
-    this.shortcuts?.refreshDocked((path) => this.isGreyedOut(path));
+    this.dockView?.render(this.controller.entries);
+    this.folderList?.refreshDocked((path) => this.controller.isGreyedOut(path));
+    this.shortcuts?.refreshDocked((path) => this.controller.isGreyedOut(path));
     this.updateRemaining();
   }
 
   /** Time left of the rows that play or are paused and do not loop. */
   private updateRemaining(): void {
     if (!this.dockView) return;
-    for (const entry of this.dock) {
+    for (const entry of this.controller.entries) {
       const running = entry.state === "playing" || entry.state === "paused";
       const progress = running && !entry.loop ? this.plugin.engine.getPathProgress(entry.path) : null;
       const left = progress ? remainingSeconds(progress.elapsedSeconds, progress.durationSeconds) : null;
@@ -454,7 +413,9 @@ export default class SidebarView extends ItemView {
     }
   }
 
-  // ===== Random =====
+  private random(scope: string, paths: readonly string[]): void {
+    this.controller.playRandom(scope, paths, (promise) => this.run(promise));
+  }
 
   private pathsWithTag(tagId: string): string[] {
     // Same scope as the slider of the tag: the sounds whose main tag it is.
@@ -464,81 +425,6 @@ export default class SidebarView extends ItemView {
     );
   }
 
-  /**
-   * Plays one sound of the scope that did not play yet. A music or ambience that is
-   * in the dock cannot start again: it is skipped, but it stays in the memory.
-   */
-  private playRandom(scope: string, paths: readonly string[]): void {
-    const inLibrary = paths.filter((path) => this.filesByPath.has(path));
-    const memory = this.randomMemory.get(scope) ?? [];
-    const pick = nextRandom(
-      inLibrary,
-      memory,
-      Math.random,
-      inLibrary.filter((path) => this.isGreyedOut(path)),
-    );
-    if (!pick) {
-      new Notice(
-        inLibrary.length > 0
-          ? "Better Soundboard: everything here is already in the dock."
-          : "Better Soundboard: no sound to play here.",
-      );
-      return;
-    }
-    // Remembered at once, so two quick clicks do not draw the same sound;
-    // forgotten again when the sound did not start.
-    this.randomMemory.set(scope, pick.played);
-    this.run(
-      this.pickPath(pick.path).then((started) => {
-        if (started) return;
-        const current = this.randomMemory.get(scope) ?? [];
-        this.randomMemory.set(
-          scope,
-          current.filter((path) => path !== pick.path),
-        );
-      }),
-    );
-  }
-
-  /**
-   * The saved rows come back as stopped rows once the library is known;
-   * nothing starts by itself. A saved sound the library does not hold is kept.
-   */
-  private restoreDock(): void {
-    if (this.dockRestored || this.filesByPath.size === 0) return;
-    this.dockRestored = true;
-    const rows = restoreDockEntries(this.plugin.getCollections().dockPaths, (path) => {
-      const file = this.filesByPath.get(path);
-      if (!file) return undefined;
-      return {
-        name: file.basename,
-        loop: this.plugin.getEffectiveLoopForPath(path),
-        volume: this.plugin.getSoundPref(path).volume ?? 1,
-      };
-    });
-    for (const row of rows) {
-      if (!hasEntry(this.dock, row.path)) this.dock = [...this.dock, row];
-    }
-  }
-
-  private saveDock(): void {
-    if (!this.dockRestored) return;
-    this.plugin.setDockPaths(
-      mergeDockPaths(
-        dockPathsOf(this.dock),
-        this.plugin.getCollections().dockPaths,
-        (path) => this.filesByPath.has(path),
-      ),
-    );
-  }
-
-  /** A music or an ambience already in the dock cannot start twice; an effect always can. */
-  private isGreyedOut(path: string): boolean {
-    return hasEntry(this.dock, path) && this.plugin.getCategoryForPath(path) !== "effect";
-  }
-
-  // ===== Actions =====
-
   /** Runs a handler promise so that an engine error never goes unhandled. */
   private run(promise: Promise<unknown>): void {
     promise.catch((err: unknown) => {
@@ -546,185 +432,23 @@ export default class SidebarView extends ItemView {
     });
   }
 
-  private fadeOutMs(): number {
-    return singleFadeOutMs(this.plugin.settings);
-  }
-
-  private fadeInMs(path: string): number {
-    return this.plugin.getFadeInMsForPath(path);
-  }
-
-  /**
-   * Marks an entry as stopped when its sound did not start. An effect that
-   * still plays from an earlier click keeps its row.
-   */
-  private markNotStarted(path: string): void {
-    if (this.plugin.engine.getPathInstanceCount(path) > 0) return;
-    this.dock = applyEvent(this.dock, { type: "stop", filePath: path, reason: "stopped" });
-    this.renderDock();
-  }
-
-  /**
-   * Starts a sound with its saved settings. Returns false when nothing plays:
-   * stop all pressed meanwhile, or the engine failed.
-   */
-  private async startFile(
-    file: LibraryFile,
-    options: { replaceAmbiences?: boolean; skipExclusive?: boolean } = {},
-  ): Promise<boolean> {
-    const { replaceAmbiences = true, skipExclusive = false } = options;
-    const plugin = this.plugin;
-    // An effect can start again while it plays: only the others wait for their loading.
-    const guarded = plugin.getCategoryForPath(file.path) !== "effect";
-    if (guarded) {
-      if (this.starting.has(file.path)) return false;
-      this.starting.add(file.path);
-    }
-    try {
-      if (!(await plugin.prepareBeforeStartingSingle(file, false, skipExclusive))) return false;
-      await plugin.engine.play(file, {
-        volume: plugin.getEffectiveVolumeForPath(file.path),
-        loop: this.dock.find((e) => e.path === file.path)?.loop ?? plugin.getEffectiveLoopForPath(file.path),
-        fadeInMs: this.fadeInMs(file.path),
-      });
-      // Stop all pressed while the sound was loading: the engine drops it without an event.
-      if (plugin.engine.getPathPlaybackState(file.path) === "none") return false;
-      // The other ambiences leave only once this one really plays.
-      if (replaceAmbiences) plugin.replaceOtherAmbiences(file.path);
-      // The loop button may have been pressed while the sound was still loading.
-      const row = this.dock.find((e) => e.path === file.path);
-      if (row) plugin.engine.setLoopByFile(file, row.loop);
-      return true;
-    } catch (err) {
-      console.error("Better Soundboard: could not play", file.path, err);
-      new Notice(`Could not play ${file.basename}.`);
-      return false;
-    } finally {
-      if (guarded) this.starting.delete(file.path);
-    }
-  }
-
-  private async pick(treeFile: TreeFile): Promise<void> {
-    await this.pickPath(treeFile.path);
-  }
-
   /** A sound started from outside the list (Quick play): same rules, and a row in the dock. */
-  async playPath(path: string): Promise<boolean> {
-    const file = this.filesByPath.get(path);
-    // Unknown to this view (root file, JSON playlist track, library not loaded): the caller plays it.
-    if (!file) return false;
-    if (this.isGreyedOut(path)) {
-      new Notice(`Better Soundboard: ${file.basename} is already in the dock, use its row.`);
-      return true;
-    }
-    await this.pickPath(path);
-    return true;
+  playPath(path: string): Promise<boolean> {
+    return this.controller.playPath(path);
   }
 
   /** A sound of the dock was renamed or moved in the vault: its row follows the file. */
   renameDockPath(oldPath: string, newPath: string, isFolder: boolean): void {
-    // A row that plays keeps its path: the engine knows the sound under the old one.
-    const next = this.dock.flatMap((entry) =>
-      entry.state === "playing" || entry.state === "paused"
-        ? [entry]
-        : renameEntries([entry], oldPath, newPath, isFolder),
-    );
-    if (JSON.stringify(next) === JSON.stringify(this.dock)) return;
-    this.dock = next;
-    this.renderDock();
-    this.saveDock();
+    this.controller.renameDockPath(oldPath, newPath, isFolder);
   }
 
-
-  /** A click on a sound of the list, of the favourites or of the recents. */
-  private async pickPath(path: string, fromShortcuts = false): Promise<boolean> {
-    const file = this.filesByPath.get(path);
-    if (!file) return false;
-    if (this.isGreyedOut(file.path)) return false;
-    const pref = this.plugin.getSoundPref(file.path);
-    this.dock = addEntry(this.dock, {
-      path: file.path,
-      name: file.basename,
-      loop: this.plugin.getEffectiveLoopForPath(file.path),
-      volume: pref.volume ?? 1,
-    });
-    this.renderDock();
-    this.saveDock();
-    const started = await this.startFile(file);
-    if (!started) {
-      this.markNotStarted(file.path);
-      return false;
-    }
-    // A click on the recents or favourites must not move the list under the cursor.
-    this.plugin.recordRecent(file.path, !fromShortcuts);
-    return true;
-  }
-
-  // ===== Scenes =====
-
-  /**
-   * Starts every sound of a scene with its saved volume and main tag. The
-   * ambiences that are not in the scene leave (when the setting is on); the
-   * ambiences of the scene play together.
-   */
-  async launchScene(scene: Scene): Promise<void> {
-    const plugin = this.plugin;
-    if (this.filesByPath.size === 0) {
-      new Notice("Better Soundboard: the library is still loading, try again in a moment.");
-      return;
-    }
-    const paths = scene.paths.filter((path) => this.filesByPath.has(path));
-    if (paths.length === 0) {
-      new Notice(`Scene ${scene.name}: none of its sounds is in the library.`);
-      return;
-    }
-    const missing = scene.paths.length - paths.length;
-    if (missing > 0) new Notice(`Scene ${scene.name}: ${missing} sound(s) not found, skipped.`);
-
-    // With exclusive playback the scene cuts the other sounds once, then its own sounds start together.
-    // The lock keeps every playing sound: nothing is cut implicitly.
-    if (plugin.isLocked()) {
-      // The scene only adds its sounds.
-    } else if (plugin.settings.exclusivePlayback) {
-      await plugin.engine.stopAll(plugin.settings.defaultFadeOutMs);
-    } else if (plugin.settings.replaceAmbience) {
-      // An ambience still loading is not in the engine yet: the dock rows count too.
-      const running = [
-        ...plugin.engine.getPlayingFilePaths().map((path) => ({ path, state: "playing" })),
-        ...this.dock,
-      ];
-      for (const path of ambiencesToLeave(running, paths, (p) => plugin.getCategoryForPath(p))) {
-        const other = this.filesByPath.get(path);
-        if (other) this.run(plugin.engine.stopByFile(other, this.fadeOutMs()));
-      }
-    }
-    const paused = paths.filter((path) => this.dock.some((e) => e.path === path && e.state === "paused"));
-    if (paused.length > 0) {
-      new Notice(`Scene ${scene.name}: ${paused.length} sound(s) stay paused, resume them with Pause.`);
-    }
-    await Promise.allSettled(paths.map((path) => this.playForScene(path)));
-  }
-
-  /** A sound that already plays or is paused stays as it is; any other row starts again. */
-  private async playForScene(path: string): Promise<void> {
-    const file = this.filesByPath.get(path);
-    if (!file) return;
-    const entry = this.dock.find((e) => e.path === path);
-    if (entry && (entry.state === "playing" || entry.state === "paused")) return;
-    this.dock = addEntry(this.dock, {
-      path,
-      name: file.basename,
-      loop: this.plugin.getEffectiveLoopForPath(path),
-      volume: this.plugin.getSoundPref(path).volume ?? 1,
-    });
-    this.renderDock();
-    this.saveDock();
-    const started = await this.startFile(file, { replaceAmbiences: false, skipExclusive: true });
-    if (!started) this.markNotStarted(path);
+  /** Starts every sound of a scene (see the controller for the rules). */
+  launchScene(scene: Scene): Promise<void> {
+    return this.controller.launchScene(scene, (promise) => this.run(promise));
   }
 
   private saveDockAsScene(): void {
-    const paths = dockPathsOf(this.dock);
+    const paths = this.controller.paths();
     if (paths.length === 0) return;
     new SceneNameModal(this.app, {
       title: "Save the dock as a scene",
@@ -752,54 +476,6 @@ export default class SidebarView extends ItemView {
       onSubmit: (name) => this.plugin.renameSceneById(id, name),
       onDelete: () => this.plugin.removeSceneById(id),
     }).open();
-  }
-
-  private async toggle(path: string): Promise<void> {
-    const file = this.filesByPath.get(path);
-    const entry = this.dock.find((e) => e.path === path);
-    if (!file || !entry) return;
-    const action = toggleAction(entry);
-    if (action === "pause") {
-      await this.plugin.engine.pauseByFile(file, this.fadeOutMs());
-    } else if (action === "resume") {
-      await this.plugin.engine.resumeByFile(file, this.fadeInMs(path));
-    } else {
-      const started = await this.startFile(file);
-      if (!started && !this.starting.has(path)) this.markNotStarted(path);
-    }
-  }
-
-  private toggleLoop(path: string): void {
-    const entry = this.dock.find((e) => e.path === path);
-    if (!entry) return;
-    const loop = !entry.loop;
-    this.dock = setLoop(this.dock, path, loop);
-    // The choice belongs to the dock row: the saved preference of the sound is left alone.
-    const file = this.filesByPath.get(path);
-    if (file) this.plugin.engine.setLoopByFile(file, loop);
-    this.renderDock();
-  }
-
-  private async close(path: string): Promise<void> {
-    const file = this.filesByPath.get(path);
-    this.dock = closeEntry(this.dock, path);
-    this.renderDock();
-    this.saveDock();
-    if (file) await this.plugin.engine.stopByFile(file, this.fadeOutMs());
-  }
-
-  /** Empties the dock and stops what it held. Stop all alone never empties it. */
-  private async clearDock(): Promise<void> {
-    const paths = this.dock.map((entry) => entry.path);
-    this.dock = clearEntries();
-    this.renderDock();
-    this.saveDock();
-    await Promise.allSettled(
-      paths.map((path) => {
-        const file = this.filesByPath.get(path);
-        return file ? this.plugin.engine.stopByFile(file, this.fadeOutMs()) : Promise.resolve();
-      }),
-    );
   }
 
   // ===== Library =====

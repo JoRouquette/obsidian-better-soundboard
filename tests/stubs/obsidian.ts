@@ -49,3 +49,12 @@ export class App {
 		},
 	};
 }
+
+/** Messages affichés par `new Notice(...)`, dans l'ordre, pour les assertions. */
+export class Notice {
+	static messages: string[] = [];
+
+	constructor(message: string) {
+		Notice.messages.push(message);
+	}
+}
