@@ -1,3 +1,9 @@
+## [3.1.1](https://github.com/JoRouquette/obsidian-better-soundboard/compare/3.1.0...3.1.1) (2026-12-22)
+
+### Bug Fixes
+
+* **sidebar:** garder les contrôles du dock visibles et afficher l'icône de tri ([5a9cd44](https://github.com/JoRouquette/obsidian-better-soundboard/commit/5a9cd44cb4bbfd94be498cc3d20f53bd0bc749b0))
+
 ## [3.1.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/3.0.0...3.1.0) (2026-12-18)
 
 ### Features
