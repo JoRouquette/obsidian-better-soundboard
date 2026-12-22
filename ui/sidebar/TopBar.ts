@@ -1,7 +1,7 @@
 import { setIcon } from "obsidian";
 import type { PauseAction } from "../../util/globalControls";
 import type { SortOrder } from "../../util/libraryTree";
-import type { SoundTag } from "../../util/soundTags";
+
 import { SORT_ASC_ICON, SORT_DESC_ICON } from "../../util/iconSvg";
 
 export interface TopBarHandlers {
@@ -12,11 +12,24 @@ export interface TopBarHandlers {
   onMasterChange(volume: number): void;
   onQueryChange(query: string): void;
   onToggleSort(): void;
-  /** A slider of the Mix band: the volume of every sound whose main tag is this one. */
-  onMixVolume(tagId: string, volume: number): void;
+  /** A slider of the Mix band: the volume of a band (the id of a default band is its type). */
+  onMixVolume(bandId: string, volume: number): void;
   onMixToggle(open: boolean): void;
-  /** The dice of a tag: plays one of the sounds that have this tag at random. */
-  onMixRandom(tagId: string): void;
+  /** The dice of a row: plays at random one of the sounds of that band or sort tag. */
+  onMixRandom(kind: MixKind, id: string): void;
+}
+
+export type MixKind = "band" | "tag";
+
+/** A row of the Mix band: a band has a volume, a sort tag only finds sounds. */
+export interface MixRow {
+  kind: MixKind;
+  id: string;
+  name: string;
+  /** Tooltip of the name. */
+  title: string;
+  /** Present for a band only. */
+  volume?: number;
 }
 
 export interface TopBarInit {
@@ -27,7 +40,7 @@ export interface TopBarInit {
   query: string;
   order: SortOrder;
   mixOpen: boolean;
-  tags: readonly SoundTag[];
+  mix: readonly MixRow[];
 }
 
 /** Top of the sidebar: global controls, master volume, view control, search and sort. */
@@ -72,7 +85,10 @@ export class TopBar {
     const volumeRow = bar.createDiv({ cls: "bsb-sb-top-row" });
     const master = volumeRow.createEl("label", { cls: "bsb-sb-master" });
     master.createSpan({ cls: "bsb-sb-label", text: "Master" });
-    const slider = master.createEl("input", { type: "range", cls: "bsb-sb-slider" });
+    const slider = master.createEl("input", {
+      type: "range",
+      cls: "bsb-sb-slider",
+    });
     slider.min = "0";
     slider.max = "1";
     slider.step = "0.01";
@@ -85,13 +101,15 @@ export class TopBar {
     });
     this.duckBtn.onclick = () => handlers.onToggleDuck();
 
-    // Mix band: one volume per tag, folded by default.
+    // Mix band: one volume per band and a dice per sort tag, folded by default.
     this.mixEl = bar.createEl("details", { cls: "bsb-sb-mix" });
     this.mixEl.open = init.mixOpen;
     this.mixEl.createEl("summary", { cls: "bsb-sb-mix-title", text: "Mix" });
     this.mixBody = this.mixEl.createDiv({ cls: "bsb-sb-mix-body" });
-    this.mixEl.addEventListener("toggle", () => handlers.onMixToggle(this.mixEl.open));
-    this.setMix(init.tags);
+    this.mixEl.addEventListener("toggle", () =>
+      handlers.onMixToggle(this.mixEl.open),
+    );
+    this.setMix(init.mix);
 
     this.setPauseAction(init.pause);
     this.setDuck(init.duck);
@@ -113,7 +131,10 @@ export class TopBar {
     const search = searchRow.createEl("input", {
       cls: "bsb-sb-search",
       type: "search",
-      attr: { placeholder: "Search sounds and folders", "aria-label": "Search" },
+      attr: {
+        placeholder: "Search sounds and folders",
+        "aria-label": "Search",
+      },
     });
     search.value = init.query;
     search.oninput = () => handlers.onQueryChange(search.value);
@@ -131,32 +152,50 @@ export class TopBar {
     this.mixEl.open = open;
   }
 
-  /** Rebuilds the sliders of the Mix band; the band is hidden when there is no tag. */
-  setMix(tags: readonly SoundTag[]): void {
+  /** Rebuilds the rows of the Mix band: a slider and a dice per band, a dice per sort tag. */
+  setMix(rows: readonly MixRow[]): void {
     this.mixBody.empty();
-    this.mixEl.toggleClass("is-empty", tags.length === 0);
-    for (const tag of tags) {
-      const row = this.mixBody.createEl("label", { cls: "bsb-sb-mix-row" });
-      row.createSpan({
-        cls: "bsb-sb-label",
-        text: tag.name,
-        attr: { title: `${tag.name} (${tag.type})` },
+    this.mixEl.toggleClass("is-empty", rows.length === 0);
+    for (const row of rows) {
+      // A div, not a label: a tag row has no slider, and a click on its name must not press the dice.
+      const line = this.mixBody.createDiv({
+        cls: row.kind === "tag" ? "bsb-sb-mix-row is-tag" : "bsb-sb-mix-row",
+        attr: { role: "group", "aria-label": row.name },
       });
-      const slider = row.createEl("input", { type: "range", cls: "bsb-sb-slider" });
-      slider.min = "0";
-      slider.max = "1";
-      slider.step = "0.01";
-      slider.value = String(tag.volume);
-      slider.setAttr("aria-label", `Volume of ${tag.name}`);
-      slider.oninput = () => this.handlers.onMixVolume(tag.id, Number(slider.value));
-      const dice = row.createEl("button", {
+      line.createSpan({
+        cls: "bsb-sb-label",
+        text: row.name,
+        attr: { title: row.title },
+      });
+      if (row.volume !== undefined) {
+        const slider = line.createEl("input", {
+          type: "range",
+          cls: "bsb-sb-slider",
+        });
+        slider.min = "0";
+        slider.max = "1";
+        slider.step = "0.01";
+        slider.value = String(row.volume);
+        slider.setAttr("aria-label", `Volume of ${row.name}`);
+        slider.oninput = () =>
+          this.handlers.onMixVolume(row.id, Number(slider.value));
+      } else {
+        line.createSpan({
+          cls: "bsb-sb-slider",
+          attr: { "aria-hidden": "true" },
+        });
+      }
+      const dice = line.createEl("button", {
         cls: "bsb-sb-icon-btn bsb-sb-dice",
-        attr: { type: "button", "aria-label": `Play a random ${tag.name} sound` },
+        attr: {
+          type: "button",
+          "aria-label": `Play a random ${row.name} sound`,
+        },
       });
       setIcon(dice, "dices");
       dice.onclick = (event) => {
         event.preventDefault();
-        this.handlers.onMixRandom(tag.id);
+        this.handlers.onMixRandom(row.kind, row.id);
       };
     }
   }
@@ -178,7 +217,9 @@ export class TopBar {
     setIcon(this.duckBtn, on ? "volume-1" : "volume-2");
     this.duckBtn.toggleClass("is-active", on);
     this.duckBtn.setAttr("aria-pressed", String(on));
-    const label = on ? "Duck on: volume lowered" : "Duck: lower the volume for a moment";
+    const label = on
+      ? "Duck on: volume lowered"
+      : "Duck: lower the volume for a moment";
     this.duckBtn.setAttr("aria-label", label);
     this.duckBtn.setAttr("title", label);
   }
@@ -199,7 +240,8 @@ export class TopBar {
   setOrder(order: SortOrder): void {
     this.sortBtn.empty();
     setIcon(this.sortBtn, order === "asc" ? SORT_ASC_ICON : SORT_DESC_ICON);
-    const label = order === "asc" ? "Sort by name, ascending" : "Sort by name, descending";
+    const label =
+      order === "asc" ? "Sort by name, ascending" : "Sort by name, descending";
     this.sortBtn.setAttr("aria-label", label);
     this.sortBtn.setAttr("title", label);
   }

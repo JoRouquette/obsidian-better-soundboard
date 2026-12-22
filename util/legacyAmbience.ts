@@ -1,13 +1,12 @@
 /**
  * Sounds that lived under an "Ambience" folder used to behave as ambiences because
- * of their folder. That rule was replaced by tags: this migration gives those
- * sounds an "Ambience" tag once, so their behaviour does not change on update.
+ * of their folder. That rule was replaced by tags, then by bands: this migration puts those
+ * sounds in the ambience band once, so their behaviour does not change on update.
  * Pure module (no Obsidian API).
  */
 
-import type { SoundTag } from "./soundTags";
-
-export const AMBIENCE_TAG_NAME = "Ambience";
+import { clamp01 } from "./bands";
+import type { TagType } from "./soundTags";
 
 /** The global ambience volume the settings used to hold; kept in a saved file as an unknown key. */
 export function legacyAmbienceVolume(settings: unknown): unknown {
@@ -18,74 +17,52 @@ export function legacyAmbienceVolume(settings: unknown): unknown {
 
 /** The old folder rule: any folder of the path is named "ambience". */
 export function isLegacyAmbiencePath(path: string): boolean {
-  return path.toLowerCase().replace(/\\/g, "/").split("/").slice(0, -1).includes("ambience");
+  return path
+    .toLowerCase()
+    .replace(/\\/g, "/")
+    .split("/")
+    .slice(0, -1)
+    .includes("ambience");
 }
 
-interface TaggedPref {
+interface BandedPref {
   tags?: string[];
+  band?: TagType;
+  volume?: number;
 }
 
-export interface AmbienceMigration<P extends TaggedPref> {
-  tags: SoundTag[];
+export interface AmbienceMigration<P extends BandedPref> {
   prefs: Record<string, P>;
-  /** Sounds that received the tag. */
-  tagged: number;
-}
-
-function clampVolume(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
-}
-
-function newId(tags: readonly SoundTag[]): string {
-  const used = new Set(tags.map((tag) => tag.id));
-  let n = tags.length + 1;
-  while (used.has(`tag-${n}`)) n++;
-  return `tag-${n}`;
+  /** Sounds that moved to the ambience band. */
+  moved: number;
 }
 
 /**
- * Tags the sounds under an "Ambience" folder that carry no tag yet. The tag is
- * created with the old global ambience volume; a tag already named "Ambience" is reused.
- * Nothing is created when no sound lives under such a folder.
+ * Puts the sounds under an "Ambience" folder that carry no tag and no band in the ambience band.
+ * Their volume becomes their own volume times the old global ambience volume, so they sound as
+ * they did. A sound that already has a tag or a band is left as it is.
  */
-export function migrateAmbienceFolders<P extends TaggedPref>(input: {
-  tags: readonly SoundTag[];
+export function migrateAmbienceFolders<P extends BandedPref>(input: {
   prefs: Record<string, P>;
   paths: readonly string[];
   keyOf: (path: string) => string;
   volume: unknown;
 }): AmbienceMigration<P> {
-  const { tags, prefs, paths, keyOf } = input;
-  const targets = paths.filter(
-    (path) => isLegacyAmbiencePath(path) && (prefs[keyOf(path)]?.tags ?? []).length === 0,
-  );
-  if (targets.length === 0) return { tags: [...tags], prefs, tagged: 0 };
-
-  let outTags = [...tags];
-  // Only a tag of the ambience type is reused: another type would change the behaviour.
-  let tag = outTags.find(
-    (candidate) =>
-      candidate.type === "ambience" && candidate.name.toLowerCase() === AMBIENCE_TAG_NAME.toLowerCase(),
-  );
-  if (!tag) {
-    const taken = outTags.some((candidate) => candidate.name.toLowerCase() === AMBIENCE_TAG_NAME.toLowerCase());
-    tag = {
-      id: newId(outTags),
-      name: taken ? `${AMBIENCE_TAG_NAME} (folders)` : AMBIENCE_TAG_NAME,
-      type: "ambience",
-      volume: clampVolume(input.volume),
-    };
-    outTags = [...outTags, tag];
-  }
-  const tagId = tag.id;
-
+  const { prefs, paths, keyOf } = input;
+  const global = typeof input.volume === "number" ? clamp01(input.volume) : 1;
   const outPrefs: Record<string, P> = { ...prefs };
-  let tagged = 0;
-  for (const path of targets) {
+  let moved = 0;
+  for (const path of paths) {
+    if (!isLegacyAmbiencePath(path)) continue;
     const key = keyOf(path);
-    if (outPrefs[key]?.tags && outPrefs[key].tags.length > 0) continue;
-    outPrefs[key] = { ...(outPrefs[key] ?? ({} as P)), tags: [tagId] };
-    tagged++;
+    const pref = outPrefs[key];
+    if ((pref?.tags ?? []).length > 0 || pref?.band !== undefined) continue;
+    const next: BandedPref = { ...(pref ?? {}), band: "ambience" };
+    const volume = clamp01(pref?.volume ?? 1) * global;
+    if (volume !== 1) next.volume = volume;
+    else delete next.volume;
+    outPrefs[key] = next as P;
+    moved++;
   }
-  return { tags: outTags, prefs: outPrefs, tagged };
+  return { prefs: outPrefs, moved };
 }
