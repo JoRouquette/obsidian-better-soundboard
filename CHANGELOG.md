@@ -1,3 +1,15 @@
+## [4.0.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/3.1.3...4.0.0) (2026-12-22)
+
+### ⚠ BREAKING CHANGES
+
+* **tags:** le modèle de données passe au schéma 3. Les tags perdent
+leur type et leur volume, repris par les bandes. Revenir à une version 3.1.x
+fait perdre les champs de bande ; data.json.v2.bak est alors le seul recours.
+
+### Features
+
+* **tags:** remplacer les tags typés par des bandes et des tags de tri ([0fb8759](https://github.com/JoRouquette/obsidian-better-soundboard/commit/0fb875997fe1505790179e9365c523ed1f2c4b9b))
+
 ## [3.1.3](https://github.com/JoRouquette/obsidian-better-soundboard/compare/3.1.2...3.1.3) (2026-12-22)
 
 ### Bug Fixes
