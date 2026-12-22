@@ -1,5 +1,6 @@
-import { MarkdownView, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf } from "obsidian";
+import { MarkdownView, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, WorkspaceLeaf, addIcon } from "obsidian";
 import { AudioEngine } from "./audio/AudioEngine";
+import { ICON_SVGS } from "./util/iconSvg";
 import SidebarView, { VIEW_TYPE_BSB_SOUNDBOARD } from "./ui/sidebar/SidebarView";
 import { SoundboardSettings, DEFAULT_SETTINGS, SoundboardSettingTab } from "./settings";
 import {
@@ -293,6 +294,7 @@ export default class BetterSoundboardPlugin extends Plugin {
   };
 
   async onload() {
+    for (const [id, svg] of Object.entries(ICON_SVGS)) addIcon(id, svg);
     await this.loadAll();
     this.applyCssVars();
 
