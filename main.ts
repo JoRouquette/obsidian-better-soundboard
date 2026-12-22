@@ -2,6 +2,8 @@ import { MarkdownView, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, 
 import { AudioEngine } from "./audio/AudioEngine";
 import { ICON_SVGS } from "./util/iconSvg";
 import SidebarView, { VIEW_TYPE_BSB_SOUNDBOARD } from "./ui/sidebar/SidebarView";
+import { DockController } from "./ui/sidebar/DockController";
+import { indexLibrary } from "./util/libraryIndex";
 import { SoundboardSettings, DEFAULT_SETTINGS, SoundboardSettingTab } from "./settings";
 import {
   LibraryModel,
@@ -205,6 +207,10 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   engine!: AudioEngine;
   library: LibraryModel = { topFolders: [], byFolder: {}, allSingles: [] };
+  /** The rows of the dock and the rules that start them: one for every open view. */
+  dockController!: DockController;
+  private libraryFiles = new Map<string, LibraryFile>();
+  private engineDockUnsub?: () => void;
 
   // Playlist runtime state
   private playlistStates = new Map<string, PlaylistRuntimeState>();
@@ -303,6 +309,17 @@ export default class BetterSoundboardPlugin extends Plugin {
     this.engine.setMediaElementThresholdMB(this.settings.mediaElementThresholdMB);
     this.engine.setCacheLimitMB(this.settings.maxAudioCacheMB);
     this.engine.setIOSLockscreenCompatibilityMode(this.settings.iosLockscreenCompatibilityMode);
+
+    // One dock for every view: the engine tells it once, each open view draws it.
+    this.dockController = new DockController({
+      plugin: this,
+      file: (path) => this.libraryFiles.get(path),
+      hasLibrary: () => this.libraryFiles.size > 0,
+      notify: (message) => {
+        new Notice(message);
+      },
+    });
+    this.engineDockUnsub = this.engine.on((e) => this.dockController.handleEvent(e));
 
     // Track the last active MarkdownView.
     this.registerEvent(
@@ -515,6 +532,7 @@ export default class BetterSoundboardPlugin extends Plugin {
   onunload() {
     void this.engine?.stopAll(0);
     this.engineNoteUnsub?.();
+    this.engineDockUnsub?.();
     this.noteButtons.clear();
     this.unloaded = true;
     this.rescanScheduler.dispose();
@@ -864,11 +882,11 @@ export default class BetterSoundboardPlugin extends Plugin {
         this.settings.soundLibraryLocation === "external" &&
         (!Platform.isDesktopApp || !this.settings.externalSoundFolderPath.trim())
       ) {
-        this.library = {
+        this.applyLibrary({
           topFolders: [],
           byFolder: {},
           allSingles: [],
-        };
+        });
         this.libraryLoaded = true;
         this.refreshViews();
         if (Platform.isDesktopApp) this.shownRescanErrors.clear();
@@ -904,10 +922,12 @@ export default class BetterSoundboardPlugin extends Plugin {
 
       if (requestId !== this.rescanRequestId || this.unloaded) return;
 
-      this.library = library;
+      this.applyLibrary(library);
       this.libraryLoaded = true;
       this.shownRescanErrors.clear();
       this.migrateLegacyAmbience();
+      // After the migration: a restored ambience row must read its migrated loop and volume.
+      this.dockController.restore();
       this.refreshViews();
     } catch (err) {
       if (requestId !== this.rescanRequestId) return;
@@ -921,6 +941,12 @@ export default class BetterSoundboardPlugin extends Plugin {
       this.refreshViews();
       this.noticeOnce("load-error", `Could not load sound library. ${error.message}`);
     }
+  }
+
+  /** A new library: the dock reads its sounds from it. */
+  private applyLibrary(library: LibraryModel): void {
+    this.library = library;
+    this.libraryFiles = indexLibrary(library);
   }
 
   /**
@@ -1035,10 +1061,8 @@ export default class BetterSoundboardPlugin extends Plugin {
       const moved = renameInCollections(this.collections, oldPath, newPath, isFolder);
       movedCollections = moved.changed;
       this.collections = moved.collections;
-      // A row of the dock follows the file, in every open sidebar.
-      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
-        if (leaf.view instanceof SidebarView) leaf.view.renameDockPath(oldPath, newPath, isFolder);
-      }
+      // A row of the dock follows the file; every open sidebar draws it again.
+      this.dockController.renameDockPath(oldPath, newPath, isFolder);
     }
     if (movedSounds || movedPlaylists || movedDurations || movedViewModes || movedCollections) {
       void this.saveSettings();
@@ -1514,12 +1538,11 @@ export default class BetterSoundboardPlugin extends Plugin {
       return;
     }
     await this.activateSoundboardView();
-    const view = this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)[0]?.view;
-    if (!(view instanceof SidebarView)) {
-      new Notice("Better Soundboard: open the soundboard view to launch a scene.");
-      return;
-    }
-    await view.launchScene(scene);
+    await this.dockController.launchScene(scene, (promise) => {
+      promise.catch((err: unknown) => {
+        console.error("Better Soundboard: scene action failed:", err);
+      });
+    });
   }
 
   /**
@@ -1573,6 +1596,7 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   /** Mirrors a volume change on the sliders owned by each open view. */
   private syncVolumeSlidersForPath(path: string, volume: number, source?: HTMLInputElement) {
+    this.dockController.setVolume(path, volume);
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
       const view = leaf.view;
       if (view instanceof SidebarView) {
@@ -1764,12 +1788,9 @@ export default class BetterSoundboardPlugin extends Plugin {
     const path = file.path;
 
     // With the sidebar open, the sound follows the same rules and gets its row in the dock.
-    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD)) {
-      if (leaf.view instanceof SidebarView) {
-        // The sidebar does not index every sound (root files, JSON playlist tracks): then fall through.
-        if (await leaf.view.playPath(path)) return;
-        break;
-      }
+    if (this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_SOUNDBOARD).length > 0) {
+      // The dock does not index every sound (root files, JSON playlist tracks): then fall through.
+      if (await this.dockController.playPath(path)) return;
     }
 
     // A music or an ambience does not start twice; an effect can overlap itself.

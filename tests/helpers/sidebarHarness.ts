@@ -169,6 +169,8 @@ interface DockInternals {
   handleEvent(event: PlaybackEvent): void;
   setVolume(path: string, volume: number): void;
   paths(): string[];
+  isGreyedOut(path: string): boolean;
+  subscribe(listener: () => void): () => void;
 }
 
 export interface Harness {
@@ -179,6 +181,16 @@ export interface Harness {
   readonly redraws: { count: number };
   /** Waits for the promises the controller started and did not return. */
   flush(): Promise<void>;
+}
+
+/** One open view of the soundboard: it hears about the dock and draws it again. */
+export interface OpenView {
+  dock: DockInternals;
+  readonly redraws: { count: number };
+  /** The rows this view drew the last time the controller told it the dock changed. */
+  readonly seen: { rows: readonly DockEntry[] };
+  /** The view closes: it stops hearing about the dock. */
+  close(): void;
 }
 
 interface ControllerInternals {
@@ -194,31 +206,14 @@ const run = (promise: Promise<unknown>): void => {
   });
 };
 
-export function makeHarness(files: readonly string[] = [], restored = true): Harness {
-  Notice.messages.length = 0;
-  const plugin = new FakePlugin();
-  const redraws = { count: 0 };
-  const library = new Map(files.map((path) => [path, new TFile(path)]));
-  const host: DockHost = {
-    plugin,
-    file: (path) => library.get(path) as unknown as LibraryFile | undefined,
-    hasLibrary: () => library.size > 0,
-    notify: (message) => {
-      new Notice(message);
-    },
-    changed: () => {
-      redraws.count++;
-      plugin.events.push("redraw");
-    },
-  };
-  const controller = new DockController(host);
+function internalsOf(controller: DockController, restored: boolean): DockInternals {
   const inner = controller as unknown as ControllerInternals;
   // A renamed private field must break the harness, not silently pass the tests.
   if (!("restored" in inner) || !("starting" in inner) || !("randomMemory" in inner)) {
     throw new Error("DockController no longer has the fields the harness drives");
   }
   inner.restored = restored;
-  const view: DockInternals = {
+  return {
     get dock() {
       return inner.dock;
     },
@@ -244,12 +239,51 @@ export function makeHarness(files: readonly string[] = [], restored = true): Har
     handleEvent: (event) => controller.handleEvent(event),
     setVolume: (path, volume) => controller.setVolume(path, volume),
     paths: () => controller.paths(),
+    isGreyedOut: (path) => controller.isGreyedOut(path),
+    subscribe: (listener) => controller.subscribe(listener),
   };
+}
+
+/** Several views of the soundboard on one plugin: they share the one dock the plugin owns. */
+export function makeViews(
+  files: readonly string[],
+  count: number,
+  restored = true,
+): { plugin: FakePlugin; views: OpenView[] } {
+  Notice.messages.length = 0;
+  const plugin = new FakePlugin();
+  const library = new Map(files.map((path) => [path, new TFile(path)]));
+  const host: DockHost = {
+    plugin,
+    file: (path) => library.get(path) as unknown as LibraryFile | undefined,
+    hasLibrary: () => library.size > 0,
+    notify: (message) => {
+      new Notice(message);
+    },
+  };
+  const controller = new DockController(host);
+  const dock = internalsOf(controller, restored);
+  const views = Array.from({ length: count }, (): OpenView => {
+    const redraws = { count: 0 };
+    const seen = { rows: [] as readonly DockEntry[] };
+    const close = controller.subscribe(() => {
+      redraws.count++;
+      seen.rows = [...controller.entries];
+      plugin.events.push("redraw");
+    });
+    return { dock, redraws, seen, close };
+  });
+  return { plugin, views };
+}
+
+export function makeHarness(files: readonly string[] = [], restored = true): Harness {
+  const { plugin, views } = makeViews(files, 1, restored);
+  const only = views[0];
   return {
     plugin,
     engine: plugin.engine,
-    view,
-    redraws,
+    view: only.dock,
+    redraws: only.redraws,
     flush: async () => {
       for (let i = 0; i < 10; i++) await Promise.resolve();
     },
