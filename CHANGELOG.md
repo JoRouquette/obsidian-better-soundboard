@@ -1,3 +1,9 @@
+## [3.1.3](https://github.com/JoRouquette/obsidian-better-soundboard/compare/3.1.2...3.1.3) (2026-12-22)
+
+### Bug Fixes
+
+* **sidebar:** un seul dock partagé par toutes les vues ouvertes ([cc6d890](https://github.com/JoRouquette/obsidian-better-soundboard/commit/cc6d89072ec0e91045d322f3681774bdb5e50406))
+
 ## [3.1.2](https://github.com/JoRouquette/obsidian-better-soundboard/compare/3.1.1...3.1.2) (2026-12-22)
 
 ## [3.1.1](https://github.com/JoRouquette/obsidian-better-soundboard/compare/3.1.0...3.1.1) (2026-12-22)
