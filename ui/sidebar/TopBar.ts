@@ -2,6 +2,7 @@ import { setIcon } from "obsidian";
 import type { PauseAction } from "../../util/globalControls";
 import type { SortOrder } from "../../util/libraryTree";
 import type { SoundTag } from "../../util/soundTags";
+import { SORT_ASC_ICON, SORT_DESC_ICON } from "../../util/iconSvg";
 
 export interface TopBarHandlers {
   onStopAll(): void;
@@ -197,7 +198,7 @@ export class TopBar {
 
   setOrder(order: SortOrder): void {
     this.sortBtn.empty();
-    setIcon(this.sortBtn, order === "asc" ? "arrow-down-a-z" : "arrow-up-z-a");
+    setIcon(this.sortBtn, order === "asc" ? SORT_ASC_ICON : SORT_DESC_ICON);
     const label = order === "asc" ? "Sort by name, ascending" : "Sort by name, descending";
     this.sortBtn.setAttr("aria-label", label);
     this.sortBtn.setAttr("title", label);

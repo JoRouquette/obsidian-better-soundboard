@@ -489,8 +489,11 @@
 .view-content.bsb-sb {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   height: 100%;
   padding: 0;
+  /* A bar at the bottom of the window can cover the panel: the view measures it. */
+  padding-bottom: var(--bsb-bottom-inset, 0px);
   overflow: hidden;
 }
 
