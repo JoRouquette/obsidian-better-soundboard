@@ -2,7 +2,8 @@ import { ItemView, Notice, WorkspaceLeaf } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
 import type { LibraryModel } from "../../util/fileDiscovery";
 import type { LibraryFile } from "../../util/externalFiles";
-import { DockController } from "./DockController";
+import type { DockController } from "./DockController";
+import { indexLibrary } from "../../util/libraryIndex";
 import { buildTree, filterTree, type SortOrder } from "../../util/libraryTree";
 import { isExpanded, parseExpanded, pruneExpanded, setFolderOpen } from "../../util/folderExpansion";
 import { folderPaths } from "../../util/libraryTree";
@@ -16,7 +17,7 @@ import { principalTag, tagNamesOf } from "../../util/soundTags";
 import { formatRemaining, remainingSeconds } from "../../util/remainingTime";
 import { Shortcuts, type ShortcutSection } from "./Shortcuts";
 import { SceneNameModal } from "./SceneNameModal";
-import { existingPaths, isFavorite, type Scene } from "../../util/collections";
+import { existingPaths, isFavorite } from "../../util/collections";
 
 export const VIEW_TYPE_BSB_SOUNDBOARD = "bsb-soundboard-view";
 
@@ -40,7 +41,7 @@ export default class SidebarView extends ItemView {
   private shownLock?: boolean;
   private library?: LibraryModel;
   private filesByPath = new Map<string, LibraryFile>();
-  /** The rows of this view and the rules that start and stop them. */
+  /** The dock the plugin owns: this view only draws it. */
   private readonly controller: DockController;
 
   private topBar?: TopBar;
@@ -48,6 +49,7 @@ export default class SidebarView extends ItemView {
   private folderList?: FolderList;
   private dockView?: Dock;
   private unsubEngine?: () => void;
+  private unsubDock?: () => void;
   /** Watches the panel and the bar at the bottom of the window. */
   private bottomObserver?: ResizeObserver;
   private observedBar?: HTMLElement;
@@ -58,15 +60,7 @@ export default class SidebarView extends ItemView {
     private readonly plugin: BetterSoundboardPlugin,
   ) {
     super(leaf);
-    this.controller = new DockController({
-      plugin,
-      file: (path) => this.filesByPath.get(path),
-      hasLibrary: () => this.filesByPath.size > 0,
-      notify: (message) => {
-        new Notice(message);
-      },
-      changed: () => this.renderDock(),
-    });
+    this.controller = plugin.dockController;
   }
 
   getViewType(): string {
@@ -110,8 +104,8 @@ export default class SidebarView extends ItemView {
 
     this.build();
 
+    // Sounds started from a note button while no view was open get their row now.
     this.controller.adoptRunning();
-    this.controller.restore();
     this.renderDock();
 
     // The remaining time of the rows that play follows the engine once a second.
@@ -119,10 +113,10 @@ export default class SidebarView extends ItemView {
 
     this.watchBottomBar();
 
-    this.unsubEngine = this.plugin.engine.on((event) => {
-      this.refreshGlobalControls();
-      this.controller.handleEvent(event);
-    });
+    this.unsubEngine = this.plugin.engine.on(() => this.refreshGlobalControls());
+    // Last, so that a failure above never leaves a listener without its onClose.
+    this.unsubDock?.();
+    this.unsubDock = this.controller.subscribe(() => this.renderDock());
     await Promise.resolve();
   }
 
@@ -134,6 +128,8 @@ export default class SidebarView extends ItemView {
     this.contentEl.style.removeProperty("--bsb-bottom-inset");
     this.unsubEngine?.();
     this.unsubEngine = undefined;
+    this.unsubDock?.();
+    this.unsubDock = undefined;
     this.dockView?.clear();
     this.contentEl.removeClass("bsb-sb");
     await Promise.resolve();
@@ -177,7 +173,6 @@ export default class SidebarView extends ItemView {
   setLibrary(library: LibraryModel): void {
     this.library = library;
     this.indexFiles();
-    this.controller.restore();
     this.renderDock();
     if (library.topFolders.length > 0) {
       const pruned = pruneExpanded(this.expanded, this.allFolderPaths());
@@ -191,7 +186,6 @@ export default class SidebarView extends ItemView {
 
   /** Called by the plugin to mirror a volume change made on another slider. */
   syncVolumeSlider(path: string, volume: number, source?: HTMLInputElement): void {
-    this.controller.setVolume(path, volume);
     this.dockView?.setVolume(path, volume, source);
   }
 
@@ -432,21 +426,6 @@ export default class SidebarView extends ItemView {
     });
   }
 
-  /** A sound started from outside the list (Quick play): same rules, and a row in the dock. */
-  playPath(path: string): Promise<boolean> {
-    return this.controller.playPath(path);
-  }
-
-  /** A sound of the dock was renamed or moved in the vault: its row follows the file. */
-  renameDockPath(oldPath: string, newPath: string, isFolder: boolean): void {
-    this.controller.renameDockPath(oldPath, newPath, isFolder);
-  }
-
-  /** Starts every sound of a scene (see the controller for the rules). */
-  launchScene(scene: Scene): Promise<void> {
-    return this.controller.launchScene(scene, (promise) => this.run(promise));
-  }
-
   private saveDockAsScene(): void {
     const paths = this.controller.paths();
     if (paths.length === 0) return;
@@ -481,18 +460,7 @@ export default class SidebarView extends ItemView {
   // ===== Library =====
 
   private indexFiles(): void {
-    this.filesByPath = new Map();
-    const library = this.library;
-    if (!library) return;
-    for (const folder of library.topFolders) {
-      const content = library.byFolder[folder];
-      if (!content) continue;
-      for (const file of content.files) this.filesByPath.set(file.path, file);
-      for (const playlist of content.playlists) {
-        if (playlist.kind !== "folder") continue;
-        for (const file of playlist.tracks) this.filesByPath.set(file.path, file);
-      }
-    }
+    this.filesByPath = indexLibrary(this.library);
   }
 
   private allFolderPaths(): string[] {

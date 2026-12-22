@@ -19,7 +19,7 @@ import { nextRandom } from "../../util/randomPick";
 import { ambiencesToLeave } from "../../util/soundTags";
 import type { PluginPort } from "./ports";
 
-/** What a view gives its controller: the library it shows and the way to tell the user. */
+/** What the plugin gives the controller: the library it knows and the way to tell the user. */
 export interface DockHost {
   readonly plugin: PluginPort;
   /** The sound of the library at this path, if the view knows it. */
@@ -27,26 +27,44 @@ export interface DockHost {
   /** False until the library was read: nothing can be restored or launched before. */
   hasLibrary(): boolean;
   notify(message: string): void;
-  /** The dock changed: the view draws it again. */
-  changed(): void;
 }
 
 /** Runs a promise that nobody awaits, so that an engine error never goes unhandled. */
 export type Run = (promise: Promise<unknown>) => void;
 
 /**
- * The state of one dock and the rules that start, stop and restore its sounds. A view owns
- * one controller; two views do not share rows yet.
+ * The state of the dock and the rules that start, stop and restore its sounds. The plugin owns
+ * the one controller; every open view subscribes to it and draws the same rows.
  */
 export class DockController {
   private dock: DockEntry[] = [];
   /** Set once the saved dock was read; before that, the dock is never written back. */
   private restored = false;
   private readonly starting = new Set<string>();
-  /** What the dice already played, per folder or tag. Kept while the view is open. */
+  /** What the dice already played, per folder or tag. Kept while the plugin runs. */
   private readonly randomMemory = new Map<string, string[]>();
+  private readonly listeners = new Set<() => void>();
 
   constructor(private readonly host: DockHost) {}
+
+  /** A view asks to hear about every change of the dock; the result stops it. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private changed(): void {
+    // A view that fails to draw must not keep the other views, or the sound, waiting.
+    for (const listener of [...this.listeners]) {
+      try {
+        listener();
+      } catch (err) {
+        console.error("Better Soundboard: a view could not draw the dock:", err);
+      }
+    }
+  }
 
   get entries(): readonly DockEntry[] {
     return this.dock;
@@ -62,9 +80,11 @@ export class DockController {
   /** Sounds already playing when the view opens (the view was closed and reopened). */
   adoptRunning(): void {
     const engine = this.host.plugin.engine;
+    let adopted = false;
     for (const path of engine.getPlayingFilePaths()) {
       const file = this.host.file(path);
       if (!file || hasEntry(this.dock, path)) continue;
+      adopted = true;
       this.dock = addEntry(this.dock, this.rowOf(file));
       this.dock = applyEventWithInstances(
         this.dock,
@@ -73,6 +93,8 @@ export class DockController {
         engine.getPathPlaybackState(path) === "paused",
       );
     }
+    // The other open views draw the adopted rows too.
+    if (adopted) this.changed();
   }
 
   /** An engine event: the row of the sound follows the playbacks that are left. */
@@ -85,7 +107,7 @@ export class DockController {
       engine.getPathInstanceCount(event.filePath),
       engine.getPathPlaybackState(event.filePath) === "paused",
     );
-    this.host.changed();
+    this.changed();
   }
 
   /**
@@ -105,9 +127,14 @@ export class DockController {
         volume: plugin.getSoundPref(path).volume ?? 1,
       };
     });
+    let added = false;
     for (const row of rows) {
-      if (!hasEntry(this.dock, row.path)) this.dock = [...this.dock, row];
+      if (hasEntry(this.dock, row.path)) continue;
+      this.dock = [...this.dock, row];
+      added = true;
     }
+    // Every open view draws the restored rows, without waiting for the next library refresh.
+    if (added) this.changed();
   }
 
   /** A sound of the dock was renamed or moved in the vault: its row follows the file. */
@@ -120,7 +147,7 @@ export class DockController {
     );
     if (JSON.stringify(next) === JSON.stringify(this.dock)) return;
     this.dock = next;
-    this.host.changed();
+    this.changed();
     this.save();
   }
 
@@ -142,7 +169,7 @@ export class DockController {
     if (!file) return false;
     if (this.isGreyedOut(file.path)) return false;
     this.dock = addEntry(this.dock, this.rowOf(file));
-    this.host.changed();
+    this.changed();
     this.save();
     const started = await this.startFile(file);
     if (!started) {
@@ -272,13 +299,13 @@ export class DockController {
     // The choice belongs to the dock row: the saved preference of the sound is left alone.
     const file = this.host.file(path);
     if (file) this.host.plugin.engine.setLoopByFile(file, loop);
-    this.host.changed();
+    this.changed();
   }
 
   async close(path: string): Promise<void> {
     const file = this.host.file(path);
     this.dock = closeEntry(this.dock, path);
-    this.host.changed();
+    this.changed();
     this.save();
     if (file) await this.host.plugin.engine.stopByFile(file, this.fadeOutMs());
   }
@@ -287,7 +314,7 @@ export class DockController {
   async clear(): Promise<void> {
     const paths = this.dock.map((entry) => entry.path);
     this.dock = clearEntries();
-    this.host.changed();
+    this.changed();
     this.save();
     await Promise.allSettled(
       paths.map((path) => {
@@ -332,7 +359,7 @@ export class DockController {
   private markNotStarted(path: string): void {
     if (this.host.plugin.engine.getPathInstanceCount(path) > 0) return;
     this.dock = applyEvent(this.dock, { type: "stop", filePath: path, reason: "stopped" });
-    this.host.changed();
+    this.changed();
   }
 
   /** A sound that already plays or is paused stays as it is; any other row starts again. */
@@ -342,7 +369,7 @@ export class DockController {
     const entry = this.dock.find((e) => e.path === path);
     if (entry && (entry.state === "playing" || entry.state === "paused")) return;
     this.dock = addEntry(this.dock, this.rowOf(file));
-    this.host.changed();
+    this.changed();
     this.save();
     const started = await this.startFile(file, { replaceAmbiences: false, skipExclusive: true });
     if (!started) this.markNotStarted(path);
