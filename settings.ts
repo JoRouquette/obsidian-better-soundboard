@@ -17,6 +17,10 @@ import {
 import { TagsManagerModal } from "./ui/TagsManagerModal";
 import { BandsManagerModal } from "./ui/BandsManagerModal";
 import { SoundTaggingModal } from "./ui/SoundTaggingModal";
+import HelpModal from "./ui/settings/HelpModal";
+import { FIELD_NOTES, fieldDescription } from "./ui/settings/settingNotes";
+import { addValidatedField } from "./ui/settings/validatedField";
+import type { CheckedKey } from "./util/settingsValidation";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
   ? Omit<T, K>
@@ -182,6 +186,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
         type: "group",
         heading: "Library",
         items: [
+          this.helpSetting(),
           this.control(
             "Sound library location",
             "soundLibraryLocation",
@@ -195,19 +200,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
             },
             "Choose whether sounds are read from this vault or from a shared external folder. External folders are available on desktop only.",
           ),
-          {
-            ...this.control(
-              "External sound folder",
-              "externalSoundFolderPath",
-              {
-                type: "text",
-                placeholder: "D:\\TTRPG Audio",
-                disabled: !Platform.isDesktopApp,
-              },
-              "Absolute desktop path to the shared audio library. Use the Reload audio list command after changing files outside Obsidian.",
-            ),
-            visible: externalLibraryVisible,
-          },
+          this.validated("externalSoundFolderPath", externalLibraryVisible),
           this.renderSetting(
             "Load / reload external sound library",
             "Loads the configured external folder once. Use this after changing the path or after adding files outside Obsidian.",
@@ -226,62 +219,24 @@ export class SoundboardSettingTab extends PluginSettingTab {
             },
             externalLibraryVisible,
           ),
-          this.control(
-            "Root folder",
-            "rootFolder",
-            {
-              type: "text",
-              placeholder: "Soundbar",
-            },
-            "Only subfolders under this folder are listed as options.",
-          ),
+          this.validated("rootFolder"),
           this.control(
             "Include files directly in root",
             "includeRootFiles",
             { type: "toggle" },
             "If enabled, files directly in the root folder are listed (otherwise only in subfolders).",
           ),
-          this.commaSeparatedSetting(
-            "Folders (legacy, comma separated)",
-            "folders",
-            "Used only when the root folder is empty.",
-            "TTRPG Sounds",
-          ),
-          this.commaSeparatedSetting(
-            "Allowed extensions",
-            "extensions",
-            "E.g., mp3, ogg, wav, m4a, flac.",
-            "mp3, ogg, wav",
-            (value) =>
-              value
-                .split(",")
-                .map((extension) =>
-                  extension.trim().replace(/^\./, "").toLowerCase(),
-                )
-                .filter(Boolean),
-          ),
+          this.validated("folders"),
+          this.validated("extensions"),
         ],
       },
       {
         type: "group",
         heading: "Playback",
         items: [
-          this.control("Fade in (ms)", "defaultFadeInMs", {
-            type: "number",
-            min: 0,
-            step: 1,
-          }),
-          this.control("Fade out (ms)", "defaultFadeOutMs", {
-            type: "number",
-            min: 0,
-            step: 1,
-          }),
-          this.control(
-            "Stop all fade out (ms)",
-            "stopAllFadeOutMs",
-            { type: "number", min: 0, step: 1 },
-            "Fade out of the Stop all button, kept short so that it cuts the sounds quickly.",
-          ),
+          this.validated("defaultFadeInMs"),
+          this.validated("defaultFadeOutMs"),
+          this.validated("stopAllFadeOutMs"),
           this.control(
             "Allow retrigger overlap",
             "allowOverlap",
@@ -393,18 +348,10 @@ export class SoundboardSettingTab extends PluginSettingTab {
             { type: "toggle" },
             "If enabled, the plugin looks for thumbnails in the shared folder instead of next to audio files.",
           ),
-          {
-            ...this.control(
-              "Thumbnail folder path",
-              "thumbnailFolderPath",
-              {
-                type: "text",
-                placeholder: "Soundbar/_thumbnails",
-              },
-              "Vault path to the folder containing thumbnails. When enabled, thumbnails are looked up only in this folder (by matching base filename).",
-            ),
-            visible: () => this.plugin.settings.thumbnailFolderEnabled,
-          },
+          this.validated(
+            "thumbnailFolderPath",
+            () => this.plugin.settings.thumbnailFolderEnabled,
+          ),
         ],
       },
     ];
@@ -527,27 +474,33 @@ export class SoundboardSettingTab extends PluginSettingTab {
     };
   }
 
-  private commaSeparatedSetting(
-    name: string,
-    key: "folders" | "extensions",
-    desc: string,
-    placeholder: string,
-    parse: (value: string) => string[] = (value) =>
-      value
-        .split(",")
-        .map((part) => part.trim())
-        .filter(Boolean),
+  /** A free text field with its checks, shared with the legacy rendering. */
+  private validated(
+    key: CheckedKey,
+    visible?: boolean | (() => boolean),
   ): SettingDefinition {
-    return this.renderSetting(name, desc, (setting) => {
-      setting.addText((text) =>
-        text
-          .setPlaceholder(placeholder)
-          .setValue(this.plugin.settings[key].join(", "))
-          .onChange((value) => {
-            void this.setControlValue(key, parse(value));
+    return this.renderSetting(
+      FIELD_NOTES[key].name,
+      fieldDescription(key),
+      (setting) => {
+        addValidatedField(setting, this.plugin, key, DEFAULT_SETTINGS[key]);
+      },
+      visible,
+    );
+  }
+
+  private helpSetting(): SettingDefinition {
+    return this.renderSetting(
+      "Help",
+      "What each free field accepts, with an example.",
+      (setting) => {
+        setting.addButton((button) =>
+          button.setButtonText("Open help").onClick(() => {
+            new HelpModal(this.app).open();
           }),
-      );
-    });
+        );
+      },
+    );
   }
 
   display(): void {
@@ -560,6 +513,23 @@ export class SoundboardSettingTab extends PluginSettingTab {
 
     // Library
     new Setting(containerEl).setName("Library").setHeading();
+
+    new Setting(containerEl)
+      .setName("Help")
+      .setDesc("What each free field accepts, with an example.")
+      .addButton((b) =>
+        b.setButtonText("Open help").onClick(() => {
+          new HelpModal(this.app).open();
+        }),
+      );
+
+    const addField = (key: CheckedKey): Setting => {
+      const setting = new Setting(containerEl)
+        .setName(FIELD_NOTES[key].name)
+        .setDesc(fieldDescription(key));
+      addValidatedField(setting, this.plugin, key, DEFAULT_SETTINGS[key]);
+      return setting;
+    };
 
     let externalFolderSetting: Setting | undefined;
     let externalReloadSetting: Setting | undefined;
@@ -590,28 +560,9 @@ export class SoundboardSettingTab extends PluginSettingTab {
         });
       });
 
-    externalFolderSetting = new Setting(containerEl)
-      .setName("External sound folder")
-      .setDesc(
-        "Absolute desktop path to the shared audio library. The library reloads when the path changes; use the reload audio list command after changing files outside Obsidian.",
-      )
-      .addText((ti) => {
-        let changed = false;
-        ti.setPlaceholder("D:\\TTRPG Audio")
-          .setValue(this.plugin.settings.externalSoundFolderPath)
-          .onChange((v) => {
-            this.plugin.settings.externalSoundFolderPath = v.trim();
-            changed = true;
-            void this.plugin.saveSettings();
-          });
-        // Scan once the path is complete, not on every keystroke (a partial
-        // path such as "C:\\" would walk a whole disk).
-        ti.inputEl.addEventListener("blur", () => {
-          if (!changed) return;
-          changed = false;
-          this.plugin.requestRescan();
-        });
-      });
+    // The path is checked and the library scanned once, when the field is left
+    // (a partial path such as "C:\\" would walk a whole disk).
+    externalFolderSetting = addField("externalSoundFolderPath");
 
     externalFolderSetting.setDisabled(
       !Platform.isDesktopApp ||
@@ -634,19 +585,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
         this.plugin.settings.soundLibraryLocation !== "external",
     );
 
-    new Setting(containerEl)
-      .setName("Root folder")
-      .setDesc("Only subfolders under this folder are listed as options.")
-      .addText((ti) =>
-        ti
-          .setPlaceholder("Soundbar")
-          .setValue(this.plugin.settings.rootFolder)
-          .onChange((v) => {
-            this.plugin.settings.rootFolder = v.trim();
-            void this.plugin.saveSettings();
-            this.plugin.requestRescan();
-          }),
-      );
+    addField("rootFolder");
 
     new Setting(containerEl)
       .setName("Include files directly in root")
@@ -661,73 +600,15 @@ export class SoundboardSettingTab extends PluginSettingTab {
         }),
       );
 
-    new Setting(containerEl)
-      .setName("Folders (legacy, comma separated)")
-      .setDesc("Used only when the root folder is empty.")
-      .addText((ti) =>
-        ti.setValue(this.plugin.settings.folders.join(", ")).onChange((v) => {
-          this.plugin.settings.folders = v
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean);
-          void this.plugin.saveSettings();
-          this.plugin.requestRescan();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName("Allowed extensions")
-      .setDesc("E.g., mp3, ogg, wav, m4a, flac.")
-      .addText((ti) =>
-        ti
-          .setValue(this.plugin.settings.extensions.join(", "))
-          .onChange((v) => {
-            this.plugin.settings.extensions = v
-              .split(",")
-              .map((s) => s.trim().replace(/^\./, ""))
-              .filter(Boolean);
-            void this.plugin.saveSettings();
-            this.plugin.requestRescan();
-          }),
-      );
+    addField("folders");
+    addField("extensions");
 
     // Playback
     new Setting(containerEl).setName("Playback").setHeading();
 
-    new Setting(containerEl).setName("Fade in (ms)").addText((ti) =>
-      ti
-        .setValue(String(this.plugin.settings.defaultFadeInMs))
-        .onChange((v) => {
-          const n = Number(v);
-          if (!Number.isNaN(n)) this.plugin.settings.defaultFadeInMs = n;
-          void this.plugin.saveSettings();
-        }),
-    );
-
-    new Setting(containerEl).setName("Fade out (ms)").addText((ti) =>
-      ti
-        .setValue(String(this.plugin.settings.defaultFadeOutMs))
-        .onChange((v) => {
-          const n = Number(v);
-          if (!Number.isNaN(n)) this.plugin.settings.defaultFadeOutMs = n;
-          void this.plugin.saveSettings();
-        }),
-    );
-
-    new Setting(containerEl)
-      .setName("Stop all fade out (ms)")
-      .setDesc(
-        "Fade out of the Stop all button, kept short so that it cuts the sounds quickly.",
-      )
-      .addText((ti) =>
-        ti
-          .setValue(String(this.plugin.settings.stopAllFadeOutMs))
-          .onChange((v) => {
-            const n = Number(v);
-            if (!Number.isNaN(n)) this.plugin.settings.stopAllFadeOutMs = n;
-            void this.plugin.saveSettings();
-          }),
-      );
+    addField("defaultFadeInMs");
+    addField("defaultFadeOutMs");
+    addField("stopAllFadeOutMs");
 
     new Setting(containerEl)
       .setName("Allow retrigger overlap")
@@ -895,22 +776,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
     // Thumbnails
     new Setting(containerEl).setName("Thumbnails").setHeading();
 
-    const thumbFolderSetting = new Setting(containerEl)
-      .setName("Thumbnail folder path")
-      .setDesc(
-        "Vault path to the folder containing thumbnails. When enabled, thumbnails are looked up only in this folder (by matching base filename).",
-      )
-      .addText((ti) =>
-        ti
-          .setPlaceholder("Soundbar/_thumbnails")
-          .setValue(this.plugin.settings.thumbnailFolderPath)
-          .onChange((v) => {
-            this.plugin.settings.thumbnailFolderPath = v.trim();
-            void this.plugin.saveSettings();
-            void this.plugin.rescan();
-            this.plugin.refreshViews();
-          }),
-      );
+    const thumbFolderSetting = addField("thumbnailFolderPath");
 
     thumbFolderSetting.setDisabled(
       !this.plugin.settings.thumbnailFolderEnabled,

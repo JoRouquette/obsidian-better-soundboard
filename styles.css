@@ -1449,3 +1449,29 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+/* ===== Settings tab: checked free fields ===== */
+.bsb-field-msg {
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+
+.bsb-field-msg.is-visible {
+  margin-top: var(--size-4-1);
+}
+
+.bsb-help-entry {
+  margin-bottom: var(--size-4-3);
+}
+
+.bsb-help-entry h4 {
+  margin-bottom: var(--size-2-1);
+}
+
+.bsb-help-entry p {
+  margin: var(--size-2-1) 0;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--background-modifier-error);
+}
