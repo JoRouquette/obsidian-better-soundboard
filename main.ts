@@ -17,6 +17,7 @@ import SidebarView, {
 } from "./ui/sidebar/SidebarView";
 import { DockController } from "./ui/sidebar/DockController";
 import { indexLibrary } from "./util/libraryIndex";
+import { applyScenePaths, freeSceneName } from "./util/sceneEdit";
 import {
   SoundboardSettings,
   DEFAULT_SETTINGS,
@@ -1970,6 +1971,55 @@ export default class BetterSoundboardPlugin extends Plugin {
   removeSceneById(id: string): void {
     this.collections.scenes = removeScene(this.collections.scenes, id);
     this.collectionsChanged();
+  }
+
+  // ===== Scenes edited from the page =====
+
+  /** True once the library lists sounds: without it a lost file cannot be told from an unloaded folder. */
+  isSceneLibraryReady(): boolean {
+    return this.libraryFiles.size > 0;
+  }
+
+  /** True when the sidebar can start this sound, which is what a scene needs. */
+  sceneSoundExists(path: string): boolean {
+    return this.libraryFiles.has(path);
+  }
+
+  /** The sounds a scene can hold: the ones the sidebar can start. */
+  getSceneSounds(): LibraryFile[] {
+    return [...this.libraryFiles.values()];
+  }
+
+  /** Why a change to the scenes would not be kept, or null when it would. */
+  getSceneWriteBlocker(): string | null {
+    return this.writeBlocked
+      ? "Your changes are not saved this session: data.json could not be copied first."
+      : null;
+  }
+
+  /**
+   * Gives a scene another list of sounds, in the order they start. The scene
+   * keeps its id, so its command and its place in the sidebar stay. Returns
+   * false, and changes nothing, for an unknown scene, an empty list or a
+   * write that would be lost.
+   */
+  updateScenePaths(id: string, paths: readonly string[]): boolean {
+    if (this.getSceneWriteBlocker() !== null) return false;
+    const next = applyScenePaths(this.collections.scenes, id, paths);
+    if (next === null) return false;
+    if (next === this.collections.scenes) return true;
+    this.collections.scenes = [...next];
+    this.collectionsChanged();
+    return true;
+  }
+
+  /** A new scene made of one sound: the data holds no scene without a sound. */
+  createSceneWith(name: string, firstPath: string): Scene | undefined {
+    if (this.getSceneWriteBlocker() !== null) return undefined;
+    if (!this.libraryFiles.has(firstPath)) return undefined;
+    const named =
+      name.trim() === "" ? freeSceneName(this.collections.scenes) : name;
+    return this.saveScene(named, [firstPath]);
   }
 
   /** The sidebar keeps the rows of its dock here; nothing redraws. */

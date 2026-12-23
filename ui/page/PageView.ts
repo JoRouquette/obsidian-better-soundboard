@@ -3,6 +3,7 @@ import type BetterSoundboardPlugin from "../../main";
 import { parseLibraryMode, type LibraryMode } from "../../util/libraryView";
 import IsolatedPlayer from "./IsolatedPlayer";
 import LibraryPanel from "./LibraryPanel";
+import ScenePanel from "./ScenePanel";
 import {
   PAGE_TABS,
   parsePageTab,
@@ -40,6 +41,8 @@ export default class PageView extends ItemView {
   private headings = new Map<PageTab, HTMLElement>();
   private libraryMode: LibraryMode = "all";
   private libraryPanel: LibraryPanel | undefined;
+  private scenePanel: ScenePanel | undefined;
+  private sceneId: string | undefined;
   private player: IsolatedPlayer | undefined;
 
   constructor(
@@ -62,7 +65,7 @@ export default class PageView extends ItemView {
   }
 
   getState(): Record<string, unknown> {
-    return { tab: this.tab, mode: this.libraryMode };
+    return { tab: this.tab, mode: this.libraryMode, scene: this.sceneId };
   }
 
   async setState(state: unknown): Promise<void> {
@@ -73,6 +76,10 @@ export default class PageView extends ItemView {
     if (raw.mode !== undefined) {
       this.libraryMode = parseLibraryMode(raw.mode);
       this.libraryPanel?.setMode(this.libraryMode);
+    }
+    if (typeof raw.scene === "string" && raw.scene !== "") {
+      this.sceneId = raw.scene;
+      this.scenePanel?.setSelected(this.sceneId);
     }
     this.select(parsePageTab(raw.tab), false);
     await Promise.resolve();
@@ -91,6 +98,7 @@ export default class PageView extends ItemView {
     this.panels.clear();
     this.headings.clear();
     this.libraryPanel = undefined;
+    this.scenePanel = undefined;
     this.player = undefined;
     await Promise.resolve();
   }
@@ -98,6 +106,7 @@ export default class PageView extends ItemView {
   /** Redraws what the plugin data feeds: the library, the favourites, the tags. */
   refresh(): void {
     this.libraryPanel?.refresh();
+    this.scenePanel?.refresh();
   }
 
   /** Puts the focus on the selected tab, for a page opened by the user. */
@@ -180,7 +189,9 @@ export default class PageView extends ItemView {
         this.addChild(this.player);
         // A page that is hidden (another sheet in the pane, another tab) ends the listening.
         const stopWhenHidden = (): void => {
-          if (!this.containerEl.isShown()) this.player?.leave();
+          if (this.containerEl.isShown()) return;
+          this.player?.leave();
+          this.scenePanel?.leave();
         };
         this.registerEvent(
           this.app.workspace.on("active-leaf-change", stopWhenHidden),
@@ -199,6 +210,17 @@ export default class PageView extends ItemView {
           },
         );
         this.addChild(this.libraryPanel);
+      } else if (tab === "scene") {
+        this.scenePanel = new ScenePanel(
+          panel,
+          this.plugin,
+          this.sceneId,
+          (id) => {
+            this.sceneId = id;
+            this.app.workspace.requestSaveLayout();
+          },
+        );
+        this.addChild(this.scenePanel);
       } else {
         panel.createEl("p", { cls: "bsb-pg-hint", text: PANEL_HINTS[tab] });
       }
@@ -213,6 +235,7 @@ export default class PageView extends ItemView {
     this.tab = tab;
     // Listening belongs to the Library tab: leaving it ends the sound.
     if (tab !== "library") this.player?.leave();
+    if (tab !== "scene") this.scenePanel?.leave();
     for (const candidate of PAGE_TABS) {
       const active = candidate === tab;
       const button = this.tabButtons.get(candidate);

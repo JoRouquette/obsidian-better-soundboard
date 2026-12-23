@@ -9,6 +9,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = [
   "ui/page/IsolatedPlayer.ts",
   "ui/page/SoundDetail.ts",
+  "ui/page/ScenePanel.ts",
+  "ui/page/SceneSoundPicker.ts",
   "util/isolatedPlayback.ts",
   "util/soundClassification.ts",
 ];
