@@ -11,6 +11,7 @@ const FILES = [
   "ui/page/SoundDetail.ts",
   "ui/page/ScenePanel.ts",
   "ui/page/SceneSoundPicker.ts",
+  "ui/page/UsagePanel.ts",
   "util/isolatedPlayback.ts",
   "util/soundClassification.ts",
 ];
