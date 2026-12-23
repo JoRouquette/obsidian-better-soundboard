@@ -300,6 +300,9 @@ export default class SidebarView extends ItemView {
           this.mixOpen = open;
           this.app.workspace.requestSaveLayout();
         },
+        onOpenPage: () => {
+          void this.plugin.activatePageView();
+        },
         onToggleSort: () => {
           this.order = this.order === "asc" ? "desc" : "asc";
           this.topBar?.setOrder(this.order);
