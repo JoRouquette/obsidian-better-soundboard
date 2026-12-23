@@ -1,4 +1,7 @@
 import { ItemView, Platform, type WorkspaceLeaf } from "obsidian";
+import type BetterSoundboardPlugin from "../../main";
+import { parseLibraryMode, type LibraryMode } from "../../util/libraryView";
+import LibraryPanel from "./LibraryPanel";
 import {
   PAGE_TABS,
   parsePageTab,
@@ -34,8 +37,13 @@ export default class PageView extends ItemView {
   private tabButtons = new Map<PageTab, HTMLButtonElement>();
   private panels = new Map<PageTab, HTMLElement>();
   private headings = new Map<PageTab, HTMLElement>();
+  private libraryMode: LibraryMode = "all";
+  private libraryPanel: LibraryPanel | undefined;
 
-  constructor(leaf: WorkspaceLeaf) {
+  constructor(
+    leaf: WorkspaceLeaf,
+    private readonly plugin: BetterSoundboardPlugin,
+  ) {
     super(leaf);
   }
 
@@ -52,7 +60,7 @@ export default class PageView extends ItemView {
   }
 
   getState(): Record<string, unknown> {
-    return { tab: this.tab };
+    return { tab: this.tab, mode: this.libraryMode };
   }
 
   async setState(state: unknown): Promise<void> {
@@ -60,6 +68,10 @@ export default class PageView extends ItemView {
       state && typeof state === "object"
         ? (state as Record<string, unknown>)
         : {};
+    if (raw.mode !== undefined) {
+      this.libraryMode = parseLibraryMode(raw.mode);
+      this.libraryPanel?.setMode(this.libraryMode);
+    }
     this.select(parsePageTab(raw.tab), false);
     await Promise.resolve();
   }
@@ -76,7 +88,13 @@ export default class PageView extends ItemView {
     this.tabButtons.clear();
     this.panels.clear();
     this.headings.clear();
+    this.libraryPanel = undefined;
     await Promise.resolve();
+  }
+
+  /** Redraws what the plugin data feeds: the library, the favourites, the tags. */
+  refresh(): void {
+    this.libraryPanel?.refresh();
   }
 
   /** Puts the focus on the selected tab, for a page opened by the user. */
@@ -145,8 +163,8 @@ export default class PageView extends ItemView {
           role: "tabpanel",
           id: `${this.idPrefix}-panel-${tab}`,
           "aria-labelledby": `${this.idPrefix}-tab-${tab}`,
-          // No control inside yet: the panel itself must be reachable with Tab.
-          tabindex: "0",
+          // A panel without control must be reachable with Tab itself.
+          ...(tab === "library" ? {} : { tabindex: "0" }),
         },
       });
       const heading = panel.createEl("h2", {
@@ -154,7 +172,20 @@ export default class PageView extends ItemView {
         text: TAB_LABELS[tab],
         attr: { tabindex: "-1" },
       });
-      panel.createEl("p", { cls: "bsb-pg-hint", text: PANEL_HINTS[tab] });
+      if (tab === "library") {
+        this.libraryPanel = new LibraryPanel(
+          panel,
+          this.plugin,
+          this.libraryMode,
+          (mode) => {
+            this.libraryMode = mode;
+            this.app.workspace.requestSaveLayout();
+          },
+        );
+        this.addChild(this.libraryPanel);
+      } else {
+        panel.createEl("p", { cls: "bsb-pg-hint", text: PANEL_HINTS[tab] });
+      }
       this.panels.set(tab, panel);
       this.headings.set(tab, heading);
     }
