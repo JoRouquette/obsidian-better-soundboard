@@ -1334,3 +1334,118 @@
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
+/* ===== Page: Usage settings tab ===== */
+
+.bsb-pg-usage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-6);
+  max-width: 48em;
+}
+
+.bsb-pg-usage-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+}
+
+.bsb-pg-usage-section h3 {
+  margin: 0;
+}
+
+.bsb-pg-usage-section [hidden] {
+  display: none;
+}
+
+.bsb-pg-usage-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bsb-pg-usage-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2) var(--size-4-3);
+  padding: var(--size-4-2) var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.bsb-pg-usage-row.is-confirming {
+  border-color: var(--background-modifier-error);
+}
+
+.bsb-pg-usage-name {
+  flex: 1 1 10em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bsb-pg-usage-row input[type="text"] {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.bsb-pg-usage-volume {
+  display: flex;
+  flex: 1 1 10em;
+  align-items: center;
+  gap: var(--size-4-2);
+  min-width: 0;
+}
+
+.bsb-pg-usage-volume input[type="range"] {
+  flex: 1 1 6em;
+  width: auto;
+  min-width: 0;
+}
+
+.bsb-pg-usage-percent {
+  min-width: 3.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bsb-pg-usage-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+  width: 100%;
+}
+
+.bsb-pg-usage-confirm p {
+  flex: 1 1 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.bsb-pg-usage-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--size-4-3);
+}
+
+.bsb-pg-usage-add .bsb-pg-lib-field {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.bsb-pg-usage-add input[type="text"] {
+  min-width: 0;
+  width: 100%;
+}
+
+.bsb-pg-usage-section .bsb-pg-scene-error:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

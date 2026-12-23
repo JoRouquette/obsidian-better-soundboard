@@ -4,6 +4,7 @@ import { parseLibraryMode, type LibraryMode } from "../../util/libraryView";
 import IsolatedPlayer from "./IsolatedPlayer";
 import LibraryPanel from "./LibraryPanel";
 import ScenePanel from "./ScenePanel";
+import UsagePanel from "./UsagePanel";
 import {
   PAGE_TABS,
   parsePageTab,
@@ -17,14 +18,6 @@ const TAB_LABELS: Record<PageTab, string> = {
   library: "Library",
   scene: "Scene",
   settings: "Usage settings",
-};
-
-/** What each panel is for. The content comes with the next releases of the page. */
-const PANEL_HINTS: Record<PageTab, string> = {
-  library:
-    "Browse the sounds, filter them by tag, listen to one and mark favorites.",
-  scene: "Compose a scene from your sounds and set their order.",
-  settings: "Set the tags, the scenes and the volume of each band.",
 };
 
 let nextInstance = 0;
@@ -42,6 +35,7 @@ export default class PageView extends ItemView {
   private libraryMode: LibraryMode = "all";
   private libraryPanel: LibraryPanel | undefined;
   private scenePanel: ScenePanel | undefined;
+  private usagePanel: UsagePanel | undefined;
   private sceneId: string | undefined;
   private player: IsolatedPlayer | undefined;
 
@@ -99,14 +93,20 @@ export default class PageView extends ItemView {
     this.headings.clear();
     this.libraryPanel = undefined;
     this.scenePanel = undefined;
+    this.usagePanel = undefined;
     this.player = undefined;
     await Promise.resolve();
   }
 
   /** Redraws what the plugin data feeds: the library, the favourites, the tags. */
+  refreshVolumes(): void {
+    this.usagePanel?.syncVolumes();
+  }
+
   refresh(): void {
     this.libraryPanel?.refresh();
     this.scenePanel?.refresh();
+    this.usagePanel?.refresh();
   }
 
   /** Puts the focus on the selected tab, for a page opened by the user. */
@@ -222,7 +222,8 @@ export default class PageView extends ItemView {
         );
         this.addChild(this.scenePanel);
       } else {
-        panel.createEl("p", { cls: "bsb-pg-hint", text: PANEL_HINTS[tab] });
+        this.usagePanel = new UsagePanel(panel, this.plugin);
+        this.addChild(this.usagePanel);
       }
       this.panels.set(tab, panel);
       this.headings.set(tab, heading);

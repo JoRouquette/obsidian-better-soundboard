@@ -18,6 +18,7 @@ import SidebarView, {
 import { DockController } from "./ui/sidebar/DockController";
 import { indexLibrary } from "./util/libraryIndex";
 import { applyScenePaths, freeSceneName } from "./util/sceneEdit";
+import { bandUsageCount, tagUsageCount } from "./util/usageSettings";
 import {
   SoundboardSettings,
   DEFAULT_SETTINGS,
@@ -1885,6 +1886,15 @@ export default class BetterSoundboardPlugin extends Plugin {
       ),
     );
     this.requestSave();
+    this.refreshPageVolumes();
+  }
+
+  /** The setup page puts its volume sliders in line, without drawing a list again. */
+  private refreshPageVolumes(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_PAGE)) {
+      const view = leaf.view;
+      if (view instanceof PageView) view.refreshVolumes();
+    }
   }
 
   /** The track a playlist is playing now: it follows the volume of its playlist, never a band. */
@@ -1990,11 +2000,25 @@ export default class BetterSoundboardPlugin extends Plugin {
     return [...this.libraryFiles.values()];
   }
 
-  /** Why a change to the scenes would not be kept, or null when it would. */
-  getSceneWriteBlocker(): string | null {
+  /** Why a change to the scenes, tags or bands would not be kept, or null when it would. */
+  getWriteBlocker(): string | null {
     return this.writeBlocked
       ? "Your changes are not saved this session: data.json could not be copied first."
       : null;
+  }
+
+  getSceneWriteBlocker(): string | null {
+    return this.getWriteBlocker();
+  }
+
+  /** How many sounds carry a sort tag. Read only, for the confirmation before a deletion. */
+  getTagUsage(tagId: string): number {
+    return tagUsageCount(this.soundPrefs, tagId);
+  }
+
+  /** How many sounds play with a band of the user instead of their default band. */
+  getBandUsage(bandId: string): number {
+    return bandUsageCount(this.soundPrefs, bandId);
   }
 
   /**
