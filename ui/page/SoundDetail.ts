@@ -17,6 +17,8 @@ interface DetailElements {
   name: HTMLElement;
   path: HTMLElement;
   favorite: HTMLButtonElement;
+  rename: HTMLButtonElement;
+  renameHint: HTMLElement;
   listen: HTMLButtonElement;
   volume: HTMLInputElement;
   listenStatus: HTMLElement;
@@ -45,6 +47,7 @@ export default class SoundDetail extends Component {
     private readonly host: HTMLElement,
     private readonly plugin: BetterSoundboardPlugin,
     private readonly player: IsolatedPlayer,
+    private readonly onRename: (file: TreeFile) => void,
   ) {
     super();
   }
@@ -58,6 +61,13 @@ export default class SoundDetail extends Component {
       text: "Favorite",
       attr: { type: "button", "aria-pressed": "false" },
     });
+
+    const rename = host.createEl("button", {
+      cls: "bsb-pg-lib-renamebtn",
+      text: "Rename",
+      attr: { type: "button" },
+    });
+    const renameHint = host.createEl("p", { cls: "bsb-pg-lib-hint" });
 
     const listenBox = host.createDiv({ cls: "bsb-pg-lib-listen" });
     const listen = listenBox.createEl("button", {
@@ -104,6 +114,8 @@ export default class SoundDetail extends Component {
       name,
       path,
       favorite,
+      rename,
+      renameHint,
       listen,
       volume,
       listenStatus,
@@ -118,6 +130,9 @@ export default class SoundDetail extends Component {
 
     this.registerDomEvent(favorite, "click", () => {
       if (this.file) this.plugin.toggleFavoritePath(this.file.path);
+    });
+    this.registerDomEvent(rename, "click", () => {
+      if (this.file) this.onRename(this.file);
     });
     this.registerDomEvent(listen, "click", () => {
       if (!this.file) return;
@@ -167,6 +182,12 @@ export default class SoundDetail extends Component {
     els.favorite.setAttr("aria-pressed", String(favorite));
     els.favorite.toggleClass("is-active", favorite);
     els.listen.setAttr("aria-label", `Listen to ${file.name}`);
+    els.rename.setAttr("aria-label", `Rename ${file.name}`);
+    const blocker = this.plugin.getRenameBlocker(file.path);
+    els.rename.hidden = blocker !== null;
+    els.renameHint.hidden = blocker === null;
+    if (els.renameHint.textContent !== (blocker ?? ""))
+      els.renameHint.setText(blocker ?? "");
     this.renderTags(file.path);
     this.renderBands(file.path);
     this.renderListening(this.player.getState());

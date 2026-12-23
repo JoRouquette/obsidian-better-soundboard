@@ -10,6 +10,7 @@ import {
 } from "../../util/libraryView";
 import { focusTarget, navigate, type NavAction } from "../../util/treeNav";
 import type IsolatedPlayer from "./IsolatedPlayer";
+import RenameSound from "./RenameSound";
 import SoundDetail from "./SoundDetail";
 
 const MODE_LABELS: Record<LibraryMode, string> = {
@@ -65,6 +66,11 @@ export default class LibraryPanel extends Component {
   private tagSignature = "";
   private rendering = false;
   private soundDetail: SoundDetail | undefined;
+  private renamePanel: RenameSound | undefined;
+  /** A renamed sound: kept selected until the library lists it under its new path. */
+  private pending: { from: string; to: string } | undefined;
+  /** A row that gets the focus as soon as the library lists it. */
+  private focusOnList: string | undefined;
   private els: PanelElements | undefined;
 
   constructor(
@@ -110,6 +116,7 @@ export default class LibraryPanel extends Component {
       cls: "bsb-pg-lib-status",
       attr: { role: "status" },
     });
+    const renameHost = root.createDiv({ cls: "bsb-pg-lib-renamehost" });
     const body = root.createDiv({ cls: "bsb-pg-lib-body" });
     const list = body.createDiv({ cls: "bsb-pg-lib-list" });
     const empty = list.createEl("p", { cls: "bsb-pg-lib-empty" });
@@ -138,8 +145,23 @@ export default class LibraryPanel extends Component {
       detailEmpty,
       detail,
     };
-    this.soundDetail = new SoundDetail(detail, this.plugin, this.player);
+    this.soundDetail = new SoundDetail(
+      detail,
+      this.plugin,
+      this.player,
+      (file) => this.renamePanel?.open(file),
+    );
     this.addChild(this.soundDetail);
+    this.renamePanel = new RenameSound(renameHost, this.plugin, this.player, {
+      renamed: (from, to) => {
+        this.pending = { from, to };
+        // The user may have picked another sound while the rename ran.
+        if (this.selected === from) this.selected = to;
+        this.refresh();
+      },
+      closed: (path) => this.focusRow(path),
+    });
+    this.addChild(this.renamePanel);
 
     this.registerDomEvent(search, "input", () => {
       this.query = search.value;
@@ -161,14 +183,29 @@ export default class LibraryPanel extends Component {
       if (row.dataset.kind === "folder") this.toggleFolder(rowPath);
       else row.focus();
     });
+    // Any other place the user goes to ends a focus that was waiting for a row.
+    this.registerDomEvent(root, "focusin", () => {
+      if (!this.rendering) this.focusOnList = undefined;
+    });
     this.registerDomEvent(tree, "focusin", (event: FocusEvent) => {
       const rowPath = rowOf(event.target)?.dataset.path;
-      if (rowPath !== undefined && !this.rendering) this.onRowFocused(rowPath);
+      if (this.rendering) return;
+      this.focusOnList = undefined;
+      if (rowPath !== undefined) this.onRowFocused(rowPath);
     });
     this.registerDomEvent(tree, "keydown", (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
         return;
       const rowPath = rowOf(event.target)?.dataset.path;
+      if (event.key === "F2") {
+        const file =
+          rowPath === undefined ? undefined : this.known.get(rowPath);
+        if (file) {
+          event.preventDefault();
+          this.renamePanel?.open(file);
+        }
+        return;
+      }
       const key = event.key === " " ? "Enter" : event.key;
       const action = navigate(
         this.shown.rows.map((row) => ({
@@ -197,9 +234,25 @@ export default class LibraryPanel extends Component {
         file,
       ]),
     );
+    if (this.pending && this.known.has(this.pending.to))
+      this.pending = undefined;
     this.renderTagFilter();
     this.renderTree();
     this.renderDetail();
+    if (this.focusOnList !== undefined && this.known.has(this.focusOnList)) {
+      this.focusOnList = undefined;
+    }
+  }
+
+  /** Puts the focus on a row now, or as soon as the library lists it. */
+  private focusRow(path: string): void {
+    const row = this.rowElement(path);
+    if (row) {
+      this.focusOnList = undefined;
+      row.focus();
+    } else {
+      this.focusOnList = path;
+    }
   }
 
   /** Sets the mode from saved state, without telling the view. */
@@ -369,6 +422,13 @@ export default class LibraryPanel extends Component {
         }
       }
     }
+    if (this.focusOnList !== undefined) {
+      const target = this.rowElement(this.focusOnList);
+      if (target) {
+        this.focusOnList = undefined;
+        target.focus();
+      }
+    }
     this.renderStatus();
   }
 
@@ -414,7 +474,9 @@ export default class LibraryPanel extends Component {
     if (!els) return;
     const file =
       this.selected === undefined ? undefined : this.known.get(this.selected);
-    if (!file) this.selected = undefined;
+    if (!file && !(this.pending && this.selected === this.pending.to)) {
+      this.selected = undefined;
+    }
     els.detail.hidden = !file;
     els.detailEmpty.hidden = !!file;
     this.soundDetail?.show(file);
