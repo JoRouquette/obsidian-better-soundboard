@@ -1,7 +1,9 @@
-import { Component } from "obsidian";
+import { Component, Menu } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
 import type { TreeFile } from "../../util/libraryTree";
+import { sceneOf } from "../../util/collections";
 import { isActive, type PlaybackState } from "../../util/isolatedPlayback";
+import { addPath } from "../../util/sceneEdit";
 import {
   bandOptions,
   classificationHelp,
@@ -19,6 +21,9 @@ interface DetailElements {
   favorite: HTMLButtonElement;
   rename: HTMLButtonElement;
   renameHint: HTMLElement;
+  scene: HTMLButtonElement;
+  sceneHint: HTMLElement;
+  sceneStatus: HTMLElement;
   listen: HTMLButtonElement;
   volume: HTMLInputElement;
   listenStatus: HTMLElement;
@@ -69,6 +74,17 @@ export default class SoundDetail extends Component {
     });
     const renameHint = host.createEl("p", { cls: "bsb-pg-lib-hint" });
 
+    const scene = host.createEl("button", {
+      cls: "bsb-pg-lib-scenebtn",
+      text: "Add to scene…",
+      attr: { type: "button", "aria-haspopup": "menu" },
+    });
+    const sceneHint = host.createEl("p", { cls: "bsb-pg-lib-hint" });
+    const sceneStatus = host.createDiv({
+      cls: "bsb-pg-lib-scenestatus",
+      attr: { role: "status" },
+    });
+
     const listenBox = host.createDiv({ cls: "bsb-pg-lib-listen" });
     const listen = listenBox.createEl("button", {
       cls: "bsb-pg-lib-listenbtn",
@@ -116,6 +132,9 @@ export default class SoundDetail extends Component {
       favorite,
       rename,
       renameHint,
+      scene,
+      sceneHint,
+      sceneStatus,
       listen,
       volume,
       listenStatus,
@@ -134,6 +153,7 @@ export default class SoundDetail extends Component {
     this.registerDomEvent(rename, "click", () => {
       if (this.file) this.onRename(this.file);
     });
+    this.registerDomEvent(scene, "click", () => this.openSceneMenu());
     this.registerDomEvent(listen, "click", () => {
       if (!this.file) return;
       if (isActive(this.player.getState())) this.player.stop();
@@ -165,7 +185,10 @@ export default class SoundDetail extends Component {
 
   /** Shows a sound, or nothing: the player follows the selection. */
   show(file: TreeFile | undefined): void {
-    if (file?.path !== this.file?.path) this.wasActive = false;
+    if (file?.path !== this.file?.path) {
+      this.wasActive = false;
+      this.els?.sceneStatus.setText("");
+    }
     this.file = file;
     this.player.select(file?.path);
     this.render();
@@ -188,11 +211,76 @@ export default class SoundDetail extends Component {
     els.renameHint.hidden = blocker === null;
     if (els.renameHint.textContent !== (blocker ?? ""))
       els.renameHint.setText(blocker ?? "");
+    const inScenes = this.plugin.sceneSoundExists(file.path);
+    els.scene.hidden = !inScenes;
+    els.scene.setAttr("aria-label", `Add to scene… (${file.name})`);
+    els.sceneHint.hidden = inScenes;
+    const sceneHint = this.plugin.isSceneLibraryReady()
+      ? "This sound cannot join a scene: a scene only holds sounds from a folder of the library."
+      : "Library not loaded: scenes cannot be edited yet.";
+    if (els.sceneHint.textContent !== sceneHint)
+      els.sceneHint.setText(sceneHint);
     this.renderTags(file.path);
     this.renderBands(file.path);
     this.renderListening(this.player.getState());
   }
 
+  private openSceneMenu(): void {
+    const els = this.els;
+    const file = this.file;
+    if (!els || !file) return;
+    const scenes = this.plugin.getCollections().scenes;
+    const menu = new Menu();
+    for (const scene of scenes) {
+      const has = scene.paths.includes(file.path);
+      menu.addItem((item) =>
+        item
+          .setTitle(scene.name)
+          .setChecked(has)
+          .setDisabled(has)
+          .onClick(() => this.addToScene(scene.id, file)),
+      );
+    }
+    if (scenes.length > 0) menu.addSeparator();
+    menu.addItem((item) =>
+      item.setTitle("New scene").onClick(() => this.addToNewScene(file)),
+    );
+    const rect = els.scene.getBoundingClientRect();
+    menu.showAtPosition(
+      { x: rect.left, y: rect.bottom },
+      els.scene.ownerDocument,
+    );
+  }
+
+  private addToScene(id: string, file: TreeFile): void {
+    const blocker = this.plugin.getSceneWriteBlocker();
+    const scene = sceneOf(this.plugin.getCollections().scenes, id);
+    if (blocker !== null) {
+      this.say(blocker);
+    } else if (!scene) {
+      this.say("That scene no longer exists.");
+    } else if (
+      this.plugin.updateScenePaths(id, addPath(scene.paths, file.path))
+    ) {
+      this.say(`${file.name} added to ${scene.name}.`);
+    } else {
+      this.say("The sound could not be added to the scene.");
+    }
+  }
+
+  private addToNewScene(file: TreeFile): void {
+    const created = this.plugin.createSceneWith("", file.path);
+    this.say(
+      created
+        ? `${file.name} added to the new scene ${created.name}. Rename it in the Scene tab.`
+        : (this.plugin.getSceneWriteBlocker() ??
+            "The scene could not be created."),
+    );
+  }
+
+  private say(text: string): void {
+    this.els?.sceneStatus.setText(text);
+  }
   private createSelect(host: HTMLElement, label: string): HTMLSelectElement {
     const wrap = host.createEl("label", { cls: "bsb-pg-lib-field" });
     wrap.createSpan({ text: label });
