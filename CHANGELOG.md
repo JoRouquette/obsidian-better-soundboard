@@ -1,3 +1,15 @@
+## [4.1.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.0.0...4.1.0) (2026-12-23)
+
+### Features
+
+* **page:** ajoute la coquille de la page de configuration ([e800f1a](https://github.com/JoRouquette/obsidian-better-soundboard/commit/e800f1a8860bdf5aa3bce5748eef7ac987daefbc))
+* **page:** composer les scènes depuis la page ([df30bca](https://github.com/JoRouquette/obsidian-better-soundboard/commit/df30bcafa23ee5638a531a3bd6e66043b3ca019a))
+* **page:** écouter et classer un son depuis la page ([12372a5](https://github.com/JoRouquette/obsidian-better-soundboard/commit/12372a57e115bb4c02bad9a103a2067116a83316))
+* **page:** panneau Bibliothèque de la page de configuration ([76c69de](https://github.com/JoRouquette/obsidian-better-soundboard/commit/76c69deb09eb9ff80c51870dbee34f4b32d2f5bf))
+* **page:** régler les tags et les bandes depuis la page ([2179f07](https://github.com/JoRouquette/obsidian-better-soundboard/commit/2179f0785a1dd0968255420ed288d67fdf7e19c3))
+* **page:** renommer un son depuis la page ([b05132e](https://github.com/JoRouquette/obsidian-better-soundboard/commit/b05132e66efbf9fcef463871cf17f2b5821dcbd9))
+* **page:** valider les champs libres des réglages du plugin ([da3646c](https://github.com/JoRouquette/obsidian-better-soundboard/commit/da3646c87ac365c11fa0ee8b10b723d7c4651aea))
+
 ## [4.0.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/3.1.3...4.0.0) (2026-12-22)
 
 ### ⚠ BREAKING CHANGES
