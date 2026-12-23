@@ -11,6 +11,7 @@ import {
 } from "obsidian";
 import { AudioEngine } from "./audio/AudioEngine";
 import { ICON_SVGS } from "./util/iconSvg";
+import PageView, { VIEW_TYPE_BSB_PAGE } from "./ui/page/PageView";
 import SidebarView, {
   VIEW_TYPE_BSB_SOUNDBOARD,
 } from "./ui/sidebar/SidebarView";
@@ -415,6 +416,12 @@ export default class BetterSoundboardPlugin extends Plugin {
       (leaf: WorkspaceLeaf) => new SidebarView(leaf, this),
     );
 
+    // The setup page is registered everywhere so that a synced layout never shows an unknown view.
+    this.registerView(
+      VIEW_TYPE_BSB_PAGE,
+      (leaf: WorkspaceLeaf) => new PageView(leaf),
+    );
+
     // The Now Playing view no longer exists: close the tabs saved in earlier workspaces.
     this.app.workspace.onLayoutReady(() => {
       this.app.workspace.detachLeavesOfType("bsb-nowplaying");
@@ -430,6 +437,16 @@ export default class BetterSoundboardPlugin extends Plugin {
       name: "Open soundboard view",
       callback: () => {
         void this.activateView();
+      },
+    });
+
+    this.addCommand({
+      id: "open-setup-page",
+      name: "Open setup page",
+      checkCallback: (checking: boolean) => {
+        if (!Platform.isDesktop) return false;
+        if (!checking) void this.activatePageView();
+        return true;
       },
     });
 
@@ -876,6 +893,37 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   // ===== View activation / library wiring =====
+
+  /** Opens the setup page in a main tab, or shows the one that is already open. Desktop only. */
+  activatePageView(): Promise<void> {
+    if (!Platform.isDesktop) return Promise.resolve();
+    // Two quick requests share one opening, so the page never opens twice.
+    this.pageOpening ??= this.openPageView().finally(() => {
+      this.pageOpening = null;
+    });
+    return this.pageOpening;
+  }
+
+  private pageOpening: Promise<void> | null = null;
+
+  private async openPageView(): Promise<void> {
+    const { workspace } = this.app;
+    let leaf: WorkspaceLeaf | null =
+      workspace.getLeavesOfType(VIEW_TYPE_BSB_PAGE)[0] ?? null;
+    try {
+      if (!leaf) {
+        leaf = workspace.getLeaf("tab");
+        await leaf.setViewState({ type: VIEW_TYPE_BSB_PAGE, active: true });
+      }
+      await workspace.revealLeaf(leaf);
+      const view = leaf.view;
+      if (view instanceof PageView) view.focusActiveTab();
+    } catch (error) {
+      console.error("Better Soundboard: the setup page did not open", error);
+      if (leaf && leaf.view.getViewType() !== VIEW_TYPE_BSB_PAGE) leaf.detach();
+      new Notice("The setup page could not be opened.");
+    }
+  }
 
   async activateView() {
     await this.activateSoundboardView();

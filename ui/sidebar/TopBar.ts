@@ -1,4 +1,4 @@
-import { setIcon } from "obsidian";
+import { Platform, setIcon } from "obsidian";
 import type { PauseAction } from "../../util/globalControls";
 import type { SortOrder } from "../../util/libraryTree";
 
@@ -12,6 +12,8 @@ export interface TopBarHandlers {
   onMasterChange(volume: number): void;
   onQueryChange(query: string): void;
   onToggleSort(): void;
+  /** The button that opens the setup page, on the desktop only. */
+  onOpenPage(): void;
   /** A slider of the Mix band: the volume of a band (the id of a default band is its type). */
   onMixVolume(bandId: string, volume: number): void;
   onMixToggle(open: boolean): void;
@@ -145,6 +147,20 @@ export class TopBar {
     });
     this.sortBtn.onclick = () => handlers.onToggleSort();
     this.setOrder(init.order);
+
+    // The setup page needs room and a mouse or a keyboard: it does not exist on mobile.
+    if (Platform.isDesktop) {
+      const pageBtn = searchRow.createEl("button", {
+        cls: "bsb-sb-btn bsb-sb-page",
+        attr: {
+          type: "button",
+          "aria-label": "Open the setup page",
+          title: "Open the setup page",
+        },
+      });
+      setIcon(pageBtn, "sliders-horizontal");
+      pageBtn.onclick = () => handlers.onOpenPage();
+    }
   }
 
   /** Opens or folds the Mix band, for a layout restored after the bar was built. */
