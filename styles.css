@@ -950,6 +950,85 @@
   color: var(--text-muted);
 }
 
+.bsb-pg-lib-renamebtn {
+  align-self: flex-start;
+}
+
+.bsb-pg-lib-renamebtn[hidden],
+.bsb-pg-lib-renamehost:empty {
+  display: none;
+}
+
+.bsb-pg-rename {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  padding: var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.bsb-pg-rename[hidden],
+.bsb-pg-rename [hidden] {
+  display: none;
+}
+
+.bsb-pg-rename-title {
+  margin: 0;
+  font-size: var(--font-ui-medium);
+  overflow-wrap: anywhere;
+}
+
+.bsb-pg-rename-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--size-4-2);
+}
+
+.bsb-pg-rename-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-1);
+}
+
+.bsb-pg-rename-row input {
+  min-width: 0;
+  width: 16em;
+  max-width: 100%;
+  flex: 1 1 auto;
+}
+
+.bsb-pg-rename-ext {
+  color: var(--text-muted);
+}
+
+.bsb-pg-rename-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.bsb-pg-rename-error {
+  color: var(--text-error);
+}
+
+.bsb-pg-rename-error:empty,
+.bsb-pg-rename-status:empty {
+  display: none;
+}
+
+.bsb-pg-rename-status p,
+.bsb-pg-rename-confirm p {
+  margin: 0 0 var(--size-4-1);
+  overflow-wrap: anywhere;
+}
+
+.bsb-pg-rename-dismiss {
+  align-self: flex-start;
+}
 .bsb-pg-lib-row {
   display: flex;
   align-items: center;

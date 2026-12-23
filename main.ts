@@ -23,6 +23,17 @@ import {
   SoundboardSettingTab,
 } from "./settings";
 import { LibraryModel, PlaylistInfo, buildLibrary } from "./util/fileDiscovery";
+import type { PlaybackState } from "./util/isolatedPlayback";
+import {
+  findNotesLinking,
+  isSoundBusy,
+  renameSound,
+  updateNotes,
+  type NameContext,
+  type NoteAccess,
+  type NoteHit,
+  type RenameOutcome,
+} from "./util/renameSound";
 import { QuickPlayModal, QuickPlayItem } from "./ui/QuickPlayModal";
 import {
   deleteExternalFile,
@@ -299,6 +310,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     {
       delayMs: 2000,
       onError: (err) => {
+        this.lastWriteFailed = true;
         console.error("Better Soundboard: could not save data.json:", err);
         this.noticeOnce(
           "save-error",
@@ -307,6 +319,8 @@ export default class BetterSoundboardPlugin extends Plugin {
       },
     },
   );
+  /** True when the last write of data.json failed; a later successful write clears it. */
+  private lastWriteFailed = false;
   /** Version of the data.json layout (never lowered below what the file had). */
   private schemaVersion = SCHEMA_VERSION;
   /** Top-level keys of data.json written by another version, written back untouched. */
@@ -1382,6 +1396,7 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   private async persistNow(): Promise<void> {
     if (this.writeBlocked) {
+      this.lastWriteFailed = true;
       this.noticeOnce(
         "write-blocked",
         "Better Soundboard: your changes are not saved this session, data.json could not be copied first.",
@@ -1398,6 +1413,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       collections: this.collections,
     };
     await this.saveData(data);
+    this.lastWriteFailed = false;
   }
 
   private getAllAudioFilesInLibrary(): LibraryFile[] {
@@ -1425,6 +1441,119 @@ export default class BetterSoundboardPlugin extends Plugin {
    */
   getAllAudioFiles(): LibraryFile[] {
     return this.getAllAudioFilesInLibrary();
+  }
+  // ===== Rename a sound from the page =====
+
+  /** Why the sound cannot be renamed from the page, or null when it can. */
+  getRenameBlocker(path: string): string | null {
+    if (this.settings.soundLibraryLocation !== "vault") {
+      return "Renaming is only available when the sound folder is inside the vault.";
+    }
+    return this.app.vault.getAbstractFileByPath(path) instanceof TFile
+      ? null
+      : "This file is not in the vault, so it cannot be renamed here.";
+  }
+
+  /** What the name rules need to know about the file and its folder; null when it cannot be renamed. */
+  getRenameContext(path: string): NameContext | null {
+    if (this.getRenameBlocker(path) !== null) return null;
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile)) return null;
+    const parent = file.parent;
+    return {
+      currentName: file.name,
+      folderPath: parent && parent.path !== "/" ? parent.path : "",
+      siblingNames: (parent?.children ?? []).map((child) => child.name),
+      audioExtensions: this.settings.extensions ?? [],
+    };
+  }
+
+  /**
+   * Renames through Obsidian. The vault then fires its rename event, which
+   * moves the preferences, the collections and the dock (migrateRenamedPath).
+   * The engine and the dock are only read.
+   */
+  renameSoundFile(
+    path: string,
+    newPath: string,
+    isolated: PlaybackState,
+  ): Promise<RenameOutcome> {
+    return renameSound(
+      {
+        isBusy: (target) =>
+          isSoundBusy(
+            target,
+            this.engine,
+            this.dockController.entries,
+            isolated,
+          ),
+        renameFile: async (from, to) => {
+          const file = this.app.vault.getAbstractFileByPath(from);
+          if (!(file instanceof TFile)) {
+            throw new Error("The file is no longer in the vault.");
+          }
+          await this.app.fileManager.renameFile(file, to);
+        },
+        playlistsCiting: (target) => this.playlistsCitingPath(target),
+        persist: async () => {
+          await this.saveSettings();
+          return !this.lastWriteFailed;
+        },
+        movedAnyway: (from, to) =>
+          this.app.vault.getAbstractFileByPath(from) === null &&
+          this.app.vault.getAbstractFileByPath(to) instanceof TFile,
+      },
+      path,
+      newPath,
+    );
+  }
+
+  /** Names of the JSON playlists whose tracks include the sound. */
+  private playlistsCitingPath(path: string): string[] {
+    const names: string[] = [];
+    for (const content of Object.values(this.library.byFolder)) {
+      for (const playlist of content.playlists) {
+        if (
+          playlist.kind === "json" &&
+          playlist.tracks.some((track) => track.path === path)
+        ) {
+          names.push(playlist.name);
+        }
+      }
+    }
+    return names;
+  }
+
+  private noteAccess(): NoteAccess {
+    const vault = this.app.vault;
+    const noteAt = (path: string): TFile => {
+      const file = vault.getAbstractFileByPath(path);
+      if (!(file instanceof TFile)) throw new Error("The note is gone.");
+      return file;
+    };
+    return {
+      notePaths: () => vault.getMarkdownFiles().map((file) => file.path),
+      read: (path) => vault.cachedRead(noteAt(path)),
+      process: async (path, change) => {
+        await vault.process(noteAt(path), change);
+      },
+    };
+  }
+
+  /** Notes of the vault that hold a button of the sound. */
+  findNotesLinkingSound(
+    path: string,
+  ): Promise<{ hits: NoteHit[]; unreadable: number }> {
+    return findNotesLinking(this.noteAccess(), path);
+  }
+
+  /** Points the buttons of the confirmed notes to the new path, one note at a time. */
+  updateSoundNoteLinks(
+    hits: readonly NoteHit[],
+    oldPath: string,
+    newPath: string,
+  ): Promise<{ updated: number; failed: string[] }> {
+    return updateNotes(this.noteAccess(), hits, oldPath, newPath);
   }
 
   /**
