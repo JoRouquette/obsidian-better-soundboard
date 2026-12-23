@@ -9,6 +9,8 @@ import {
   type LibraryView,
 } from "../../util/libraryView";
 import { focusTarget, navigate, type NavAction } from "../../util/treeNav";
+import type IsolatedPlayer from "./IsolatedPlayer";
+import SoundDetail from "./SoundDetail";
 
 const MODE_LABELS: Record<LibraryMode, string> = {
   all: "All sounds",
@@ -35,10 +37,6 @@ interface PanelElements {
   tree: HTMLElement;
   detailEmpty: HTMLElement;
   detail: HTMLElement;
-  name: HTMLElement;
-  path: HTMLElement;
-  tagText: HTMLElement;
-  favorite: HTMLButtonElement;
 }
 
 /** The row an event came from, found by the path it carries. */
@@ -66,11 +64,13 @@ export default class LibraryPanel extends Component {
   };
   private tagSignature = "";
   private rendering = false;
+  private soundDetail: SoundDetail | undefined;
   private els: PanelElements | undefined;
 
   constructor(
     private readonly host: HTMLElement,
     private readonly plugin: BetterSoundboardPlugin,
+    private readonly player: IsolatedPlayer,
     private mode: LibraryMode,
     private readonly onModeChange: (mode: LibraryMode) => void,
   ) {
@@ -127,14 +127,6 @@ export default class LibraryPanel extends Component {
       text: "Select a sound to see its details.",
     });
     const detail = aside.createDiv();
-    const name = detail.createEl("h3", { cls: "bsb-pg-lib-name" });
-    const path = detail.createEl("p", { cls: "bsb-pg-lib-path" });
-    const tagText = detail.createEl("p", { cls: "bsb-pg-lib-tagtext" });
-    const favorite = detail.createEl("button", {
-      cls: "bsb-pg-lib-favorite",
-      text: "Favorite",
-      attr: { type: "button", "aria-pressed": "false" },
-    });
 
     this.els = {
       search,
@@ -145,11 +137,9 @@ export default class LibraryPanel extends Component {
       tree,
       detailEmpty,
       detail,
-      name,
-      path,
-      tagText,
-      favorite,
     };
+    this.soundDetail = new SoundDetail(detail, this.plugin, this.player);
+    this.addChild(this.soundDetail);
 
     this.registerDomEvent(search, "input", () => {
       this.query = search.value;
@@ -193,10 +183,6 @@ export default class LibraryPanel extends Component {
       if (NAV_KEYS.has(key)) event.preventDefault();
       if (!action) return;
       this.apply(action);
-    });
-    this.registerDomEvent(favorite, "click", () => {
-      if (this.selected !== undefined)
-        this.plugin.toggleFavoritePath(this.selected);
     });
 
     this.refresh();
@@ -431,19 +417,6 @@ export default class LibraryPanel extends Component {
     if (!file) this.selected = undefined;
     els.detail.hidden = !file;
     els.detailEmpty.hidden = !!file;
-    if (!file) return;
-    const tags = this.plugin.getSoundTags();
-    const names = this.plugin
-      .getTagIdsForPath(file.path)
-      .map((id) => tags.find((tag) => tag.id === id)?.name)
-      .filter((name): name is string => name !== undefined);
-    els.name.setText(file.name);
-    els.path.setText(file.path);
-    els.tagText.setText(
-      names.length > 0 ? `Tags: ${names.join(", ")}` : "No tags",
-    );
-    const favorite = this.plugin.getCollections().favorites.includes(file.path);
-    els.favorite.setAttr("aria-pressed", String(favorite));
-    els.favorite.toggleClass("is-active", favorite);
+    this.soundDetail?.show(file);
   }
 }
