@@ -1,6 +1,7 @@
 import { ItemView, Platform, type WorkspaceLeaf } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
 import { parseLibraryMode, type LibraryMode } from "../../util/libraryView";
+import IsolatedPlayer from "./IsolatedPlayer";
 import LibraryPanel from "./LibraryPanel";
 import {
   PAGE_TABS,
@@ -39,6 +40,7 @@ export default class PageView extends ItemView {
   private headings = new Map<PageTab, HTMLElement>();
   private libraryMode: LibraryMode = "all";
   private libraryPanel: LibraryPanel | undefined;
+  private player: IsolatedPlayer | undefined;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -89,6 +91,7 @@ export default class PageView extends ItemView {
     this.panels.clear();
     this.headings.clear();
     this.libraryPanel = undefined;
+    this.player = undefined;
     await Promise.resolve();
   }
 
@@ -173,9 +176,22 @@ export default class PageView extends ItemView {
         attr: { tabindex: "-1" },
       });
       if (tab === "library") {
+        this.player = new IsolatedPlayer(panel, this.plugin);
+        this.addChild(this.player);
+        // A page that is hidden (another sheet in the pane, another tab) ends the listening.
+        const stopWhenHidden = (): void => {
+          if (!this.containerEl.isShown()) this.player?.leave();
+        };
+        this.registerEvent(
+          this.app.workspace.on("active-leaf-change", stopWhenHidden),
+        );
+        this.registerEvent(
+          this.app.workspace.on("layout-change", stopWhenHidden),
+        );
         this.libraryPanel = new LibraryPanel(
           panel,
           this.plugin,
+          this.player,
           this.libraryMode,
           (mode) => {
             this.libraryMode = mode;
@@ -195,6 +211,8 @@ export default class PageView extends ItemView {
   /** Shows one panel. With `focusHeading`, the focus goes to its title, for a keyboard or mouse choice. */
   private select(tab: PageTab, focusHeading: boolean): void {
     this.tab = tab;
+    // Listening belongs to the Library tab: leaving it ends the sound.
+    if (tab !== "library") this.player?.leave();
     for (const candidate of PAGE_TABS) {
       const active = candidate === tab;
       const button = this.tabButtons.get(candidate);

@@ -1019,8 +1019,7 @@
   overflow-wrap: anywhere;
 }
 
-.bsb-pg-lib-path,
-.bsb-pg-lib-tagtext {
+.bsb-pg-lib-path {
   margin: 0 0 var(--size-4-2);
   color: var(--text-muted);
   overflow-wrap: anywhere;
@@ -1044,4 +1043,69 @@
   .bsb-pg-lib-list {
     max-height: 45vh;
   }
+}
+
+/* Setup page: listening and classification of the selected sound */
+.bsb-pg-lib-detail > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+}
+
+.bsb-pg-lib-detail > div[hidden] {
+  display: none;
+}
+
+.bsb-pg-lib-listen,
+.bsb-pg-lib-classify {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.bsb-pg-lib-volume input {
+  min-height: 24px;
+}
+
+.bsb-pg-lib-listenbtn {
+  align-self: flex-start;
+  min-height: 24px;
+}
+
+.bsb-pg-lib-listenbtn:focus-visible,
+.bsb-pg-lib-volume input:focus-visible,
+.bsb-pg-lib-field select:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.bsb-pg-lib-volume,
+.bsb-pg-lib-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.bsb-pg-lib-listenerror {
+  color: var(--text-error);
+}
+
+.bsb-pg-lib-sorttags {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1) var(--size-4-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bsb-pg-lib-sorttags legend {
+  padding: 0;
+  margin-bottom: var(--size-4-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
 }
