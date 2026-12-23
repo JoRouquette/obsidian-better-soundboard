@@ -11,17 +11,31 @@ import {
 } from "obsidian";
 import { AudioEngine } from "./audio/AudioEngine";
 import { ICON_SVGS } from "./util/iconSvg";
+import PageView, { VIEW_TYPE_BSB_PAGE } from "./ui/page/PageView";
 import SidebarView, {
   VIEW_TYPE_BSB_SOUNDBOARD,
 } from "./ui/sidebar/SidebarView";
 import { DockController } from "./ui/sidebar/DockController";
 import { indexLibrary } from "./util/libraryIndex";
+import { applyScenePaths, freeSceneName } from "./util/sceneEdit";
+import { bandUsageCount, tagUsageCount } from "./util/usageSettings";
 import {
   SoundboardSettings,
   DEFAULT_SETTINGS,
   SoundboardSettingTab,
 } from "./settings";
 import { LibraryModel, PlaylistInfo, buildLibrary } from "./util/fileDiscovery";
+import type { PlaybackState } from "./util/isolatedPlayback";
+import {
+  findNotesLinking,
+  isSoundBusy,
+  renameSound,
+  updateNotes,
+  type NameContext,
+  type NoteAccess,
+  type NoteHit,
+  type RenameOutcome,
+} from "./util/renameSound";
 import { QuickPlayModal, QuickPlayItem } from "./ui/QuickPlayModal";
 import {
   deleteExternalFile,
@@ -298,6 +312,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     {
       delayMs: 2000,
       onError: (err) => {
+        this.lastWriteFailed = true;
         console.error("Better Soundboard: could not save data.json:", err);
         this.noticeOnce(
           "save-error",
@@ -306,6 +321,8 @@ export default class BetterSoundboardPlugin extends Plugin {
       },
     },
   );
+  /** True when the last write of data.json failed; a later successful write clears it. */
+  private lastWriteFailed = false;
   /** Version of the data.json layout (never lowered below what the file had). */
   private schemaVersion = SCHEMA_VERSION;
   /** Top-level keys of data.json written by another version, written back untouched. */
@@ -415,6 +432,12 @@ export default class BetterSoundboardPlugin extends Plugin {
       (leaf: WorkspaceLeaf) => new SidebarView(leaf, this),
     );
 
+    // The setup page is registered everywhere so that a synced layout never shows an unknown view.
+    this.registerView(
+      VIEW_TYPE_BSB_PAGE,
+      (leaf: WorkspaceLeaf) => new PageView(leaf, this),
+    );
+
     // The Now Playing view no longer exists: close the tabs saved in earlier workspaces.
     this.app.workspace.onLayoutReady(() => {
       this.app.workspace.detachLeavesOfType("bsb-nowplaying");
@@ -430,6 +453,16 @@ export default class BetterSoundboardPlugin extends Plugin {
       name: "Open soundboard view",
       callback: () => {
         void this.activateView();
+      },
+    });
+
+    this.addCommand({
+      id: "open-setup-page",
+      name: "Open setup page",
+      checkCallback: (checking: boolean) => {
+        if (!Platform.isDesktop) return false;
+        if (!checking) void this.activatePageView();
+        return true;
       },
     });
 
@@ -877,6 +910,37 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   // ===== View activation / library wiring =====
 
+  /** Opens the setup page in a main tab, or shows the one that is already open. Desktop only. */
+  activatePageView(): Promise<void> {
+    if (!Platform.isDesktop) return Promise.resolve();
+    // Two quick requests share one opening, so the page never opens twice.
+    this.pageOpening ??= this.openPageView().finally(() => {
+      this.pageOpening = null;
+    });
+    return this.pageOpening;
+  }
+
+  private pageOpening: Promise<void> | null = null;
+
+  private async openPageView(): Promise<void> {
+    const { workspace } = this.app;
+    let leaf: WorkspaceLeaf | null =
+      workspace.getLeavesOfType(VIEW_TYPE_BSB_PAGE)[0] ?? null;
+    try {
+      if (!leaf) {
+        leaf = workspace.getLeaf("tab");
+        await leaf.setViewState({ type: VIEW_TYPE_BSB_PAGE, active: true });
+      }
+      await workspace.revealLeaf(leaf);
+      const view = leaf.view;
+      if (view instanceof PageView) view.focusActiveTab();
+    } catch (error) {
+      console.error("Better Soundboard: the setup page did not open", error);
+      if (leaf && leaf.view.getViewType() !== VIEW_TYPE_BSB_PAGE) leaf.detach();
+      new Notice("The setup page could not be opened.");
+    }
+  }
+
   async activateView() {
     await this.activateSoundboardView();
   }
@@ -1064,6 +1128,15 @@ export default class BetterSoundboardPlugin extends Plugin {
   private applyLibrary(library: LibraryModel): void {
     this.library = library;
     this.libraryFiles = indexLibrary(library);
+    this.refreshPageViews();
+  }
+
+  /** The setup page redraws what the library, the collections and the tags feed. */
+  private refreshPageViews(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_PAGE)) {
+      const view = leaf.view;
+      if (view instanceof PageView) view.refresh();
+    }
   }
 
   /**
@@ -1325,6 +1398,7 @@ export default class BetterSoundboardPlugin extends Plugin {
 
   private async persistNow(): Promise<void> {
     if (this.writeBlocked) {
+      this.lastWriteFailed = true;
       this.noticeOnce(
         "write-blocked",
         "Better Soundboard: your changes are not saved this session, data.json could not be copied first.",
@@ -1341,6 +1415,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       collections: this.collections,
     };
     await this.saveData(data);
+    this.lastWriteFailed = false;
   }
 
   private getAllAudioFilesInLibrary(): LibraryFile[] {
@@ -1368,6 +1443,119 @@ export default class BetterSoundboardPlugin extends Plugin {
    */
   getAllAudioFiles(): LibraryFile[] {
     return this.getAllAudioFilesInLibrary();
+  }
+  // ===== Rename a sound from the page =====
+
+  /** Why the sound cannot be renamed from the page, or null when it can. */
+  getRenameBlocker(path: string): string | null {
+    if (this.settings.soundLibraryLocation !== "vault") {
+      return "Renaming is only available when the sound folder is inside the vault.";
+    }
+    return this.app.vault.getAbstractFileByPath(path) instanceof TFile
+      ? null
+      : "This file is not in the vault, so it cannot be renamed here.";
+  }
+
+  /** What the name rules need to know about the file and its folder; null when it cannot be renamed. */
+  getRenameContext(path: string): NameContext | null {
+    if (this.getRenameBlocker(path) !== null) return null;
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile)) return null;
+    const parent = file.parent;
+    return {
+      currentName: file.name,
+      folderPath: parent && parent.path !== "/" ? parent.path : "",
+      siblingNames: (parent?.children ?? []).map((child) => child.name),
+      audioExtensions: this.settings.extensions ?? [],
+    };
+  }
+
+  /**
+   * Renames through Obsidian. The vault then fires its rename event, which
+   * moves the preferences, the collections and the dock (migrateRenamedPath).
+   * The engine and the dock are only read.
+   */
+  renameSoundFile(
+    path: string,
+    newPath: string,
+    isolated: PlaybackState,
+  ): Promise<RenameOutcome> {
+    return renameSound(
+      {
+        isBusy: (target) =>
+          isSoundBusy(
+            target,
+            this.engine,
+            this.dockController.entries,
+            isolated,
+          ),
+        renameFile: async (from, to) => {
+          const file = this.app.vault.getAbstractFileByPath(from);
+          if (!(file instanceof TFile)) {
+            throw new Error("The file is no longer in the vault.");
+          }
+          await this.app.fileManager.renameFile(file, to);
+        },
+        playlistsCiting: (target) => this.playlistsCitingPath(target),
+        persist: async () => {
+          await this.saveSettings();
+          return !this.lastWriteFailed;
+        },
+        movedAnyway: (from, to) =>
+          this.app.vault.getAbstractFileByPath(from) === null &&
+          this.app.vault.getAbstractFileByPath(to) instanceof TFile,
+      },
+      path,
+      newPath,
+    );
+  }
+
+  /** Names of the JSON playlists whose tracks include the sound. */
+  private playlistsCitingPath(path: string): string[] {
+    const names: string[] = [];
+    for (const content of Object.values(this.library.byFolder)) {
+      for (const playlist of content.playlists) {
+        if (
+          playlist.kind === "json" &&
+          playlist.tracks.some((track) => track.path === path)
+        ) {
+          names.push(playlist.name);
+        }
+      }
+    }
+    return names;
+  }
+
+  private noteAccess(): NoteAccess {
+    const vault = this.app.vault;
+    const noteAt = (path: string): TFile => {
+      const file = vault.getAbstractFileByPath(path);
+      if (!(file instanceof TFile)) throw new Error("The note is gone.");
+      return file;
+    };
+    return {
+      notePaths: () => vault.getMarkdownFiles().map((file) => file.path),
+      read: (path) => vault.cachedRead(noteAt(path)),
+      process: async (path, change) => {
+        await vault.process(noteAt(path), change);
+      },
+    };
+  }
+
+  /** Notes of the vault that hold a button of the sound. */
+  findNotesLinkingSound(
+    path: string,
+  ): Promise<{ hits: NoteHit[]; unreadable: number }> {
+    return findNotesLinking(this.noteAccess(), path);
+  }
+
+  /** Points the buttons of the confirmed notes to the new path, one note at a time. */
+  updateSoundNoteLinks(
+    hits: readonly NoteHit[],
+    oldPath: string,
+    newPath: string,
+  ): Promise<{ updated: number; failed: string[] }> {
+    return updateNotes(this.noteAccess(), hits, oldPath, newPath);
   }
 
   /**
@@ -1698,6 +1886,15 @@ export default class BetterSoundboardPlugin extends Plugin {
       ),
     );
     this.requestSave();
+    this.refreshPageVolumes();
+  }
+
+  /** The setup page puts its volume sliders in line, without drawing a list again. */
+  private refreshPageVolumes(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_PAGE)) {
+      const view = leaf.view;
+      if (view instanceof PageView) view.refreshVolumes();
+    }
   }
 
   /** The track a playlist is playing now: it follows the volume of its playlist, never a band. */
@@ -1741,6 +1938,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       const view = leaf.view;
       if (view instanceof SidebarView) view.refreshTags();
     }
+    this.refreshPageViews();
   }
 
   // ===== Favourites, recents, scenes and the dock kept between sessions =====
@@ -1783,6 +1981,69 @@ export default class BetterSoundboardPlugin extends Plugin {
   removeSceneById(id: string): void {
     this.collections.scenes = removeScene(this.collections.scenes, id);
     this.collectionsChanged();
+  }
+
+  // ===== Scenes edited from the page =====
+
+  /** True once the library lists sounds: without it a lost file cannot be told from an unloaded folder. */
+  isSceneLibraryReady(): boolean {
+    return this.libraryFiles.size > 0;
+  }
+
+  /** True when the sidebar can start this sound, which is what a scene needs. */
+  sceneSoundExists(path: string): boolean {
+    return this.libraryFiles.has(path);
+  }
+
+  /** The sounds a scene can hold: the ones the sidebar can start. */
+  getSceneSounds(): LibraryFile[] {
+    return [...this.libraryFiles.values()];
+  }
+
+  /** Why a change to the scenes, tags or bands would not be kept, or null when it would. */
+  getWriteBlocker(): string | null {
+    return this.writeBlocked
+      ? "Your changes are not saved this session: data.json could not be copied first."
+      : null;
+  }
+
+  getSceneWriteBlocker(): string | null {
+    return this.getWriteBlocker();
+  }
+
+  /** How many sounds carry a sort tag. Read only, for the confirmation before a deletion. */
+  getTagUsage(tagId: string): number {
+    return tagUsageCount(this.soundPrefs, tagId);
+  }
+
+  /** How many sounds play with a band of the user instead of their default band. */
+  getBandUsage(bandId: string): number {
+    return bandUsageCount(this.soundPrefs, bandId);
+  }
+
+  /**
+   * Gives a scene another list of sounds, in the order they start. The scene
+   * keeps its id, so its command and its place in the sidebar stay. Returns
+   * false, and changes nothing, for an unknown scene, an empty list or a
+   * write that would be lost.
+   */
+  updateScenePaths(id: string, paths: readonly string[]): boolean {
+    if (this.getSceneWriteBlocker() !== null) return false;
+    const next = applyScenePaths(this.collections.scenes, id, paths);
+    if (next === null) return false;
+    if (next === this.collections.scenes) return true;
+    this.collections.scenes = [...next];
+    this.collectionsChanged();
+    return true;
+  }
+
+  /** A new scene made of one sound: the data holds no scene without a sound. */
+  createSceneWith(name: string, firstPath: string): Scene | undefined {
+    if (this.getSceneWriteBlocker() !== null) return undefined;
+    if (!this.libraryFiles.has(firstPath)) return undefined;
+    const named =
+      name.trim() === "" ? freeSceneName(this.collections.scenes) : name;
+    return this.saveScene(named, [firstPath]);
   }
 
   /** The sidebar keeps the rows of its dock here; nothing redraws. */
@@ -1836,6 +2097,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       const view = leaf.view;
       if (view instanceof SidebarView) view.refreshCollections();
     }
+    this.refreshPageViews();
   }
   // ===== Simple view (grid vs list) =====
 
