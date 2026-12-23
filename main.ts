@@ -419,7 +419,7 @@ export default class BetterSoundboardPlugin extends Plugin {
     // The setup page is registered everywhere so that a synced layout never shows an unknown view.
     this.registerView(
       VIEW_TYPE_BSB_PAGE,
-      (leaf: WorkspaceLeaf) => new PageView(leaf),
+      (leaf: WorkspaceLeaf) => new PageView(leaf, this),
     );
 
     // The Now Playing view no longer exists: close the tabs saved in earlier workspaces.
@@ -1112,6 +1112,15 @@ export default class BetterSoundboardPlugin extends Plugin {
   private applyLibrary(library: LibraryModel): void {
     this.library = library;
     this.libraryFiles = indexLibrary(library);
+    this.refreshPageViews();
+  }
+
+  /** The setup page redraws what the library, the collections and the tags feed. */
+  private refreshPageViews(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_BSB_PAGE)) {
+      const view = leaf.view;
+      if (view instanceof PageView) view.refresh();
+    }
   }
 
   /**
@@ -1789,6 +1798,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       const view = leaf.view;
       if (view instanceof SidebarView) view.refreshTags();
     }
+    this.refreshPageViews();
   }
 
   // ===== Favourites, recents, scenes and the dock kept between sessions =====
@@ -1884,6 +1894,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       const view = leaf.view;
       if (view instanceof SidebarView) view.refreshCollections();
     }
+    this.refreshPageViews();
   }
   // ===== Simple view (grid vs list) =====
 
