@@ -7,7 +7,6 @@ import {
   tagUsageCount,
   validateBandName,
   validateTagName,
-  volumePercent,
 } from "../util/usageSettings";
 
 const tags: SoundTag[] = [
@@ -134,19 +133,5 @@ describe("deleteQuestion", () => {
     expect(deleteQuestion("band", "Storm", 2)).toBe(
       "Delete the band “Storm”? 2 sounds go back to their default band.",
     );
-  });
-});
-
-describe("volumePercent", () => {
-  it.each([
-    [0, 0],
-    [1, 100],
-    [0.5, 50],
-    [0.756, 76],
-    [-1, 0],
-    [2, 100],
-    [Number.NaN, 0],
-  ])("%s gives %s", (volume, percent) => {
-    expect(volumePercent(volume)).toBe(percent);
   });
 });

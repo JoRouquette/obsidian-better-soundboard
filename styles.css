@@ -1261,10 +1261,6 @@
   gap: var(--size-4-2);
 }
 
-.bsb-pg-lib-volume input {
-  min-height: 24px;
-}
-
 .bsb-pg-lib-listenrow {
   position: relative;
   display: flex;
@@ -1295,13 +1291,11 @@
 }
 
 .bsb-pg-lib-listenbtn:focus-visible,
-.bsb-pg-lib-volume input:focus-visible,
 .bsb-pg-lib-field select:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 1px;
 }
 
-.bsb-pg-lib-volume,
 .bsb-pg-lib-field {
   display: flex;
   flex-direction: column;
@@ -1533,27 +1527,161 @@
   overflow-wrap: anywhere;
 }
 
-.bsb-pg-usage-row input[type="text"] {
+.bsb-pg-usage-row input[type="text"]:not(.bsb-pg-volume-number) {
   flex: 1 1 12em;
   min-width: 0;
 }
 
-.bsb-pg-usage-volume {
+/* Volume slider of the full page: 0 to 100, "Muted" at 0, graduations drawn here */
+.bsb-pg-volume {
+  --bsb-pg-volume-thumb: 24px;
+  --slider-thumb-height: var(--bsb-pg-volume-thumb);
+  --slider-thumb-width: var(--bsb-pg-volume-thumb);
+  --slider-track-height: 8px;
+  position: relative;
   display: flex;
-  flex: 1 1 10em;
+  flex: 1 1 16em;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.bsb-pg-volume-sronly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bsb-pg-volume-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--size-4-1) var(--size-4-3);
+  min-width: 0;
+}
+
+.bsb-pg-volume-track {
+  flex: 1 1 8em;
+  min-width: 6em;
+}
+
+.bsb-pg-volume .bsb-pg-volume-range {
+  --bsb-pg-volume-fill: calc(
+    var(--bsb-pg-volume-thumb) / 2 + (100% - var(--bsb-pg-volume-thumb)) *
+      var(--bsb-pg-volume-ratio, 0)
+  );
+  display: block;
+  width: 100%;
+  height: var(--bsb-pg-volume-thumb);
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.bsb-pg-volume .bsb-pg-volume-range::-webkit-slider-runnable-track {
+  height: var(--slider-track-height);
+  border-radius: var(--slider-track-height);
+  background: linear-gradient(
+    to right,
+    var(--interactive-accent) var(--bsb-pg-volume-fill),
+    var(--slider-track-background) var(--bsb-pg-volume-fill)
+  );
+}
+
+.bsb-pg-volume .bsb-pg-volume-range::-webkit-slider-thumb {
+  width: var(--slider-thumb-width);
+  height: var(--slider-thumb-height);
+  margin-top: calc(
+    (var(--slider-track-height) - var(--slider-thumb-height)) / 2
+  );
+  border: 2px solid var(--interactive-accent);
+  border-radius: 50%;
+  background: var(--background-primary);
+  appearance: none;
+}
+
+.bsb-pg-volume .bsb-pg-volume-range:hover::-webkit-slider-thumb {
+  border-color: var(--interactive-accent-hover);
+}
+
+.bsb-pg-volume .bsb-pg-volume-range:focus-visible,
+.bsb-pg-volume .bsb-pg-volume-number:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.bsb-pg-volume-marks {
+  position: relative;
+  height: 1.6em;
+}
+
+.bsb-pg-volume-mark {
+  --bsb-pg-volume-at: 0;
+  position: absolute;
+  top: 0;
+  left: calc(
+    var(--bsb-pg-volume-thumb) / 2 + (100% - var(--bsb-pg-volume-thumb)) *
+      var(--bsb-pg-volume-at)
+  );
+  transform: translateX(-50%);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.bsb-pg-volume-mark::before {
+  content: "";
+  display: block;
+  width: 1px;
+  height: var(--size-4-1);
+  margin: 0 auto var(--size-4-1);
+  background: var(--text-faint);
+}
+
+.bsb-pg-volume-mark[data-mark="25"] {
+  --bsb-pg-volume-at: 0.25;
+}
+
+.bsb-pg-volume-mark[data-mark="50"] {
+  --bsb-pg-volume-at: 0.5;
+}
+
+.bsb-pg-volume-mark[data-mark="75"] {
+  --bsb-pg-volume-at: 0.75;
+}
+
+.bsb-pg-volume-mark[data-mark="100"] {
+  --bsb-pg-volume-at: 1;
+}
+
+.bsb-pg-volume-value {
+  min-width: 4.5em;
+  color: var(--text-normal);
+  line-height: var(--bsb-pg-volume-thumb);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bsb-pg-volume-fieldbox {
+  display: flex;
   align-items: center;
-  gap: var(--size-4-2);
-  min-width: 0;
+  gap: var(--size-4-1);
+  min-height: var(--bsb-pg-volume-thumb);
 }
 
-.bsb-pg-usage-volume input[type="range"] {
-  flex: 1 1 6em;
-  width: auto;
-  min-width: 0;
-}
-
-.bsb-pg-usage-percent {
-  min-width: 3.5em;
+.bsb-pg-volume .bsb-pg-volume-number {
+  width: 4.5em;
+  min-height: var(--bsb-pg-volume-thumb);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }

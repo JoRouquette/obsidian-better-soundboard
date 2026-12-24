@@ -20,11 +20,14 @@ import {
   deleteQuestion,
   validateBandName,
   validateTagName,
-  volumePercent,
   type NameCheck,
 } from "../../util/usageSettings";
+import VolumeSlider from "./VolumeSlider";
 
 let nextPanel = 0;
+
+/** The name fields of a row: not the number field of a volume slider. */
+const NAME_FIELD = "input[type=text]:not(.bsb-pg-volume-number)";
 
 type Kind = "tag" | "band";
 
@@ -76,7 +79,8 @@ export default class UsagePanel extends Component {
     tag: undefined,
     band: undefined,
   };
-  private holding = false;
+  /** The sliders on screen, by band id or default band type. */
+  private readonly sliders = new Map<string, VolumeSlider>();
   private shownCount: number | undefined;
   private defaultsError: HTMLElement | undefined;
   private readonly uid = `bsb-pg-usage-${nextPanel++}`;
@@ -94,16 +98,6 @@ export default class UsagePanel extends Component {
       attr: { role: "status" },
     });
     const root = this.host.createDiv({ cls: "bsb-pg-usage" });
-    this.registerDomEvent(root, "pointerdown", (event: PointerEvent) => {
-      if ((event.target as Element | null)?.matches("input[type=range]"))
-        this.holding = true;
-    });
-    this.registerDomEvent(this.host.ownerDocument, "pointerup", () => {
-      this.holding = false;
-    });
-    this.registerDomEvent(this.host.ownerDocument, "pointercancel", () => {
-      this.holding = false;
-    });
     const tags = this.buildSection(root, "tag");
     this.buildDefaultBands(root);
     const bands = this.buildSection(root, "band");
@@ -208,7 +202,7 @@ export default class UsagePanel extends Component {
       const target = event.target as HTMLElement | null;
       const id = target?.closest<HTMLElement>("li[data-id]")?.dataset.id;
       if (id === undefined || event.isComposing) return;
-      if (target?.matches("input[type=text]")) {
+      if (target?.matches(NAME_FIELD)) {
         if (event.key === "Enter") {
           event.preventDefault();
           this.act(kind, id, "save");
@@ -236,9 +230,7 @@ export default class UsagePanel extends Component {
     });
     this.registerDomEvent(list, "input", (event: Event) => {
       const target = event.target as HTMLInputElement | null;
-      if (target?.matches("input[type=range]")) this.moveSlider(target);
-      else if (target?.matches("input[type=text]"))
-        this.draft[kind] = target.value;
+      if (target?.matches(NAME_FIELD)) this.draft[kind] = target.value;
     });
     return { error, list, empty, input, type };
   }
@@ -266,33 +258,26 @@ export default class UsagePanel extends Component {
       });
       this.buildSlider(row, type, DEFAULT_BAND_NAMES[type]);
     }
-    this.registerDomEvent(list, "input", (event: Event) => {
-      const target = event.target as HTMLInputElement | null;
-      if (target?.matches("input[type=range]")) this.moveSlider(target);
-    });
   }
 
   private buildSlider(row: HTMLElement, id: string, name: string): void {
-    const percent = volumePercent(this.volumeOf(id));
-    const group = row.createDiv({ cls: "bsb-pg-usage-volume" });
-    group.createEl("input", {
-      type: "range",
-      attr: {
-        min: "0",
-        max: "100",
-        step: "1",
-        value: String(percent),
-        "data-band": id,
-        "data-key": `slider:${id}`,
-        "aria-label": `Volume of band ${name}`,
-        "aria-valuetext": `${percent} %`,
-      },
+    this.dropSlider(id);
+    const slider = new VolumeSlider(row, {
+      label: `Volume of band ${name}`,
+      hideLabel: true,
+      value01: this.volumeOf(id),
+      attrs: { "data-band": id, "data-key": `slider:${id}` },
+      onInput: (value) => this.writeVolume(id, slider, value),
     });
-    group.createSpan({
-      cls: "bsb-pg-usage-percent",
-      text: `${percent} %`,
-      attr: { "aria-hidden": "true" },
-    });
+    this.addChild(slider);
+    this.sliders.set(id, slider);
+  }
+
+  private dropSlider(id: string): void {
+    const slider = this.sliders.get(id);
+    if (!slider) return;
+    this.removeChild(slider);
+    this.sliders.delete(id);
   }
   // ===== Reading the plugin =====
 
@@ -330,28 +315,13 @@ export default class UsagePanel extends Component {
       band: this.makeSignature("band"),
     };
   }
-  /** Puts the sliders in line with the plugin, except the one the user holds. */
-  /** Called by the plugin when a volume moves elsewhere. */
+  /** Called by the plugin when a volume moves elsewhere. Puts the sliders in line with it, except the one the user holds. */
   syncVolumes(): void {
     if (this.busy) return;
-    const sliders =
-      this.host.querySelectorAll<HTMLInputElement>("input[data-band]");
-    sliders.forEach((slider) => {
-      if (this.holding && slider.ownerDocument.activeElement === slider) return;
-      this.showVolume(
-        slider,
-        volumePercent(this.volumeOf(slider.dataset.band ?? "")),
-      );
-    });
+    for (const [id, slider] of this.sliders) {
+      if (!slider.isHeld()) slider.setValue(this.volumeOf(id));
+    }
   }
-
-  private showVolume(slider: HTMLInputElement, percent: number): void {
-    if (slider.value !== String(percent)) slider.value = String(percent);
-    slider.setAttribute("aria-valuetext", `${percent} %`);
-    const output = slider.parentElement?.querySelector(".bsb-pg-usage-percent");
-    if (output) output.textContent = `${percent} %`;
-  }
-
   // ===== Drawing =====
 
   private redraw(kind: Kind): void {
@@ -370,6 +340,11 @@ export default class UsagePanel extends Component {
     const section = this.sections?.[kind];
     if (!section) return;
     const items = this.items(kind);
+    if (kind === "band") {
+      for (const id of [...this.sliders.keys()]) {
+        if (!isTagType(id)) this.dropSlider(id);
+      }
+    }
     section.list.empty();
     section.empty.hidden = items.length > 0;
     section.list.hidden = items.length === 0;
@@ -716,9 +691,7 @@ export default class UsagePanel extends Component {
     this.announce(`The type of “${band.name}” is now ${TYPE_LABELS[value]}.`);
   }
 
-  private moveSlider(slider: HTMLInputElement): void {
-    const id = slider.dataset.band;
-    if (id === undefined) return;
+  private writeVolume(id: string, slider: VolumeSlider, volume: number): void {
     const isDefault = isTagType(id);
     const reason = this.plugin.getWriteBlocker();
     if (reason !== null) {
@@ -727,13 +700,11 @@ export default class UsagePanel extends Component {
       } else {
         this.showError("band", reason);
       }
-      this.showVolume(slider, volumePercent(this.volumeOf(id)));
+      slider.setValue(this.volumeOf(id));
       return;
     }
     if (this.defaultsError) this.defaultsError.textContent = "";
     this.clearError("band");
-    const percent = volumePercent(Number(slider.value) / 100);
-    this.change(() => this.plugin.setBandVolumeFromSlider(id, percent / 100));
-    this.showVolume(slider, percent);
+    this.change(() => this.plugin.setBandVolumeFromSlider(id, volume));
   }
 }

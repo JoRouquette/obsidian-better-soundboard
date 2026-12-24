@@ -3,7 +3,7 @@
  * a deletion would touch. Pure functions: no DOM, no plugin, so each rule can be unit tested.
  */
 
-import { DEFAULT_BAND_NAMES, clamp01, type UserBand } from "./bands";
+import { DEFAULT_BAND_NAMES, type UserBand } from "./bands";
 import { MAX_NAME_LENGTH, TAG_TYPES, type SoundTag } from "./soundTags";
 
 export type NameCheck =
@@ -122,9 +122,4 @@ export function deleteQuestion(
   return count === 0
     ? `Delete the band “${name}”? No sound uses it.`
     : `Delete the band “${name}”? ${soundsPhrase(count)} go${count === 1 ? "es" : ""} back to ${count === 1 ? "its" : "their"} default band.`;
-}
-
-/** The volume of a band as a whole percentage, for the label of its slider. */
-export function volumePercent(volume: number): number {
-  return Math.round(clamp01(volume, 0) * 100);
 }

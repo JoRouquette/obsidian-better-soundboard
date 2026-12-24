@@ -12,6 +12,7 @@ import {
 } from "../../util/soundClassification";
 import { toggleTagId } from "../../util/soundTags";
 import type IsolatedPlayer from "./IsolatedPlayer";
+import VolumeSlider from "./VolumeSlider";
 
 let nextDetail = 0;
 
@@ -27,7 +28,6 @@ interface DetailElements {
   listen: HTMLButtonElement;
   listenIcon: HTMLElement;
   listenLabel: HTMLElement;
-  volume: HTMLInputElement;
   listenStatus: HTMLElement;
   listenError: HTMLElement;
   tags: HTMLElement;
@@ -80,14 +80,13 @@ export default class SoundDetail extends Component {
       cls: "bsb-pg-lib-listenerror",
       attr: { role: "alert" },
     });
-    const volumeLabel = listenRow.createEl("label", {
-      cls: "bsb-pg-lib-volume",
+    // The listening volume is local and never saved: the preview follows the slider.
+    const volume = new VolumeSlider(listenRow, {
+      label: "Listening volume",
+      value01: this.player.getVolume(),
+      onInput: (value) => this.player.setVolume(value),
     });
-    volumeLabel.createSpan({ text: "Listening volume" });
-    const volume = volumeLabel.createEl("input", {
-      type: "range",
-      attr: { min: "0", max: "1", step: "0.05" },
-    });
+    this.addChild(volume);
     listenBox.createEl("p", {
       cls: "bsb-pg-lib-hint",
       text: "Local preview: it does not affect the scene. Enter plays, Escape stops.",
@@ -143,7 +142,6 @@ export default class SoundDetail extends Component {
       listen,
       listenIcon,
       listenLabel,
-      volume,
       listenStatus,
       listenError,
       tags,
@@ -151,8 +149,6 @@ export default class SoundDetail extends Component {
       overwrite,
       help,
     };
-    volume.value = String(this.player.getVolume());
-    this.showVolume();
 
     this.registerDomEvent(favorite, "click", () => {
       if (this.file) this.plugin.toggleFavoritePath(this.file.path);
@@ -166,10 +162,6 @@ export default class SoundDetail extends Component {
       if (isListening(this.player.getState(), this.file.path))
         this.player.stop();
       else this.player.start(this.file.path);
-    });
-    this.registerDomEvent(volume, "input", () => {
-      this.player.setVolume(Number(volume.value));
-      this.showVolume();
     });
     this.registerDomEvent(tags, "change", (event: Event) => {
       const input = event.target as HTMLInputElement | null;
@@ -292,15 +284,6 @@ export default class SoundDetail extends Component {
     const wrap = host.createEl("label", { cls: "bsb-pg-lib-field" });
     wrap.createSpan({ text: label });
     return wrap.createEl("select");
-  }
-
-  private showVolume(): void {
-    const volume = this.els?.volume;
-    if (volume)
-      volume.setAttr(
-        "aria-valuetext",
-        `${Math.round(Number(volume.value) * 100)}%`,
-      );
   }
 
   private renderTags(path: string): void {
