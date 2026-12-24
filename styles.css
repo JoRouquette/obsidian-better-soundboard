@@ -1,141 +1,10 @@
 :root {
-  --bsb-tile-height: 100px;
-  --bsb-grid-gap: 16px;
-  --bsb-tile-aspect-ratio: 16 / 9;
-  --bsb-playlist-accent: #d4af37; /* golden yellow */
   --bsb-note-icon-size: 40px; /* default size for note button images */
 }
 
 .bsb-media-element {
   display: none;
 }
-
-/* Sticky toolbar at the top */
-
-/* Toolbar rows */
-
-/* Folder selects */
-
-/* Small "go to folder" button next to dropdowns in 4-slot mode */
-
-/* Slider groups (Master / Ambience) */
-
-/* Stop all button in toolbar */
-
-/* ===== Grid cards ===== */
-
-.bsb-card {
-  /* Per-category style variables (default = "sounds") */
-  --bsb-card-bg: var(--bsb-card-bg-sounds, var(--background-primary));
-  --bsb-card-border: var(
-    --bsb-card-border-sounds,
-    var(--background-modifier-border)
-  );
-  --bsb-tile-border: var(
-    --bsb-tile-border-sounds,
-    var(--background-modifier-border)
-  );
-  --bsb-btn-bg: var(--bsb-btn-bg-sounds, var(--background-secondary));
-  --bsb-btn-border: var(
-    --bsb-btn-border-sounds,
-    var(--background-modifier-border)
-  );
-  --bsb-btn-color: var(--bsb-btn-color-sounds, var(--text-normal));
-
-  border: 1px solid var(--bsb-card-border);
-  border-radius: 6px;
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: var(--bsb-card-bg);
-}
-
-/* Playlist cards: slightly golden background */
-.bsb-card.playlist {
-  --bsb-card-bg: var(
-    --bsb-card-bg-playlists,
-    color-mix(
-      in srgb,
-      var(--bsb-playlist-accent) 15%,
-      var(--background-primary) 85%
-    )
-  );
-  --bsb-card-border: var(
-    --bsb-card-border-playlists,
-    var(--bsb-playlist-accent)
-  );
-  --bsb-tile-border: var(
-    --bsb-tile-border-playlists,
-    var(--bsb-playlist-accent)
-  );
-  --bsb-btn-bg: var(--bsb-btn-bg-playlists, var(--background-secondary));
-  --bsb-btn-border: var(--bsb-btn-border-playlists, var(--bsb-playlist-accent));
-  --bsb-btn-color: var(--bsb-btn-color-playlists, var(--text-normal));
-}
-
-/* Ambience cards should NOT inherit "sounds" styles when ambience styles are not set */
-.bsb-card.ambience {
-  --bsb-card-bg: var(--bsb-card-bg-ambience, var(--background-primary));
-  --bsb-card-border: var(
-    --bsb-card-border-ambience,
-    var(--background-modifier-border)
-  );
-  --bsb-tile-border: var(
-    --bsb-tile-border-ambience,
-    var(--background-modifier-border)
-  );
-  --bsb-btn-bg: var(--bsb-btn-bg-ambience, var(--background-secondary));
-  --bsb-btn-border: var(
-    --bsb-btn-border-ambience,
-    var(--background-modifier-border)
-  );
-  --bsb-btn-color: var(--bsb-btn-color-ambience, var(--text-normal));
-}
-
-/* Thumbnail tiles */
-
-.bsb-tile {
-  position: relative;
-  width: 100%;
-  height: var(--bsb-tile-height, 220px);
-  border-radius: 6px;
-  background: linear-gradient(
-    135deg,
-    var(--background-modifier-form-field),
-    var(--background-secondary)
-  );
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  border: 1px solid var(--bsb-tile-border, var(--background-modifier-border));
-  cursor: pointer;
-}
-
-.bsb-use-tile-aspect-ratio .bsb-tile {
-  height: auto;
-  aspect-ratio: var(--bsb-tile-aspect-ratio, 16 / 9);
-}
-
-.bsb-tile:hover {
-  filter: brightness(1.02);
-}
-
-/* Playlist tiles: gold border + same full-cover thumbnail behavior */
-.bsb-tile.playlist {
-  border-color: var(--bsb-playlist-accent);
-  background-color: color-mix(
-    in srgb,
-    var(--bsb-playlist-accent) 12%,
-    var(--background-secondary) 88%
-  );
-  box-shadow: 0 0 0 2px
-    color-mix(in srgb, var(--bsb-playlist-accent) 30%, transparent);
-}
-
-/* Button row under tiles */
-
-/* Inline volume slider for single tracks */
 
 /* Base button styles (theme-like defaults; no per-category coloring) */
 .bsb-icon-btn,
@@ -167,27 +36,6 @@
   padding: 0 10px;
   line-height: 1;
 }
-
-/* Use per-category button colors inside cards and simple-list rows only */
-.bsb-card .bsb-icon-btn,
-.bsb-card .bsb-stop,
-.bsb-simple-row .bsb-icon-btn,
-.bsb-simple-row .bsb-stop {
-  background: var(--bsb-btn-bg, var(--background-secondary));
-  border-color: var(--bsb-btn-border, var(--background-modifier-border));
-  color: var(--bsb-btn-color, var(--text-normal));
-}
-
-.bsb-card .bsb-icon-btn svg,
-.bsb-simple-row .bsb-icon-btn svg {
-  color: currentColor;
-}
-
-.push-right {
-  margin-left: auto;
-}
-
-/* Loop button active state */
 
 /* Tablet tweaks */
 @media (max-width: 1024px) {
@@ -395,10 +243,6 @@
   }
 }
 
-/* ===== Now-playing view ===== */
-
-/* On tablets, move the volume slider to its own row to preserve usable width */
-
 /* ===== Note-button designer ===== */
 
 .bsb-note-button-designer-fields {
@@ -472,8 +316,6 @@
 .bsb-note-button-track-checkbox:hover {
   background: var(--background-modifier-hover);
 }
-
-/* ===== Simple list view ===== */
 
 /* ===== Note buttons with thumbnail images ===== */
 
@@ -1005,7 +847,6 @@
   white-space: nowrap;
 }
 
-.bsb-pg .bsb-pg-hint,
 .bsb-pg .bsb-pg-mobile {
   color: var(--text-muted);
 }
@@ -1194,11 +1035,6 @@
 
 .bsb-pg-rename-error {
   color: var(--text-error);
-}
-
-.bsb-pg-rename-error:empty,
-.bsb-pg-rename-status:empty {
-  display: none;
 }
 
 .bsb-pg-rename-status p,
@@ -1694,6 +1530,8 @@
 }
 
 /* A live region stays rendered while empty, or a screen reader may miss its first text. */
+.bsb-pg-rename-error:empty,
+.bsb-pg-rename-status:empty,
 .bsb-pg-lib-scenestatus:empty,
 .bsb-pg-tagfield-error:empty,
 .bsb-pg-tagfield-status:empty,
