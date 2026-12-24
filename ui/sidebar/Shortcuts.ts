@@ -1,4 +1,5 @@
 import { setIcon } from "obsidian";
+import { tr } from "../../i18n";
 
 export type ShortcutSection = "favorites" | "recents" | "scenes";
 
@@ -49,8 +50,8 @@ export class Shortcuts {
     this.host.toggleClass("is-empty", none);
     if (none) return;
 
-    this.renderSounds(data, "favorites", "Favorites", data.favorites);
-    this.renderSounds(data, "recents", "Recent", data.recents);
+    this.renderSounds(data, "favorites", tr("library.favorites"), data.favorites);
+    this.renderSounds(data, "recents", tr("library.recent"), data.recents);
     this.renderScenes(data);
 
     if (focusedPath) {
@@ -113,19 +114,19 @@ export class Shortcuts {
 
   private renderScenes(data: ShortcutsData): void {
     if (data.scenes.length === 0) return;
-    const body = this.section(data, "scenes", "Scenes", data.scenes.length);
+    const body = this.section(data, "scenes", tr("scenes.title"), data.scenes.length);
     for (const scene of data.scenes) {
       const row = body.createDiv({ cls: "bsb-sb-file-row" });
       const launch = row.createEl("button", {
         cls: "bsb-sb-file bsb-sb-scene",
         text: scene.name,
-        attr: { type: "button", title: `Launch ${scene.name}` },
+        attr: { type: "button", title: tr("scenes.launch", { name: scene.name }) },
       });
       launch.createSpan({ cls: "bsb-sb-folder-count", text: ` ${scene.available}` });
       launch.onclick = () => this.handlers.onLaunch(scene.id);
       const edit = row.createEl("button", {
         cls: "bsb-sb-icon-btn",
-        attr: { type: "button", "aria-label": `Rename or delete ${scene.name}` },
+        attr: { type: "button", "aria-label": tr("scenes.renameOrDelete", { name: scene.name }) },
       });
       setIcon(edit, "pencil");
       edit.onclick = () => this.handlers.onEditScene(scene.id);

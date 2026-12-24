@@ -3,8 +3,9 @@
  * a deletion would touch. Pure functions: no DOM, no plugin, so each rule can be unit tested.
  */
 
-import { DEFAULT_BAND_NAMES, type UserBand } from "./bands";
-import { MAX_NAME_LENGTH, TAG_TYPES, type SoundTag } from "./soundTags";
+import type { UserBand } from "./bands";
+import { MAX_NAME_LENGTH, type SoundTag } from "./soundTags";
+import { bandName, reservedBandType, tr, trn } from "../i18n";
 
 export type NameCheck =
   { ok: true; name: string } | { ok: false; message: string };
@@ -17,11 +18,11 @@ export interface UsagePref {
 
 function checkLength(raw: string): NameCheck | null {
   const name = raw.trim();
-  if (name === "") return { ok: false, message: "Type a name." };
+  if (name === "") return { ok: false, message: tr("usage.typeName") };
   if (name.length > MAX_NAME_LENGTH) {
     return {
       ok: false,
-      message: `A name has ${MAX_NAME_LENGTH} characters at most.`,
+      message: tr("usage.nameTooLong", { max: MAX_NAME_LENGTH }),
     };
   }
   return null;
@@ -43,7 +44,7 @@ export function validateTagName(
   if (clash) {
     return {
       ok: false,
-      message: `A tag named “${clash.name}” already exists.`,
+      message: tr("usage.tagExists", { name: clash.name }),
     };
   }
   return { ok: true, name };
@@ -59,13 +60,14 @@ export function validateBandName(
   if (refused) return refused;
   const name = raw.trim();
   const lower = name.toLowerCase();
-  const reserved = TAG_TYPES.find(
-    (type) => DEFAULT_BAND_NAMES[type].toLowerCase() === lower,
-  );
+  // A band saved before its name became reserved can keep it.
+  const own = bands.find((band) => band.id === exceptId);
+  if (own?.name.toLowerCase() === lower) return { ok: true, name };
+  const reserved = reservedBandType(lower);
   if (reserved !== undefined) {
     return {
       ok: false,
-      message: `“${DEFAULT_BAND_NAMES[reserved]}” is the name of a default band.`,
+      message: tr("usage.defaultBandName", { name: bandName(reserved) }),
     };
   }
   const clash = bands.find(
@@ -74,7 +76,7 @@ export function validateBandName(
   if (clash) {
     return {
       ok: false,
-      message: `A band named “${clash.name}” already exists.`,
+      message: tr("usage.bandExists", { name: clash.name }),
     };
   }
   return { ok: true, name };
@@ -104,10 +106,6 @@ export function bandUsageCount(
   return count;
 }
 
-function soundsPhrase(count: number): string {
-  return count === 1 ? "1 sound" : `${count} sounds`;
-}
-
 /** The question before a deletion: what goes, and what stays. */
 export function deleteQuestion(
   kind: "tag" | "band",
@@ -116,10 +114,10 @@ export function deleteQuestion(
 ): string {
   if (kind === "tag") {
     return count === 0
-      ? `Delete the tag “${name}”? No sound uses it.`
-      : `Delete the tag “${name}”? ${soundsPhrase(count)} lose${count === 1 ? "s" : ""} it. The sounds stay in your library.`;
+      ? tr("usage.deleteTagUnused", { name })
+      : trn("usage.deleteTagUsed", count, { name });
   }
   return count === 0
-    ? `Delete the band “${name}”? No sound uses it.`
-    : `Delete the band “${name}”? ${soundsPhrase(count)} go${count === 1 ? "es" : ""} back to ${count === 1 ? "its" : "their"} default band.`;
+    ? tr("usage.deleteBandUnused", { name })
+    : trn("usage.deleteBandUsed", count, { name });
 }

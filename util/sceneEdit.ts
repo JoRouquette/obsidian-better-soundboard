@@ -1,4 +1,5 @@
 import type { Scene } from "./collections";
+import { tr, allTexts } from "../i18n";
 
 /** Most rows the sound picker shows at once, as the tag window of the sidebar does. */
 export const MAX_PICKER_ROWS = 100;
@@ -25,11 +26,15 @@ export function applyScenePaths(
   );
 }
 
-/** The first "Scene k" that no scene uses, for a scene the user did not name. */
+/** The first "Scene k" free in every language, for a scene the user did not name. */
 export function freeSceneName(scenes: readonly Scene[]): string {
   let k = 1;
-  while (scenes.some((scene) => scene.name === `Scene ${k}`)) k++;
-  return `Scene ${k}`;
+  const taken = (n: number) => {
+    const names = allTexts("scenes.defaultName", { n });
+    return scenes.some((scene) => names.includes(scene.name));
+  };
+  while (taken(k)) k++;
+  return tr("scenes.defaultName", { n: k });
 }
 
 /** Adds a sound at the end. A sound already in the scene is not added twice. */
@@ -166,7 +171,7 @@ export function moveAnnouncement(
   index: number,
   total: number,
 ): string {
-  return `${name} moved to position ${index + 1} of ${total}`;
+  return tr("scenes.moved", { name, position: index + 1, total });
 }
 
 export interface PickerSound {

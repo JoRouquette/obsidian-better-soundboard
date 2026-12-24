@@ -1,5 +1,6 @@
-import { DEFAULT_BAND_NAMES, type UserBand, type SoundBands } from "./bands";
+import { type UserBand, type SoundBands } from "./bands";
 import { isTagType, type TagType } from "./soundTags";
+import { bandName, tr } from "../i18n";
 
 export interface BandOption<T extends string> {
   value: T;
@@ -21,10 +22,10 @@ export function bandOptions(userBands: readonly UserBand[]): {
   return {
     defaults: DEFAULT_ORDER.map((value) => ({
       value,
-      label: DEFAULT_BAND_NAMES[value],
+      label: bandName(value),
     })),
     overwrites: [
-      { value: "", label: "None" },
+      { value: "", label: tr("common.none") },
       ...userBands.map((band) => ({ value: band.id, label: band.name })),
     ],
   };
@@ -52,7 +53,7 @@ export function classificationHelp(
   if (!overwrite) return "";
   const band = userBands.find((candidate) => candidate.id === overwrite);
   if (!band) {
-    return "This overwrite band no longer exists: the default band applies.";
+    return tr("band.overwriteGone");
   }
-  return `The band ${band.name} replaces the default band for the behaviour and the volume of this sound.`;
+  return tr("band.replaces", { name: band.name });
 }

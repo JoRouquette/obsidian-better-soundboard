@@ -8,9 +8,7 @@ import {
   type PlaybackEvent,
   type PlaybackState,
 } from "../../util/isolatedPlayback";
-
-export const PLAY_ERROR_MESSAGE =
-  "This sound could not be played: the file is missing or its format is not supported. Check that it is still in the library.";
+import { tr } from "../../i18n";
 
 /** Listening volume at the start of a session; it is never saved. */
 export const DEFAULT_LISTEN_VOLUME = 0.5;
@@ -63,7 +61,7 @@ export default class IsolatedPlayer extends Component {
     this.release();
     this.dispatch({ type: "start", path });
     if (!file) {
-      this.dispatch({ type: "error", path, message: PLAY_ERROR_MESSAGE });
+      this.dispatch({ type: "error", path, message: tr("player.error") });
       return;
     }
     const audio = this.host.doc.createEl("audio");
@@ -78,7 +76,7 @@ export default class IsolatedPlayer extends Component {
     });
     audio.addEventListener("error", () => {
       if (current()) {
-        this.dispatch({ type: "error", path, message: PLAY_ERROR_MESSAGE });
+        this.dispatch({ type: "error", path, message: tr("player.error") });
       }
     });
     this.audio = audio;
@@ -88,7 +86,7 @@ export default class IsolatedPlayer extends Component {
       if (!current() || (error as Error | undefined)?.name === "AbortError") {
         return;
       }
-      this.dispatch({ type: "error", path, message: PLAY_ERROR_MESSAGE });
+      this.dispatch({ type: "error", path, message: tr("player.error") });
     });
   }
 

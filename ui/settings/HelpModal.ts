@@ -1,17 +1,18 @@
 import { Modal, type App } from "obsidian";
 import type { CheckedKey } from "../../util/settingsValidation";
 import { FIELD_NOTES } from "./settingNotes";
+import { tr } from "../../i18n";
 
 const SECTIONS: { title: string; keys: CheckedKey[] }[] = [
   {
-    title: "Library",
+    get title() { return tr("settings.library"); },
     keys: ["externalSoundFolderPath", "rootFolder", "folders", "extensions"],
   },
   {
-    title: "Playback",
+    get title() { return tr("settings.playback"); },
     keys: ["defaultFadeInMs", "defaultFadeOutMs", "stopAllFadeOutMs"],
   },
-  { title: "Thumbnails", keys: ["thumbnailFolderPath"] },
+  { get title() { return tr("settings.thumbnails"); }, keys: ["thumbnailFolderPath"] },
 ];
 
 /** Explains each free field with its rule and an example. Opened from the Help button of the settings. */
@@ -21,13 +22,13 @@ export default class HelpModal extends Modal {
   }
 
   onOpen(): void {
-    this.setTitle("Settings help");
+    this.setTitle(tr("help.title"));
     const { contentEl } = this;
     contentEl.createEl("p", {
-      text: "A field is checked when you leave it or press Enter. A value that is not accepted is not saved: it stays in the field so that you can correct it, and the reason is shown under the field. Escape gives the saved value back. The Restore button of each field puts back the value the plugin starts with.",
+      text: tr("help.intro"),
     });
     const nav = contentEl.createEl("nav", {
-      attr: { "aria-label": "Contents of the help" },
+      attr: { "aria-label": tr("help.contents") },
     });
     const list = nav.createEl("ul");
     const targets: HTMLElement[] = [];
@@ -51,8 +52,8 @@ export default class HelpModal extends Modal {
         const entry = contentEl.createDiv({ cls: "bsb-help-entry" });
         entry.createEl("h4", { text: note.name });
         entry.createEl("p", { text: note.desc });
-        entry.createEl("p", { text: `Rule: ${note.rule}` });
-        const example = entry.createEl("p", { text: "Example: " });
+        entry.createEl("p", { text: tr("help.rule", { rule: note.rule }) });
+        const example = entry.createEl("p", { text: tr("help.example") });
         example.createEl("code", { text: note.example });
       }
     }

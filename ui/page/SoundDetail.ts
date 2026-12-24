@@ -25,6 +25,7 @@ import {
 import { addIconLabel } from "./icons";
 import type IsolatedPlayer from "./IsolatedPlayer";
 import VolumeSlider from "./VolumeSlider";
+import { tr } from "../../i18n";
 
 let nextDetail = 0;
 
@@ -94,7 +95,7 @@ export default class SoundDetail extends Component {
       attr: { type: "button" },
     });
     const listenIcon = listen.createSpan({ cls: "bsb-pg-lib-listenicon" });
-    const listenLabel = listen.createSpan({ text: "Listen" });
+    const listenLabel = listen.createSpan({ text: tr("common.listen") });
     const listenStatus = listenRow.createDiv({
       cls: "bsb-pg-lib-listenstatus",
       attr: { role: "status" },
@@ -105,7 +106,7 @@ export default class SoundDetail extends Component {
     });
     // The listening volume is local and never saved: the preview follows the slider.
     const volume = new VolumeSlider(listenRow, {
-      label: "Listening volume",
+      label: tr("detail.volume"),
       value01: this.player.getVolume(),
       onInput: (value) => this.player.setVolume(value),
     });
@@ -131,20 +132,20 @@ export default class SoundDetail extends Component {
       cls: "bsb-pg-lib-favorite",
       attr: { type: "button", "aria-pressed": "false" },
     });
-    addIconLabel(favorite, "star", "Favorite");
+    addIconLabel(favorite, "star", tr("detail.favorite"));
 
     const rename = actions.createEl("button", {
       cls: "bsb-pg-lib-renamebtn",
       attr: { type: "button" },
     });
-    addIconLabel(rename, "pencil", "Rename");
+    addIconLabel(rename, "pencil", tr("common.rename"));
     const renameHint = host.createEl("p", { cls: "bsb-pg-lib-hint" });
 
     const scene = actions.createEl("button", {
       cls: "bsb-pg-lib-scenebtn",
       attr: { type: "button", "aria-haspopup": "menu" },
     });
-    addIconLabel(scene, "list-plus", "Add to scene…");
+    addIconLabel(scene, "list-plus", tr("detail.addToScene"));
     const sceneHint = host.createEl("p", { cls: "bsb-pg-lib-hint" });
     const sceneStatus = host.createDiv({
       cls: "bsb-pg-lib-scenestatus",
@@ -153,7 +154,7 @@ export default class SoundDetail extends Component {
 
     // Tags: the pills of the sound, then a combobox to add one (or to create it).
     const tags = host.createEl("fieldset", { cls: "bsb-pg-lib-sorttags" });
-    addIconLabel(tags.createEl("legend"), "tag", "Tags");
+    addIconLabel(tags.createEl("legend"), "tag", tr("settings.tags"));
     const tagField = tags.createDiv({ cls: "bsb-pg-tagfield" });
     const tagPills = tagField.createEl("ul", {
       cls: "bsb-pg-tagpills",
@@ -192,8 +193,8 @@ export default class SoundDetail extends Component {
     });
 
     const classify = host.createDiv({ cls: "bsb-pg-lib-classify" });
-    const band = this.createSelect(classify, "Default band");
-    const overwrite = this.createSelect(classify, "Overwrite band");
+    const band = this.createSelect(classify, tr("band.default"));
+    const overwrite = this.createSelect(classify, tr("band.overwrite"));
     // The text depends on the chosen band, and says when a band no longer exists: it stays on screen.
     const help = classify.createEl("p", {
       cls: "bsb-pg-lib-hint",
@@ -306,8 +307,11 @@ export default class SoundDetail extends Component {
     const favorite = this.plugin.getCollections().favorites.includes(file.path);
     els.favorite.setAttr("aria-pressed", String(favorite));
     els.favorite.toggleClass("is-active", favorite);
-    els.listen.setAttr("aria-label", `Listen to ${file.name}`);
-    els.rename.setAttr("aria-label", `Rename ${file.name}`);
+    els.listen.setAttr(
+      "aria-label",
+      tr("detail.listenTo", { name: file.name }),
+    );
+    els.rename.setAttr("aria-label", tr("rename.label", { name: file.name }));
     const blocker = this.plugin.getRenameBlocker(file.path);
     els.rename.hidden = blocker !== null;
     els.renameHint.hidden = blocker === null;
@@ -315,11 +319,14 @@ export default class SoundDetail extends Component {
       els.renameHint.setText(blocker ?? "");
     const inScenes = this.plugin.sceneSoundExists(file.path);
     els.scene.hidden = !inScenes;
-    els.scene.setAttr("aria-label", `Add to scene… (${file.name})`);
+    els.scene.setAttr(
+      "aria-label",
+      tr("detail.addToSceneNamed", { name: file.name }),
+    );
     els.sceneHint.hidden = inScenes;
     const sceneHint = this.plugin.isSceneLibraryReady()
-      ? "This sound cannot join a scene: a scene only holds sounds from a folder of the library."
-      : "Library not loaded: scenes cannot be edited yet.";
+      ? tr("detail.cannotJoin")
+      : tr("detail.notLoaded");
     if (els.sceneHint.textContent !== sceneHint)
       els.sceneHint.setText(sceneHint);
     this.renderTags(file.path);
@@ -345,7 +352,9 @@ export default class SoundDetail extends Component {
     }
     if (scenes.length > 0) menu.addSeparator();
     menu.addItem((item) =>
-      item.setTitle("New scene").onClick(() => this.addToNewScene(file)),
+      item
+        .setTitle(tr("detail.newScene"))
+        .onClick(() => this.addToNewScene(file)),
     );
     const rect = els.scene.getBoundingClientRect();
     menu.showAtPosition(
@@ -360,13 +369,13 @@ export default class SoundDetail extends Component {
     if (blocker !== null) {
       this.say(blocker);
     } else if (!scene) {
-      this.say("That scene no longer exists.");
+      this.say(tr("detail.sceneGone"));
     } else if (
       this.plugin.updateScenePaths(id, addPath(scene.paths, file.path))
     ) {
-      this.say(`${file.name} added to ${scene.name}.`);
+      this.say(tr("detail.added", { name: file.name, scene: scene.name }));
     } else {
-      this.say("The sound could not be added to the scene.");
+      this.say(tr("detail.addFailed"));
     }
   }
 
@@ -374,9 +383,8 @@ export default class SoundDetail extends Component {
     const created = this.plugin.createSceneWith("", file.path);
     this.say(
       created
-        ? `${file.name} added to the new scene ${created.name}. Rename it in the Scene tab.`
-        : (this.plugin.getSceneWriteBlocker() ??
-            "The scene could not be created."),
+        ? tr("detail.addedToNew", { name: file.name, scene: created.name })
+        : (this.plugin.getSceneWriteBlocker() ?? tr("detail.createFailed")),
     );
   }
 
@@ -747,20 +755,23 @@ export default class SoundDetail extends Component {
       els.listenIcon.dataset.icon = icon;
       setIcon(els.listenIcon, icon);
     }
-    els.listenLabel.setText(active ? "Stop" : "Listen");
+    els.listenLabel.setText(active ? tr("common.stop") : tr("common.listen"));
     els.listen.setAttr(
       "aria-label",
-      `${active ? "Stop" : "Listen to"} ${file.name}`,
+      `${active ? tr("common.stop") : tr("common.listenToShort")} ${file.name}`,
     );
     // Stop, or the end of the sound, is said: a button that changes its name is not announced.
     let status = "";
     if (active) {
       this.wasActive = true;
-      status = state.status === "loading" ? "Loading…" : "Playing";
+      status =
+        state.status === "loading"
+          ? tr("detail.loading")
+          : tr("detail.playing");
     } else if (mine) {
       this.wasActive = false;
     } else if (this.wasActive) {
-      status = "Stopped";
+      status = tr("detail.stopped");
     }
     const error = mine && state.status === "error" ? state.message : "";
     // A screen reader announces a live region each time its text is set.

@@ -1,8 +1,7 @@
 import { Modal, Notice, Setting, type App } from "obsidian";
 import type BetterSoundboardPlugin from "../main";
 import { addTag, removeTag, renameTag, type SoundTag } from "../util/soundTags";
-
-const NAME_REFUSED = "That name is empty or already used by another tag.";
+import { tr } from "../i18n";
 
 /** Creates, renames and removes the sort tags. A tag finds sounds: it has no type and no volume. */
 export class TagsManagerModal extends Modal {
@@ -20,7 +19,7 @@ export class TagsManagerModal extends Modal {
   }
 
   onOpen(): void {
-    this.setTitle("Tags");
+    this.setTitle(tr("settings.tags"));
     this.render();
   }
 
@@ -38,26 +37,26 @@ export class TagsManagerModal extends Modal {
 
     contentEl.createEl("p", {
       cls: "setting-item-description",
-      text: "A tag sorts the sounds: search finds a sound by its tags and the Mix band has a dice for each tag. It does not change how a sound plays or how loud it is; bands do that.",
+      text: tr("tags.intro"),
     });
 
     for (const tag of this.tags()) this.renderTag(tag);
     if (this.tags().length === 0) {
       contentEl.createEl("p", {
         cls: "setting-item-description",
-        text: "No tag yet. Type a name below to add one.",
+        text: tr("tags.empty"),
       });
     }
 
-    const add = new Setting(contentEl).setName("New tag");
+    const add = new Setting(contentEl).setName(tr("tags.new"));
     add.addText((text) => {
       text
-        .setPlaceholder("Name")
+        .setPlaceholder(tr("common.name"))
         .setValue(this.newName)
         .onChange((value) => {
           this.newName = value;
         });
-      text.inputEl.setAttr("aria-label", "Name of the new tag");
+      text.inputEl.setAttr("aria-label", tr("tags.newName"));
       text.inputEl.addEventListener("keydown", (event) => {
         if (event.key === "Enter") this.addNewTag();
       });
@@ -68,7 +67,7 @@ export class TagsManagerModal extends Modal {
     });
     add.addButton((button) =>
       button
-        .setButtonText("Add")
+        .setButtonText(tr("common.add"))
         .setCta()
         .onClick(() => this.addNewTag()),
     );
@@ -78,7 +77,7 @@ export class TagsManagerModal extends Modal {
     const before = this.tags();
     const next = addTag(before, this.newName);
     if (next.length === before.length) {
-      new Notice(NAME_REFUSED);
+      new Notice(tr("tags.nameRefused"));
       return;
     }
     this.plugin.setSoundTags(next);
@@ -99,16 +98,16 @@ export class TagsManagerModal extends Modal {
           (candidate) => candidate.id === tag.id,
         )?.name;
         if (renamed && renamed.name !== current) this.plugin.setSoundTags(next);
-        else if (text.getValue().trim() !== current) new Notice(NAME_REFUSED);
+        else if (text.getValue().trim() !== current) new Notice(tr("tags.nameRefused"));
         text.setValue(renamed?.name ?? current ?? tag.name);
       });
-      text.inputEl.setAttr("aria-label", `Name of the tag ${tag.name}`);
+      text.inputEl.setAttr("aria-label", tr("tags.nameOf", { name: tag.name }));
     });
     const armed = this.confirmDeleteId === tag.id;
     setting.addExtraButton((button) => {
       const label = armed
-        ? `Click again to delete ${tag.name}; its sounds lose it`
-        : `Delete ${tag.name}; its sounds lose it`;
+        ? tr("tags.confirmDelete", { name: tag.name })
+        : tr("tags.delete", { name: tag.name });
       button.extraSettingsEl.setAttr("aria-label", label);
       return button
         .setIcon("trash")
@@ -126,7 +125,7 @@ export class TagsManagerModal extends Modal {
     });
     if (armed) {
       setting.settingEl.addClass("mod-warning");
-      setting.setDesc("Click the trash again to delete this tag.");
+      setting.setDesc(tr("tags.confirmHint"));
     }
   }
 }

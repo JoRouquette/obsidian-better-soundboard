@@ -3,6 +3,7 @@ import type { PauseAction } from "../../util/globalControls";
 import type { SortOrder } from "../../util/libraryTree";
 
 import { SORT_ASC_ICON, SORT_DESC_ICON } from "../../util/iconSvg";
+import { tr } from "../../i18n";
 
 export interface TopBarHandlers {
   onStopAll(): void;
@@ -66,7 +67,7 @@ export class TopBar {
 
     const stopAll = row.createEl("button", {
       cls: "bsb-sb-btn bsb-sb-stop-all",
-      text: "Stop all",
+      text: tr("top.stopAll"),
       attr: { type: "button" },
     });
     stopAll.onclick = () => handlers.onStopAll();
@@ -86,7 +87,7 @@ export class TopBar {
 
     const volumeRow = bar.createDiv({ cls: "bsb-sb-top-row" });
     const master = volumeRow.createEl("label", { cls: "bsb-sb-master" });
-    master.createSpan({ cls: "bsb-sb-label", text: "Master" });
+    master.createSpan({ cls: "bsb-sb-label", text: tr("top.master") });
     const slider = master.createEl("input", {
       type: "range",
       cls: "bsb-sb-slider",
@@ -106,7 +107,7 @@ export class TopBar {
     // Mix band: one volume per band and a dice per sort tag, folded by default.
     this.mixEl = bar.createEl("details", { cls: "bsb-sb-mix" });
     this.mixEl.open = init.mixOpen;
-    this.mixEl.createEl("summary", { cls: "bsb-sb-mix-title", text: "Mix" });
+    this.mixEl.createEl("summary", { cls: "bsb-sb-mix-title", text: tr("top.mix") });
     this.mixBody = this.mixEl.createDiv({ cls: "bsb-sb-mix-body" });
     this.mixEl.addEventListener("toggle", () =>
       handlers.onMixToggle(this.mixEl.open),
@@ -120,11 +121,11 @@ export class TopBar {
     // View control: folders is the only view for now.
     const views = bar.createDiv({
       cls: "bsb-sb-views",
-      attr: { role: "group", "aria-label": "View" },
+      attr: { role: "group", "aria-label": tr("top.view") },
     });
     const foldersBtn = views.createEl("button", {
       cls: "bsb-sb-btn bsb-sb-view-btn is-active",
-      text: "Folders",
+      text: tr("top.folders"),
       attr: { type: "button", "aria-pressed": "true" },
     });
     foldersBtn.disabled = false;
@@ -134,8 +135,8 @@ export class TopBar {
       cls: "bsb-sb-search",
       type: "search",
       attr: {
-        placeholder: "Search sounds and folders",
-        "aria-label": "Search",
+        placeholder: tr("top.searchLabel"),
+        "aria-label": tr("common.search"),
       },
     });
     search.value = init.query;
@@ -154,8 +155,8 @@ export class TopBar {
         cls: "bsb-sb-btn bsb-sb-page",
         attr: {
           type: "button",
-          "aria-label": "Open the setup page",
-          title: "Open the setup page",
+          "aria-label": tr("top.openSetup"),
+          title: tr("top.openSetup"),
         },
       });
       setIcon(pageBtn, "sliders-horizontal");
@@ -192,7 +193,7 @@ export class TopBar {
         slider.max = "1";
         slider.step = "0.01";
         slider.value = String(row.volume);
-        slider.setAttr("aria-label", `Volume of ${row.name}`);
+        slider.setAttr("aria-label", tr("bands.volumeOf", { name: row.name }));
         slider.oninput = () =>
           this.handlers.onMixVolume(row.id, Number(slider.value));
       } else {
@@ -205,7 +206,7 @@ export class TopBar {
         cls: "bsb-sb-icon-btn bsb-sb-dice",
         attr: {
           type: "button",
-          "aria-label": `Play a random ${row.name} sound`,
+          "aria-label": tr("top.random", { name: row.name }),
         },
       });
       setIcon(dice, "dices");
@@ -218,12 +219,12 @@ export class TopBar {
 
   /** The pause button shows what the next click does; without sound it is off. */
   setPauseAction(action: PauseAction): void {
-    const label = action === "resume" ? "Resume all" : "Pause all";
+    const label = action === "resume" ? tr("top.resumeAll") : tr("top.pauseAll");
     this.pauseBtn.setText(label);
     this.pauseBtn.setAttr("aria-label", label);
     this.pauseBtn.setAttr(
       "title",
-      action === "pause" ? "Pause all. Click twice to cut at once." : label,
+      action === "pause" ? tr("top.pauseAllHint") : label,
     );
     this.pauseBtn.disabled = action === "none";
   }
@@ -234,8 +235,8 @@ export class TopBar {
     this.duckBtn.toggleClass("is-active", on);
     this.duckBtn.setAttr("aria-pressed", String(on));
     const label = on
-      ? "Duck on: volume lowered"
-      : "Duck: lower the volume for a moment";
+      ? tr("top.duckOn")
+      : tr("top.duckOff");
     this.duckBtn.setAttr("aria-label", label);
     this.duckBtn.setAttr("title", label);
   }
@@ -246,8 +247,8 @@ export class TopBar {
     this.lockBtn.toggleClass("is-active", locked);
     this.lockBtn.setAttr("aria-pressed", String(locked));
     const label = locked
-      ? "Locked: Stop all, Clear and Close are off, and no sound is cut by exclusive playback or ambience replacement"
-      : "Lock Stop all, Clear and Close, and keep every playing sound";
+      ? tr("top.locked")
+      : tr("top.lock");
     this.lockBtn.setAttr("aria-label", label);
     this.lockBtn.setAttr("title", label);
     this.stopAllBtn.disabled = locked;
@@ -257,7 +258,7 @@ export class TopBar {
     this.sortBtn.empty();
     setIcon(this.sortBtn, order === "asc" ? SORT_ASC_ICON : SORT_DESC_ICON);
     const label =
-      order === "asc" ? "Sort by name, ascending" : "Sort by name, descending";
+      order === "asc" ? tr("top.sortAsc") : tr("top.sortDesc");
     this.sortBtn.setAttr("aria-label", label);
     this.sortBtn.setAttr("title", label);
   }

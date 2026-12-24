@@ -6,6 +6,7 @@ import {
   soundFolder,
   soundName,
 } from "../../util/sceneEdit";
+import { tr, trn } from "../../i18n";
 
 export interface SceneSoundPickerOptions {
   placeholder: string;
@@ -27,11 +28,11 @@ export default class SceneSoundPicker extends SuggestModal<LibraryFile> {
   ) {
     super(app);
     this.setPlaceholder(options.placeholder);
-    this.emptyStateText = "No sound matches. Change the search.";
+    this.emptyStateText = tr("picker.noMatch");
     this.setInstructions([
-      { command: "↑↓", purpose: "to move" },
-      { command: "↵", purpose: "to choose" },
-      { command: "esc", purpose: "to close" },
+      { command: "↑↓", purpose: tr("picker.move") },
+      { command: "↵", purpose: tr("picker.choose") },
+      { command: "esc", purpose: tr("picker.close") },
     ]);
     this.note = createDiv({
       cls: "bsb-pg-picker-note",
@@ -49,8 +50,8 @@ export default class SceneSoundPicker extends SuggestModal<LibraryFile> {
     );
     this.note.setText(
       total > items.length
-        ? `Showing the first ${items.length} of ${total} sounds: narrow the search to see the others.`
-        : `${total} ${total === 1 ? "sound" : "sounds"}`,
+        ? tr("picker.capped", { count: items.length, total })
+        : trn("count.sound", total),
     );
     return items;
   }

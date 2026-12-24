@@ -25,11 +25,18 @@ import { addIcon, addIconLabel, swapIcon } from "./icons";
 import type IsolatedPlayer from "./IsolatedPlayer";
 import RenameSound from "./RenameSound";
 import SoundDetail from "./SoundDetail";
+import { tr, trn } from "../../i18n";
 
 const MODE_LABELS: Record<LibraryMode, string> = {
-  all: "All sounds",
-  favorites: "Favorites",
-  recent: "Recent",
+  get all() {
+    return tr("library.allSounds");
+  },
+  get favorites() {
+    return tr("library.favorites");
+  },
+  get recent() {
+    return tr("library.recent");
+  },
 };
 
 const MODE_ICONS: Record<LibraryMode, string> = {
@@ -122,13 +129,13 @@ export default class LibraryPanel extends Component {
       cls: "bsb-pg-lib-search",
       type: "search",
       attr: {
-        placeholder: "Search by name or tag",
-        "aria-label": "Search sounds",
+        placeholder: tr("library.searchLabel"),
+        "aria-label": tr("library.searchPlaceholder"),
       },
     });
     const modeGroup = controls.createDiv({
       cls: "bsb-pg-lib-modes",
-      attr: { role: "group", "aria-label": "Show" },
+      attr: { role: "group", "aria-label": tr("library.show") },
     });
     const modes = new Map<LibraryMode, HTMLButtonElement>();
     for (const mode of LIBRARY_MODES) {
@@ -149,7 +156,7 @@ export default class LibraryPanel extends Component {
     ).label;
     const tags = tagsBox.createDiv({
       cls: "bsb-pg-lib-tagsbody",
-      attr: { role: "group", "aria-label": "Filter by tags" },
+      attr: { role: "group", "aria-label": tr("library.filterTags") },
     });
 
     // The sound that plays, with its Stop button, whatever the tree shows.
@@ -168,7 +175,7 @@ export default class LibraryPanel extends Component {
     });
     nowStop.hidden = true;
     const nowIcon = nowStop.createSpan({ cls: "bsb-pg-lib-nowicon" });
-    const nowLabel = nowStop.createSpan({ text: "Stop" });
+    const nowLabel = nowStop.createSpan({ text: tr("common.stop") });
 
     const status = root.createDiv({
       cls: "bsb-pg-lib-status",
@@ -180,16 +187,16 @@ export default class LibraryPanel extends Component {
     const empty = list.createEl("p", { cls: "bsb-pg-lib-empty" });
     const tree = list.createDiv({
       cls: "bsb-pg-lib-tree",
-      attr: { role: "tree", "aria-label": "Sounds" },
+      attr: { role: "tree", "aria-label": tr("library.sounds") },
     });
 
     const aside = body.createDiv({
       cls: "bsb-pg-lib-detail",
-      attr: { role: "region", "aria-label": "Sound details" },
+      attr: { role: "region", "aria-label": tr("library.details") },
     });
     const detailEmpty = aside.createEl("p", {
       cls: "bsb-pg-lib-hint",
-      text: "Select a sound to see its details.",
+      text: tr("library.selectHint"),
     });
     const detail = aside.createDiv();
 
@@ -400,7 +407,10 @@ export default class LibraryPanel extends Component {
       setIcon(button, icon);
     }
     const name = row.dataset.name ?? row.dataset.path ?? "";
-    button.setAttr("aria-label", `${playing ? "Stop" : "Listen to"} ${name}`);
+    button.setAttr(
+      "aria-label",
+      `${playing ? tr("common.stop") : tr("common.listenToShort")} ${name}`,
+    );
   }
 
   /** Moves the playing mark from the row that had it to the row that has it now. */
@@ -441,7 +451,8 @@ export default class LibraryPanel extends Component {
     if (els.nowError.getText() !== error) els.nowError.setText(error);
     els.now.toggleClass("is-active", state.status !== "idle");
     els.nowStop.hidden = state.status === "idle";
-    const label = state.status === "error" ? "Dismiss" : "Stop";
+    const label =
+      state.status === "error" ? tr("common.dismiss") : tr("common.stop");
     if (els.nowLabel.getText() !== label) els.nowLabel.setText(label);
     const icon = state.status === "error" ? "x" : "square";
     if (els.nowIcon.dataset.icon !== icon) {
@@ -691,27 +702,25 @@ export default class LibraryPanel extends Component {
       return;
     }
     els.empty.removeAttribute("aria-hidden");
-    const sounds = `${soundCount} ${soundCount === 1 ? "sound" : "sounds"}`;
+    const sounds = trn("count.sound", soundCount);
     els.status.setText(
-      capped
-        ? `${sounds}. Showing the first ${MAX_ROWS} of ${total} rows: narrow the search to see the others.`
-        : sounds,
+      capped ? tr("library.capped", { sounds, max: MAX_ROWS, total }) : sounds,
     );
   }
 
   private emptyMessage(): string {
     if (this.known.size === 0) {
       return this.plugin.settings.soundLibraryLocation === "external"
-        ? "No sound found. The external sound folder cannot be read or holds no sound: check its path in the plugin settings."
-        : "No sound found. Check the sound folder in the plugin settings.";
+        ? tr("library.emptyExternal")
+        : tr("library.emptyVault");
     }
     if (this.query.trim() !== "" || this.tagIds.length > 0) {
-      return "No sound matches. Clear the search or the tags.";
+      return tr("library.noMatch");
     }
     if (this.mode === "favorites") {
-      return "No favorites yet. Select a sound and use the Favorite button.";
+      return tr("library.noFavorites");
     }
-    return "Nothing played recently. The sounds you start from the sidebar appear here.";
+    return tr("library.noRecent");
   }
 
   private renderDetail(): void {

@@ -33,6 +33,7 @@ const STORED = "data kept by the plugin, not typed in the settings tab";
 
 /** Every setting, and what this lot does with it. A new key makes this file fail until it is classified. */
 const INVENTORY: Record<keyof SoundboardSettings, Scope> = {
+  locale: { scope: "hors-lot", reason: TOGGLE },
   soundLibraryLocation: { scope: "hors-lot", reason: TOGGLE },
   externalSoundFolderPath: { scope: "lot" },
   rootFolder: { scope: "lot" },
@@ -126,7 +127,10 @@ const LOT_KEYS: CheckedKey[] = [
 
 describe("settings inventory", () => {
   it("keeps every key of the saved settings (none added, removed or renamed)", () => {
-    expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual(KEYS_BEFORE_THE_LOT);
+    // "locale" came later, with the translation of the interface.
+    expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual(
+      [...KEYS_BEFORE_THE_LOT, "locale"].sort(),
+    );
   });
 
   it("classifies every key, and only the keys that exist", () => {

@@ -2,6 +2,7 @@ import { App, Modal, Notice } from "obsidian";
 import type BetterSoundboardPlugin from "../main";
 import type { LibraryFile } from "../util/externalFiles";
 import { VaultImagePickerModal } from "./VaultImagePickerModal";
+import { tr, trn } from "../i18n";
 
 type ButtonTargetKind = "sound" | "playlist";
 
@@ -36,7 +37,7 @@ export class NoteButtonDesignerModal extends Modal {
     super(app);
     this.plugin = plugin;
     this.onInsert = onInsert;
-    this.titleEl.setText("Insert soundboard button");
+    this.titleEl.setText(tr("designer.title"));
   }
 
   onOpen(): void {
@@ -47,7 +48,7 @@ export class NoteButtonDesignerModal extends Modal {
     const categories = this.plugin.library.topFolders;
     if (!categories.length) {
       contentEl.createEl("p", {
-        text: "No sound-library categories are available yet.",
+        text: tr("designer.noCategories"),
       });
       return;
     }
@@ -68,10 +69,10 @@ export class NoteButtonDesignerModal extends Modal {
       cls: "bsb-note-button-designer-tracks",
     });
     this.playlistTrackSection.createEl("h3", {
-      text: "Playlist tracks",
+      text: tr("editor.tracks"),
     });
     this.playlistTrackSection.createEl("p", {
-      text: "Leave all tracks selected to play the complete playlist.",
+      text: tr("designer.keepAll"),
       cls: "setting-item-description",
     });
     this.playlistTrackList = this.playlistTrackSection.createDiv({
@@ -83,14 +84,14 @@ export class NoteButtonDesignerModal extends Modal {
     });
 
     const cancelButton = actions.createEl("button", {
-      text: "Cancel",
+      text: tr("common.cancel"),
       attr: { type: "button" },
     });
     cancelButton.onclick = () => this.close();
 
     const insertButton = actions.createEl("button", {
       cls: "mod-cta",
-      text: "Insert button",
+      text: tr("designer.insert"),
       attr: { type: "button" },
     });
     insertButton.onclick = () => this.insertButton();
@@ -103,18 +104,18 @@ export class NoteButtonDesignerModal extends Modal {
   }
 
   private createTargetKindField(parent: HTMLElement) {
-    const field = this.createField(parent, "Button type");
+    const field = this.createField(parent, tr("designer.buttonType"));
     this.targetKindSelect = field.createEl("select", {
       cls: "dropdown",
-      attr: { "aria-label": "Button type" },
+      attr: { "aria-label": tr("designer.buttonType") },
     });
     this.targetKindSelect.createEl("option", {
       value: "sound",
-      text: "Single sound",
+      text: tr("designer.singleSound"),
     });
     this.targetKindSelect.createEl("option", {
       value: "playlist",
-      text: "Playlist",
+      text: tr("designer.playlist"),
     });
     this.targetKindSelect.value = this.targetKind;
 
@@ -126,10 +127,10 @@ export class NoteButtonDesignerModal extends Modal {
   }
 
   private createCategoryField(parent: HTMLElement, categories: string[]) {
-    const field = this.createField(parent, "Category");
+    const field = this.createField(parent, tr("designer.category"));
     this.categorySelect = field.createEl("select", {
       cls: "dropdown",
-      attr: { "aria-label": "Sound-library category" },
+      attr: { "aria-label": tr("designer.categoryAria") },
     });
 
     for (const category of categories) {
@@ -145,10 +146,10 @@ export class NoteButtonDesignerModal extends Modal {
   }
 
   private createTargetField(parent: HTMLElement) {
-    const field = this.createField(parent, "Sound or playlist");
+    const field = this.createField(parent, tr("designer.target"));
     this.targetSelect = field.createEl("select", {
       cls: "dropdown",
-      attr: { "aria-label": "Selected sound or playlist" },
+      attr: { "aria-label": tr("designer.targetAria") },
     });
 
     this.targetSelect.onchange = () => {
@@ -158,16 +159,16 @@ export class NoteButtonDesignerModal extends Modal {
   }
 
   private createLabelField(parent: HTMLElement) {
-    const field = this.createField(parent, "Button label");
+    const field = this.createField(parent, tr("designer.label"));
     this.labelInput = field.createEl("input", {
       type: "text",
-      placeholder: "Button label",
-      attr: { "aria-label": "Button label" },
+      placeholder: tr("designer.label"),
+      attr: { "aria-label": tr("designer.label") },
     });
   }
 
   private createExclusiveField(parent: HTMLElement) {
-    const field = this.createField(parent, "Playback behavior");
+    const field = this.createField(parent, tr("designer.behavior"));
 
     field.createSpan({
       cls: "bsb-note-button-designer-description",
@@ -180,17 +181,17 @@ export class NoteButtonDesignerModal extends Modal {
       type: "checkbox",
 			cls: "bsb-note-button-designer-checkbox-input",
       attr: {
-        "aria-label": "Stop all other sounds before starting",
+        "aria-label": tr("designer.stopOthers"),
       },
     });
 
     label.createSpan({
-      text: "Stop all other sounds before starting",
+      text: tr("designer.stopOthers"),
     });
   }
 
   private createImageField(parent: HTMLElement) {
-    const field = this.createField(parent, "Button image (optional)");
+    const field = this.createField(parent, tr("designer.image"));
     const controls = field.createDiv({
       cls: "bsb-playlist-editor-cover-controls",
     });
@@ -199,13 +200,13 @@ export class NoteButtonDesignerModal extends Modal {
       type: "text",
       attr: {
         readonly: "true",
-        "aria-label": "Selected button image",
+        "aria-label": tr("designer.selectedImage"),
       },
     });
     this.updateImagePathInput();
 
     const chooseButton = controls.createEl("button", {
-      text: "Choose vault image",
+      text: tr("common.chooseVaultImage"),
       attr: { type: "button" },
     });
     chooseButton.onclick = () => {
@@ -216,7 +217,7 @@ export class NoteButtonDesignerModal extends Modal {
     };
 
     const clearButton = controls.createEl("button", {
-      text: "Clear",
+      text: tr("common.clear"),
       attr: { type: "button" },
     });
     clearButton.onclick = () => {
@@ -228,12 +229,12 @@ export class NoteButtonDesignerModal extends Modal {
   private createImageSizeField(parent: HTMLElement) {
     const field = this.createField(
       parent,
-      "Image size in px (optional)",
+      tr("designer.imageSize"),
       "bsb-note-button-designer-image-size",
     );
     field.createSpan({
       cls: "bsb-note-button-designer-description",
-      text: "Overrides the global note-button icon size for this button only.",
+      text: tr("designer.imageSizeDesc"),
     });
 
     this.imageSizeInput = field.createEl("input", {
@@ -242,9 +243,9 @@ export class NoteButtonDesignerModal extends Modal {
         min: "8",
         max: "512",
         step: "1",
-        "aria-label": "Button image size in pixels",
+        "aria-label": tr("designer.imageSizeAria"),
       },
-      placeholder: "Uses global size",
+      placeholder: tr("designer.globalSize"),
     });
   }
 
@@ -276,8 +277,8 @@ export class NoteButtonDesignerModal extends Modal {
         value: "",
         text:
           this.targetKind === "sound"
-            ? "No sounds found in this category"
-            : "No playlists found in this category",
+            ? tr("designer.noSounds")
+            : tr("designer.noPlaylists"),
       });
       this.targetSelect.disabled = true;
     } else {
@@ -298,7 +299,7 @@ export class NoteButtonDesignerModal extends Modal {
 
       return content.playlists.map((playlist) => ({
         value: playlist.path,
-        label: `${playlist.name} (${playlist.tracks.length} tracks)`,
+        label: trn("designer.playlistOption", playlist.tracks.length, { name: playlist.name }),
       }));
     }
 
@@ -370,7 +371,7 @@ export class NoteButtonDesignerModal extends Modal {
     if (!playlist || !playlist.tracks.length) {
       this.playlistTrackList.createDiv({
         cls: "bsb-playlist-editor-empty",
-        text: "This playlist has no playable tracks.",
+        text: tr("designer.noPlayable"),
       });
       return;
     }
@@ -387,7 +388,7 @@ export class NoteButtonDesignerModal extends Modal {
       checkbox.checked = true;
       checkbox.setAttr(
         "aria-label",
-        `Include track ${index + 1}: ${track.basename}`,
+        tr("designer.includeTrack", { index: index + 1, name: track.basename }),
       );
 
       row.createSpan({
@@ -408,20 +409,20 @@ export class NoteButtonDesignerModal extends Modal {
   private updateImagePathInput() {
     if (!this.imagePathInput) return;
     this.imagePathInput.value = this.imagePath;
-    this.imagePathInput.placeholder = "No image selected";
+    this.imagePathInput.placeholder = tr("designer.noImage");
     this.imagePathInput.title = this.imagePath;
   }
 
   private insertButton() {
     const targetPath = this.targetSelect.value.trim();
     if (!targetPath) {
-      new Notice("Choose a sound or playlist first.");
+      new Notice(tr("designer.chooseFirst"));
       return;
     }
 
     const label = this.labelInput.value.trim();
     if (!label) {
-      new Notice("Enter a button label.");
+      new Notice(tr("designer.enterLabel"));
       return;
     }
 
@@ -433,13 +434,13 @@ export class NoteButtonDesignerModal extends Modal {
     if (this.targetKind === "playlist") {
       const playlist = this.plugin.findPlaylistByPath(targetPath);
       if (!playlist || !playlist.tracks.length) {
-        new Notice("The selected playlist has no playable tracks.");
+        new Notice(tr("designer.selectedNoPlayable"));
         return;
       }
 
       const selected = [...this.selectedTrackIndices].sort((a, b) => a - b);
       if (!selected.length) {
-        new Notice("Select at least one playlist track.");
+        new Notice(tr("designer.selectTrack"));
         return;
       }
 
@@ -476,12 +477,12 @@ export class NoteButtonDesignerModal extends Modal {
 
     const value = Number(raw);
     if (!Number.isInteger(value) || value < 8 || value > 512) {
-      new Notice("Image size must be a whole number between 8 and 512.");
+      new Notice(tr("designer.sizeRange"));
       return null;
     }
 
     if (!this.imagePath) {
-      new Notice("Choose an image before setting an individual image size.");
+      new Notice(tr("designer.imageFirst"));
       return null;
     }
 

@@ -13,6 +13,7 @@ import {
 } from "../../util/settingsValidation";
 import FolderSuggest from "./FolderSuggest";
 import { FIELD_NOTES } from "./settingNotes";
+import { tr } from "../../i18n";
 
 export type FieldValue = string | number | string[];
 
@@ -83,7 +84,7 @@ const FIELD_SPECS: Record<CheckedKey, FieldSpec> = {
         await assertExternalDirectory(path);
         return null;
       } catch {
-        return "This folder cannot be read. Check that it exists and that you may open it.";
+        return tr("field.unreadable");
       }
     },
     rescan: "soon",
@@ -136,7 +137,7 @@ export function addValidatedField(
     });
     if (!active) return "";
     const check = spec.check(savedText(), folderExists);
-    return check.ok ? "" : `The saved value is not accepted. ${check.message}`;
+    return check.ok ? "" : tr("field.savedRefused", { message: check.message });
   };
 
   const sameValue = (a: FieldValue, b: FieldValue): boolean =>
@@ -201,7 +202,7 @@ export function addValidatedField(
       return;
     }
     if (!(await store(checked.value))) {
-      refuse("The change could not be saved. The saved value is kept.");
+      refuse(tr("field.saveFailed"));
       return;
     }
     input.value = savedText();
@@ -215,7 +216,7 @@ export function addValidatedField(
       return;
     }
     if (!(await store(defaultValue))) {
-      refuse("The default could not be saved. The saved value is kept.");
+      refuse(tr("field.defaultFailed"));
       return;
     }
     if (input !== null) input.value = savedText();
@@ -256,7 +257,10 @@ export function addValidatedField(
     }
   });
 
-  const restoreLabel = `Restore the default of ${note.name} (${spec.toText(defaultValue) || "empty"})`;
+  const restoreLabel = tr("field.restore", {
+    name: note.name,
+    value: spec.toText(defaultValue) || tr("field.empty"),
+  });
   setting.addExtraButton((button) => {
     button
       .setIcon("rotate-ccw")

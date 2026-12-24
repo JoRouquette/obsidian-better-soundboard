@@ -8,6 +8,7 @@
  */
 
 import type { DockEntry } from "./dockState";
+import { tr } from "../i18n";
 
 export const MAX_RECENTS = 10;
 export const MAX_SCENE_NAME = 60;
@@ -68,7 +69,7 @@ export function sanitizeScenes(raw: unknown): Scene[] {
     if (paths.length === 0) continue;
     out.push({
       id,
-      name: cleanSceneName(typeof name === "string" ? name : "", `Scene ${out.length + 1}`),
+      name: cleanSceneName(typeof name === "string" ? name : "", tr("scenes.defaultName", { n: out.length + 1 })),
       paths,
     });
   }
@@ -140,7 +141,7 @@ export function addScene(
   const cleaned = cleanPathList([...paths]);
   if (cleaned.length === 0) return [...scenes];
   const id = newSceneId(scenes, stamp);
-  const fallback = `Scene ${scenes.length + 1}`;
+  const fallback = tr("scenes.defaultName", { n: scenes.length + 1 });
   return [...scenes, { id, name: cleanSceneName(name, fallback), paths: cleaned }];
 }
 

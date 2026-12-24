@@ -1,12 +1,6 @@
 import { Component } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
-import {
-  DEFAULT_BAND_NAMES,
-  addBand,
-  removeBand,
-  renameBand,
-  setBandType,
-} from "../../util/bands";
+import { addBand, removeBand, renameBand, setBandType } from "../../util/bands";
 import {
   MAX_NAME_LENGTH,
   TAG_TYPES,
@@ -24,6 +18,7 @@ import {
 } from "../../util/usageSettings";
 import { addHeading, addHelp, addIconLabel } from "./icons";
 import VolumeSlider from "./VolumeSlider";
+import { bandName, tr } from "../../i18n";
 
 let nextPanel = 0;
 
@@ -45,9 +40,15 @@ const ACTION_ICONS: Record<RowAction, string> = {
 };
 
 const TYPE_LABELS: Record<TagType, string> = {
-  ambience: "Ambience",
-  music: "Music",
-  effect: "Effect",
+  get ambience() {
+    return tr("type.ambience");
+  },
+  get music() {
+    return tr("type.music");
+  },
+  get effect() {
+    return tr("type.effect");
+  },
 };
 
 interface Item {
@@ -148,14 +149,12 @@ export default class UsagePanel extends Component {
       wrap,
       "h3",
       kind === "tag" ? "tag" : "audio-lines",
-      kind === "tag" ? "Tags" : "Your bands",
+      kind === "tag" ? tr("settings.tags") : tr("usage.yourBands"),
     );
     addHelp(
       wrap,
       kind === "tag" ? "About tags" : "About bands",
-      kind === "tag"
-        ? "A tag helps you find sounds. It never changes how a sound plays."
-        : "A band decides how its sounds behave (its type) and how loud they are. Deleting a band sends its sounds back to their default band.",
+      kind === "tag" ? tr("usage.tagsHint") : tr("usage.bandsHint"),
     );
     const error = wrap.createDiv({
       cls: "bsb-pg-scene-error",
@@ -163,21 +162,21 @@ export default class UsagePanel extends Component {
     });
     const empty = wrap.createEl("p", {
       cls: "bsb-pg-lib-hint",
-      text:
-        kind === "tag"
-          ? "No tag yet. Type a name below to add one."
-          : "No band of your own yet. Type a name below to add one.",
+      text: kind === "tag" ? tr("tags.empty") : tr("bands.empty"),
     });
     const list = wrap.createEl("ul", {
       cls: "bsb-pg-usage-list",
       attr: {
-        "aria-label": kind === "tag" ? "Tags" : "Bands of your own",
+        "aria-label":
+          kind === "tag" ? tr("settings.tags") : tr("usage.ownBands"),
       },
     });
     list.setAttribute("role", "list");
     const add = wrap.createDiv({ cls: "bsb-pg-usage-add" });
     const label = add.createEl("label", { cls: "bsb-pg-lib-field" });
-    label.createSpan({ text: kind === "tag" ? "New tag" : "New band" });
+    label.createSpan({
+      text: kind === "tag" ? tr("tags.new") : tr("bands.new"),
+    });
     const input = label.createEl("input", {
       type: "text",
       attr: { maxlength: String(MAX_NAME_LENGTH), autocomplete: "off" },
@@ -185,7 +184,7 @@ export default class UsagePanel extends Component {
     let type: HTMLSelectElement | undefined;
     if (kind === "band") {
       const typeLabel = add.createEl("label", { cls: "bsb-pg-lib-field" });
-      typeLabel.createSpan({ text: "Type of the new band" });
+      typeLabel.createSpan({ text: tr("bands.newType") });
       type = typeLabel.createEl("select");
       for (const value of TAG_TYPES) {
         type.createEl("option", { value, text: TYPE_LABELS[value] });
@@ -196,7 +195,11 @@ export default class UsagePanel extends Component {
       cls: "mod-cta",
       attr: { type: "button" },
     });
-    addIconLabel(button, "plus", kind === "tag" ? "Add tag" : "Add band");
+    addIconLabel(
+      button,
+      "plus",
+      kind === "tag" ? tr("usage.addTag") : tr("usage.addBand"),
+    );
 
     this.registerDomEvent(button, "click", () => this.add(kind));
     this.registerDomEvent(input, "keydown", (event: KeyboardEvent) => {
@@ -252,34 +255,30 @@ export default class UsagePanel extends Component {
 
   private buildDefaultBands(root: HTMLElement): void {
     const wrap = root.createEl("section", { cls: "bsb-pg-usage-section" });
-    addHeading(wrap, "h3", "sliders-horizontal", "Default bands");
-    addHelp(
-      wrap,
-      "About default bands",
-      "Music, Ambience and Effect always exist. They cannot be renamed or deleted; you set how loud each one is.",
-    );
+    addHeading(wrap, "h3", "sliders-horizontal", tr("usage.defaultBands"));
+    addHelp(wrap, "About default bands", tr("usage.defaultBandsHint"));
     this.defaultsError = wrap.createDiv({
       cls: "bsb-pg-scene-error",
       attr: { role: "alert" },
     });
     const list = wrap.createEl("ul", {
       cls: "bsb-pg-usage-list",
-      attr: { "aria-label": "Default bands", role: "list" },
+      attr: { "aria-label": tr("usage.defaultBands"), role: "list" },
     });
     for (const type of TAG_TYPES) {
       const row = list.createEl("li", { cls: "bsb-pg-usage-row" });
       row.createSpan({
         cls: "bsb-pg-usage-name",
-        text: DEFAULT_BAND_NAMES[type],
+        text: bandName(type),
       });
-      this.buildSlider(row, type, DEFAULT_BAND_NAMES[type]);
+      this.buildSlider(row, type, bandName(type));
     }
   }
 
   private buildSlider(row: HTMLElement, id: string, name: string): void {
     this.dropSlider(id);
     const slider = new VolumeSlider(row, {
-      label: `Volume of band ${name}`,
+      label: tr("usage.volumeOfBand", { name }),
       hideLabel: true,
       value01: this.volumeOf(id),
       attrs: { "data-band": id, "data-key": `slider:${id}` },
@@ -404,7 +403,7 @@ export default class UsagePanel extends Component {
     if (kind === "band" && item.type !== undefined) {
       const select = row.createEl("select", {
         attr: {
-          "aria-label": `Type of band ${item.name}`,
+          "aria-label": tr("usage.typeOfBand", { name: item.name }),
           "data-key": `band:${item.id}:type`,
         },
       });
@@ -414,8 +413,22 @@ export default class UsagePanel extends Component {
       select.value = item.type;
       this.buildSlider(row, item.id, item.name);
     }
-    this.button(row, kind, item, "rename", "Rename", `Rename ${item.name}`);
-    this.button(row, kind, item, "delete", "Delete", `Delete ${item.name}`);
+    this.button(
+      row,
+      kind,
+      item,
+      "rename",
+      tr("common.rename"),
+      tr("rename.label", { name: item.name }),
+    );
+    this.button(
+      row,
+      kind,
+      item,
+      "delete",
+      tr("common.delete"),
+      tr("usage.delete", { name: item.name }),
+    );
   }
 
   private renderEdit(row: HTMLElement, kind: Kind, item: Item): void {
@@ -425,7 +438,10 @@ export default class UsagePanel extends Component {
         maxlength: String(MAX_NAME_LENGTH),
         autocomplete: "off",
         value: this.draft[kind] ?? item.name,
-        "aria-label": `New name of ${kind} ${item.name}`,
+        "aria-label": tr(
+          kind === "tag" ? "usage.newTagName" : "usage.newBandName",
+          { name: item.name },
+        ),
         "data-key": `${kind}:${item.id}:input`,
       },
     });
@@ -434,8 +450,8 @@ export default class UsagePanel extends Component {
       kind,
       item,
       "save",
-      "Save",
-      `Save the new name of ${item.name}`,
+      tr("common.save"),
+      tr("usage.saveName", { name: item.name }),
       "mod-cta",
     );
     this.button(
@@ -443,8 +459,8 @@ export default class UsagePanel extends Component {
       kind,
       item,
       "cancel-rename",
-      "Cancel",
-      `Cancel renaming ${item.name}`,
+      tr("common.cancel"),
+      tr("usage.cancelRenaming", { name: item.name }),
     );
   }
 
@@ -457,7 +473,10 @@ export default class UsagePanel extends Component {
     this.shownCount = count;
     const group = row.createDiv({
       cls: "bsb-pg-usage-confirm",
-      attr: { role: "group", "aria-label": `Delete ${item.name}` },
+      attr: {
+        role: "group",
+        "aria-label": tr("usage.delete", { name: item.name }),
+      },
     });
     const questionId = `${this.uid}-q-${kind}`;
     group.createEl("p", {
@@ -469,8 +488,8 @@ export default class UsagePanel extends Component {
       kind,
       item,
       "confirm",
-      "Confirm delete",
-      `Confirm delete ${item.name}`,
+      tr("common.confirmDeleteShort"),
+      tr("usage.confirmDelete", { name: item.name }),
       "mod-warning",
       questionId,
     );
@@ -479,8 +498,8 @@ export default class UsagePanel extends Component {
       kind,
       item,
       "cancel-delete",
-      "Cancel",
-      `Cancel deleting ${item.name}`,
+      tr("common.cancel"),
+      tr("usage.cancelDeleting", { name: item.name }),
     );
   }
   private focusKey(key: string): boolean {
@@ -576,7 +595,11 @@ export default class UsagePanel extends Component {
     section.input.value = "";
     this.clearError(kind);
     this.renderList(kind);
-    this.announce(`${kind === "tag" ? "Tag" : "Band"} “${check.name}” added.`);
+    this.announce(
+      tr(kind === "tag" ? "usage.tagAdded" : "usage.bandAdded", {
+        name: check.name,
+      }),
+    );
     section.input.focus();
   }
 
@@ -645,7 +668,7 @@ export default class UsagePanel extends Component {
           );
         }
       });
-      this.announce(`Renamed “${item.name}” to “${check.name}”.`);
+      this.announce(tr("usage.renamed", { old: item.name, name: check.name }));
     }
     this.draft[kind] = undefined;
     this.editing[kind] = undefined;
@@ -662,7 +685,9 @@ export default class UsagePanel extends Component {
     if (this.shownCount !== undefined && count !== this.shownCount) {
       this.renderList(kind);
       this.announce(
-        `The number of sounds changed. ${deleteQuestion(kind, item.name, count)}`,
+        tr("usage.countChanged", {
+          question: deleteQuestion(kind, item.name, count),
+        }),
       );
       this.focusKey(`${kind}:${item.id}:confirm`);
       return;
@@ -683,7 +708,11 @@ export default class UsagePanel extends Component {
     });
     this.confirming[kind] = undefined;
     this.renderList(kind);
-    this.announce(`${kind === "tag" ? "Tag" : "Band"} “${item.name}” deleted.`);
+    this.announce(
+      tr(kind === "tag" ? "usage.tagDeleted" : "usage.bandDeleted", {
+        name: item.name,
+      }),
+    );
     const left = this.items(kind);
     const next = left[Math.min(position, left.length - 1)];
     if (!next || !this.focusKey(`${kind}:${next.id}:delete`)) {
@@ -704,7 +733,9 @@ export default class UsagePanel extends Component {
         setBandType(this.plugin.getUserBands(), id, value),
       ),
     );
-    this.announce(`The type of “${band.name}” is now ${TYPE_LABELS[value]}.`);
+    this.announce(
+      tr("usage.typeChanged", { name: band.name, type: TYPE_LABELS[value] }),
+    );
   }
 
   private writeVolume(id: string, slider: VolumeSlider, volume: number): void {
