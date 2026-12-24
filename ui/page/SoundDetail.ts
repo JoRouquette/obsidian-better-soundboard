@@ -1,8 +1,8 @@
-import { Component, Menu } from "obsidian";
+import { Component, Menu, setIcon } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
 import type { TreeFile } from "../../util/libraryTree";
 import { sceneOf } from "../../util/collections";
-import { isActive, type PlaybackState } from "../../util/isolatedPlayback";
+import { isListening, type PlaybackState } from "../../util/isolatedPlayback";
 import { addPath } from "../../util/sceneEdit";
 import {
   bandOptions,
@@ -25,6 +25,8 @@ interface DetailElements {
   sceneHint: HTMLElement;
   sceneStatus: HTMLElement;
   listen: HTMLButtonElement;
+  listenIcon: HTMLElement;
+  listenLabel: HTMLElement;
   volume: HTMLInputElement;
   listenStatus: HTMLElement;
   listenError: HTMLElement;
@@ -61,6 +63,38 @@ export default class SoundDetail extends Component {
     const host = this.host;
     const name = host.createEl("h3", { cls: "bsb-pg-lib-name" });
     const path = host.createEl("p", { cls: "bsb-pg-lib-path" });
+
+    const listenBox = host.createDiv({ cls: "bsb-pg-lib-listen" });
+    const listenRow = listenBox.createDiv({ cls: "bsb-pg-lib-listenrow" });
+    const listen = listenRow.createEl("button", {
+      cls: "bsb-pg-lib-listenbtn",
+      attr: { type: "button" },
+    });
+    const listenIcon = listen.createSpan({ cls: "bsb-pg-lib-listenicon" });
+    const listenLabel = listen.createSpan({ text: "Listen" });
+    const listenStatus = listenRow.createDiv({
+      cls: "bsb-pg-lib-listenstatus",
+      attr: { role: "status" },
+    });
+    const listenError = listenRow.createDiv({
+      cls: "bsb-pg-lib-listenerror",
+      attr: { role: "alert" },
+    });
+    const volumeLabel = listenRow.createEl("label", {
+      cls: "bsb-pg-lib-volume",
+    });
+    volumeLabel.createSpan({ text: "Listening volume" });
+    const volume = volumeLabel.createEl("input", {
+      type: "range",
+      attr: { min: "0", max: "1", step: "0.05" },
+    });
+    listenBox.createEl("p", {
+      cls: "bsb-pg-lib-hint",
+      text: "Local preview: it does not affect the scene. Enter plays, Escape stops.",
+      attr: { id: `${this.id}-preview` },
+    });
+    listen.setAttr("aria-describedby", `${this.id}-preview`);
+
     const favorite = host.createEl("button", {
       cls: "bsb-pg-lib-favorite",
       text: "Favorite",
@@ -85,35 +119,6 @@ export default class SoundDetail extends Component {
       attr: { role: "status" },
     });
 
-    const listenBox = host.createDiv({ cls: "bsb-pg-lib-listen" });
-    const listen = listenBox.createEl("button", {
-      cls: "bsb-pg-lib-listenbtn",
-      text: "Listen",
-      attr: { type: "button" },
-    });
-    const volumeLabel = listenBox.createEl("label", {
-      cls: "bsb-pg-lib-volume",
-    });
-    volumeLabel.createSpan({ text: "Listening volume" });
-    const volume = volumeLabel.createEl("input", {
-      type: "range",
-      attr: { min: "0", max: "1", step: "0.05" },
-    });
-    const listenStatus = listenBox.createDiv({
-      cls: "bsb-pg-lib-listenstatus",
-      attr: { role: "status" },
-    });
-    const listenError = listenBox.createDiv({
-      cls: "bsb-pg-lib-listenerror",
-      attr: { role: "alert" },
-    });
-    listenBox.createEl("p", {
-      cls: "bsb-pg-lib-hint",
-      text: "Preview only: the Stop all button of the sidebar does not stop it.",
-      attr: { id: `${this.id}-preview` },
-    });
-    listen.setAttr("aria-describedby", `${this.id}-preview`);
-
     const tags = host.createEl("fieldset", { cls: "bsb-pg-lib-sorttags" });
     tags.createEl("legend", { text: "Tags" });
 
@@ -136,6 +141,8 @@ export default class SoundDetail extends Component {
       sceneHint,
       sceneStatus,
       listen,
+      listenIcon,
+      listenLabel,
       volume,
       listenStatus,
       listenError,
@@ -156,7 +163,8 @@ export default class SoundDetail extends Component {
     this.registerDomEvent(scene, "click", () => this.openSceneMenu());
     this.registerDomEvent(listen, "click", () => {
       if (!this.file) return;
-      if (isActive(this.player.getState())) this.player.stop();
+      if (isListening(this.player.getState(), this.file.path))
+        this.player.stop();
       else this.player.start(this.file.path);
     });
     this.registerDomEvent(volume, "input", () => {
@@ -183,14 +191,13 @@ export default class SoundDetail extends Component {
     this.stopListening?.();
   }
 
-  /** Shows a sound, or nothing: the player follows the selection. */
+  /** Shows a sound, or nothing. A sound that plays keeps playing. */
   show(file: TreeFile | undefined): void {
     if (file?.path !== this.file?.path) {
       this.wasActive = false;
       this.els?.sceneStatus.setText("");
     }
     this.file = file;
-    this.player.select(file?.path);
     this.render();
   }
 
@@ -377,8 +384,13 @@ export default class SoundDetail extends Component {
     const file = this.file;
     if (!els || !file) return;
     const mine = state.status !== "idle" && state.path === file.path;
-    const active = mine && isActive(state);
-    els.listen.setText(active ? "Stop" : "Listen");
+    const active = isListening(state, file.path);
+    const icon = active ? "square" : "play";
+    if (els.listenIcon.dataset.icon !== icon) {
+      els.listenIcon.dataset.icon = icon;
+      setIcon(els.listenIcon, icon);
+    }
+    els.listenLabel.setText(active ? "Stop" : "Listen");
     els.listen.setAttr(
       "aria-label",
       `${active ? "Stop" : "Listen to"} ${file.name}`,

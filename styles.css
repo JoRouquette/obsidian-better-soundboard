@@ -1030,6 +1030,7 @@
   align-self: flex-start;
 }
 .bsb-pg-lib-row {
+  position: relative;
   display: flex;
   align-items: center;
   min-height: 28px;
@@ -1087,8 +1088,126 @@
   outline-offset: -2px;
 }
 
+/* A live region stays rendered while empty; the band only shows while a preview loads, plays or failed. */
+.bsb-pg-lib-now:not(.is-active) {
+  position: absolute;
+}
+
+.bsb-pg-lib-now.is-active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2) var(--size-4-3);
+  padding: var(--size-4-1) var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+}
+
+.bsb-pg-lib-nowerror {
+  color: var(--text-error);
+}
+
+.bsb-pg-lib-nowstop {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  min-height: 24px;
+}
+
+.bsb-pg-lib-nowstop[hidden] {
+  display: none;
+}
+
+.bsb-pg-lib-nowicon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.bsb-pg-lib-nowicon .svg-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.bsb-pg-lib-rowname {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* The play button of a sound row: seen on hover and on keyboard focus, always on the row that plays. */
+.bsb-pg-lib-rowplay {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  margin: 0 0 0 var(--size-4-2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.1s ease-in-out;
+}
+
+.bsb-pg-lib-rowplay .svg-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.bsb-pg-lib-row:hover .bsb-pg-lib-rowplay,
+.bsb-pg-lib-row:focus-within .bsb-pg-lib-rowplay,
+.bsb-pg-lib-row.is-playing .bsb-pg-lib-rowplay {
+  opacity: 1;
+}
+
+.bsb-pg-lib-rowplay:hover,
+.bsb-pg-lib-rowplay:active {
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+/* The row that plays: the square icon, the button that stays, and a mark that does not move the text. */
+.bsb-pg-lib-row.is-playing::after {
+  content: "";
+  position: absolute;
+  inset-block: var(--size-4-1);
+  inset-inline-start: var(--size-4-1);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--interactive-accent);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .bsb-pg-lib-rowplay {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .bsb-pg-lib-rowplay {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bsb-pg-lib-rowplay {
+    transition: none;
+  }
+}
+
 .bsb-pg-lib-mode:focus-visible,
-.bsb-pg-lib-favorite:focus-visible {
+.bsb-pg-lib-favorite:focus-visible,
+.bsb-pg-lib-nowstop:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 1px;
 }
@@ -1146,9 +1265,33 @@
   min-height: 24px;
 }
 
+.bsb-pg-lib-listenrow {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2) var(--size-4-3);
+}
+
 .bsb-pg-lib-listenbtn {
-  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
   min-height: 24px;
+}
+
+.bsb-pg-lib-listenicon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.bsb-pg-lib-listenicon .svg-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.bsb-pg-lib-listenstatus {
+  color: var(--text-muted);
 }
 
 .bsb-pg-lib-listenbtn:focus-visible,
@@ -1201,6 +1344,10 @@
 
 /* A live region stays rendered while empty, or a screen reader may miss its first text. */
 .bsb-pg-lib-scenestatus:empty,
+.bsb-pg-lib-listenstatus:empty,
+.bsb-pg-lib-nowstatus:empty,
+.bsb-pg-lib-nowerror:empty,
+.bsb-pg-lib-listenerror:empty,
 .bsb-pg-scene-error:empty,
 .bsb-pg-scene-status:empty {
   position: absolute;

@@ -42,16 +42,16 @@ describe("navigate", () => {
     expect(navigate(rows, current, key)).toEqual(expected);
   });
 
-  it("Enter toggles a folder and does nothing on a sound", () => {
-    expect(navigate(rows, "Music", "Enter")).toEqual({
-      type: "toggle",
-      path: "Music",
-    });
-    expect(navigate(rows, "Ambience", "Enter")).toEqual({
-      type: "toggle",
-      path: "Ambience",
-    });
-    expect(navigate(rows, "Music/a.mp3", "Enter")).toBeNull();
+  it.each([
+    // a folder keeps toggling
+    ["Music", "Enter", { type: "toggle", path: "Music" }],
+    ["Ambience", "Enter", { type: "toggle", path: "Ambience" }],
+    // a sound is previewed
+    ["Music/a.mp3", "Enter", { type: "preview", path: "Music/a.mp3" }],
+    // Space stays free, on a folder as on a sound
+    ["Music/a.mp3", " ", null],
+  ])("%s with %j", (current, key, expected) => {
+    expect(navigate(rows, current, key)).toEqual(expected);
   });
 
   it.each(["Tab", " ", "a", "PageDown", "arrowdown", "", "Escape", "F2"])(
@@ -94,6 +94,7 @@ describe("navigate", () => {
     });
     expect(navigate(rows, undefined, "ArrowRight")).toBeNull();
     expect(navigate(rows, undefined, "Enter")).toBeNull();
+    expect(navigate(rows, undefined, " ")).toBeNull();
   });
 
   it("gives nothing when there are no rows", () => {

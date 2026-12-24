@@ -1,5 +1,10 @@
-import { Component } from "obsidian";
+import { Component, setIcon } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
+import {
+  isActive,
+  isListening,
+  type PlaybackState,
+} from "../../util/isolatedPlayback";
 import { buildTree, treeFiles, type TreeFile } from "../../util/libraryTree";
 import {
   libraryView,
@@ -29,7 +34,15 @@ const NAV_KEYS = new Set([
   "Enter",
 ]);
 
+let nextPanel = 0;
+
 interface PanelElements {
+  now: HTMLElement;
+  nowStatus: HTMLElement;
+  nowError: HTMLElement;
+  nowStop: HTMLButtonElement;
+  nowIcon: HTMLElement;
+  nowLabel: HTMLElement;
   search: HTMLInputElement;
   modes: Map<LibraryMode, HTMLButtonElement>;
   tags: HTMLElement;
@@ -71,6 +84,9 @@ export default class LibraryPanel extends Component {
   private pending: { from: string; to: string } | undefined;
   /** A row that gets the focus as soon as the library lists it. */
   private focusOnList: string | undefined;
+  /** The row that shows the playing mark: only this one and the next are touched. */
+  private playingPath: string | undefined;
+  private readonly id = `bsb-pg-lib-${nextPanel++}`;
   private els: PanelElements | undefined;
 
   constructor(
@@ -112,6 +128,24 @@ export default class LibraryPanel extends Component {
     const tags = controls.createEl("fieldset", { cls: "bsb-pg-lib-tags" });
     tags.createEl("legend", { text: "Filter by tags" });
 
+    // The sound that plays, with its Stop button, whatever the tree shows.
+    const now = root.createDiv({ cls: "bsb-pg-lib-now" });
+    const nowStatus = now.createDiv({
+      cls: "bsb-pg-lib-nowstatus",
+      attr: { role: "status" },
+    });
+    const nowError = now.createDiv({
+      cls: "bsb-pg-lib-nowerror",
+      attr: { role: "alert" },
+    });
+    const nowStop = now.createEl("button", {
+      cls: "bsb-pg-lib-nowstop",
+      attr: { type: "button" },
+    });
+    nowStop.hidden = true;
+    const nowIcon = nowStop.createSpan({ cls: "bsb-pg-lib-nowicon" });
+    const nowLabel = nowStop.createSpan({ text: "Stop" });
+
     const status = root.createDiv({
       cls: "bsb-pg-lib-status",
       attr: { role: "status" },
@@ -136,6 +170,12 @@ export default class LibraryPanel extends Component {
     const detail = aside.createDiv();
 
     this.els = {
+      now,
+      nowStatus,
+      nowError,
+      nowStop,
+      nowIcon,
+      nowLabel,
       search,
       modes,
       tags,
@@ -180,6 +220,16 @@ export default class LibraryPanel extends Component {
       const row = rowOf(event.target);
       const rowPath = row?.dataset.path;
       if (!row || rowPath === undefined) return;
+      const button = (event.target as HTMLElement | null)?.closest(
+        ".bsb-pg-lib-rowplay",
+      );
+      if (button) {
+        // The button starts or stops the preview. The focus goes to the row, as for
+        // a click on the row: the button is no Tab stop and never keeps the focus.
+        this.togglePreview(rowPath);
+        row.focus();
+        return;
+      }
       if (row.dataset.kind === "folder") this.toggleFolder(rowPath);
       else row.focus();
     });
@@ -192,6 +242,15 @@ export default class LibraryPanel extends Component {
       if (this.rendering) return;
       this.focusOnList = undefined;
       if (rowPath !== undefined) this.onRowFocused(rowPath);
+    });
+    this.registerDomEvent(nowStop, "click", () => this.player.stop());
+    // Escape ends a preview that plays, from anywhere in the panel. It is taken
+    // only then: with nothing playing it stays with the menus and modals of Obsidian.
+    this.registerDomEvent(root, "keydown", (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (!isActive(this.player.getState())) return;
+      event.preventDefault();
+      this.player.stop();
     });
     this.registerDomEvent(tree, "keydown", (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
@@ -206,7 +265,12 @@ export default class LibraryPanel extends Component {
         }
         return;
       }
-      const key = event.key === " " ? "Enter" : event.key;
+      if (event.key === " ") {
+        // Space does nothing here (it stays free), but it must not scroll the list.
+        event.preventDefault();
+        return;
+      }
+      const key = event.key;
       const action = navigate(
         this.shown.rows.map((row) => ({
           path: row.path,
@@ -219,8 +283,18 @@ export default class LibraryPanel extends Component {
       );
       if (NAV_KEYS.has(key)) event.preventDefault();
       if (!action) return;
+      // A held Enter must not start and stop the preview again and again.
+      if (action.type === "preview" && event.repeat) return;
       this.apply(action);
     });
+
+    // The rows follow the player without a redraw: the focus stays where it is.
+    this.register(
+      this.player.onChange((state) => {
+        this.syncPlayback(state);
+        this.renderNow(state);
+      }),
+    );
 
     this.refresh();
   }
@@ -239,6 +313,7 @@ export default class LibraryPanel extends Component {
     this.renderTagFilter();
     this.renderTree();
     this.renderDetail();
+    this.renderNow(this.player.getState());
     if (this.focusOnList !== undefined && this.known.has(this.focusOnList)) {
       this.focusOnList = undefined;
     }
@@ -281,9 +356,78 @@ export default class LibraryPanel extends Component {
     this.renderTree(path);
   }
 
+  /** Starts the preview of a sound, or stops it when it already plays. */
+  private togglePreview(path: string): void {
+    if (!this.known.has(path)) return;
+    if (isListening(this.player.getState(), path)) this.player.stop();
+    else this.player.start(path);
+  }
+
+  /** Gives a file row its playing mark and the icon of its button. */
+  private markRow(row: HTMLElement, playing: boolean): void {
+    row.toggleClass("is-playing", playing);
+    const button = row.querySelector<HTMLElement>(".bsb-pg-lib-rowplay");
+    if (!button) return;
+    const icon = playing ? "square" : "play";
+    if (button.dataset.icon !== icon) {
+      button.dataset.icon = icon;
+      setIcon(button, icon);
+    }
+    const name = row.dataset.name ?? row.dataset.path ?? "";
+    button.setAttr("aria-label", `${playing ? "Stop" : "Listen to"} ${name}`);
+  }
+
+  /** Moves the playing mark from the row that had it to the row that has it now. */
+  private syncPlayback(state: PlaybackState): void {
+    const next = isActive(state) ? state.path : undefined;
+    if (next === this.playingPath) return;
+    const previous = this.playingPath;
+    this.playingPath = next;
+    if (previous !== undefined) {
+      const row = this.rowElement(previous);
+      if (row) this.markRow(row, false);
+    }
+    if (next !== undefined) {
+      const row = this.rowElement(next);
+      if (row) this.markRow(row, true);
+    }
+  }
+
+  private soundName(path: string): string {
+    return this.known.get(path)?.name ?? path.slice(path.lastIndexOf("/") + 1);
+  }
+
+  /** The band above the tree: what plays, or what failed, and the way to end it. */
+  private renderNow(state: PlaybackState): void {
+    const els = this.els;
+    if (!els) return;
+    let status = "";
+    let error = "";
+    if (isActive(state)) {
+      const name = this.soundName(state.path);
+      status =
+        state.status === "loading" ? `Loading ${name}…` : `Playing ${name}`;
+    } else if (state.status === "error") {
+      error = `Could not play ${this.soundName(state.path)}. ${state.message}`;
+    }
+    // A screen reader announces a live region each time its text is set.
+    if (els.nowStatus.getText() !== status) els.nowStatus.setText(status);
+    if (els.nowError.getText() !== error) els.nowError.setText(error);
+    els.now.toggleClass("is-active", state.status !== "idle");
+    els.nowStop.hidden = state.status === "idle";
+    const label = state.status === "error" ? "Dismiss" : "Stop";
+    if (els.nowLabel.getText() !== label) els.nowLabel.setText(label);
+    const icon = state.status === "error" ? "x" : "square";
+    if (els.nowIcon.dataset.icon !== icon) {
+      els.nowIcon.dataset.icon = icon;
+      setIcon(els.nowIcon, icon);
+    }
+  }
   private apply(action: NavAction): void {
     if (action.type === "focus") {
       this.rowElement(action.path)?.focus();
+    } else if (action.type === "preview") {
+      this.togglePreview(action.path);
     } else if (this.filtering()) {
       return;
     } else if (action.type === "open") {
@@ -393,7 +537,10 @@ export default class LibraryPanel extends Component {
       button.setAttr("aria-pressed", String(mode === this.mode));
     }
     tree.empty();
-    for (const row of rows) {
+    this.playingPath = undefined;
+    const playingNow = this.player.getState();
+    for (const [index, row] of rows.entries()) {
+      const nameId = `${this.id}-name-${index}`;
       const attr: Record<string, string> = {
         role: "treeitem",
         "aria-level": String(row.depth + 1),
@@ -402,8 +549,27 @@ export default class LibraryPanel extends Component {
         "data-kind": row.kind,
       };
       if (row.kind === "folder") attr["aria-expanded"] = String(row.open);
-      else attr["aria-selected"] = String(row.path === this.selected);
-      tree.createDiv({ cls: "bsb-pg-lib-row", text: row.name, attr });
+      else {
+        attr["aria-selected"] = String(row.path === this.selected);
+        // The play button sits inside the row: the name of the row is the name span alone.
+        attr["aria-labelledby"] = nameId;
+        attr["data-name"] = row.name;
+      }
+      const item = tree.createDiv({ cls: "bsb-pg-lib-row", attr });
+      item.createSpan({
+        cls: "bsb-pg-lib-rowname",
+        text: row.name,
+        attr: { id: nameId },
+      });
+      if (row.kind === "file") {
+        item.createEl("button", {
+          cls: "bsb-pg-lib-rowplay",
+          attr: { type: "button", tabindex: "-1" },
+        });
+        const playing = isListening(playingNow, row.path);
+        if (playing) this.playingPath = row.path;
+        this.markRow(item, playing);
+      }
     }
     if (hadFocus || focusPath !== undefined) {
       const kept =

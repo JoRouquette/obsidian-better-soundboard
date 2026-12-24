@@ -14,22 +14,28 @@ export type PlaybackEvent =
   | { type: "ended"; path: string }
   | { type: "error"; path: string; message: string }
   | { type: "stop" }
-  | { type: "select"; path?: string }
   | { type: "leave" }
   | { type: "close" };
 
 export const IDLE: PlaybackState = { status: "idle" };
 
 /** True while a sound loads or plays, that is while the audio element runs. */
-export function isActive(state: PlaybackState): boolean {
+export function isActive(
+  state: PlaybackState,
+): state is Extract<PlaybackState, { status: "loading" | "playing" }> {
   return state.status === "loading" || state.status === "playing";
+}
+
+/** True while this very sound loads or plays. */
+export function isListening(state: PlaybackState, path: string): boolean {
+  return isActive(state) && state.path === path;
 }
 
 /**
  * One sound at a time. Every way out (stop, another sound, another tab,
  * closing the page) ends the listening; an error keeps its path and message
- * until the user does something else. Events of a sound that was replaced
- * are ignored.
+ * until the user does something else. Choosing another sound in the list does
+ * not end it. Events of a sound that was replaced are ignored.
  */
 export function playbackReducer(
   state: PlaybackState,
@@ -43,16 +49,10 @@ export function playbackReducer(
         ? { status: "playing", path: event.path }
         : state;
     case "ended":
-      return isActive(state) && "path" in state && state.path === event.path
-        ? IDLE
-        : state;
+      return isActive(state) && state.path === event.path ? IDLE : state;
     case "error":
-      return isActive(state) && "path" in state && state.path === event.path
+      return isActive(state) && state.path === event.path
         ? { status: "error", path: event.path, message: event.message }
-        : state;
-    case "select":
-      return state.status !== "idle" && state.path !== event.path
-        ? IDLE
         : state;
     case "stop":
     case "leave":
