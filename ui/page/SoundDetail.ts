@@ -10,7 +10,18 @@ import {
   normalizeClassification,
   parseDefaultBand,
 } from "../../util/soundClassification";
-import { toggleTagId } from "../../util/soundTags";
+import type { SoundTag } from "../../util/soundTags";
+import {
+  addTagAndAssign,
+  applyTagResult,
+  buildOptions,
+  defaultActiveIndex,
+  describeSuggestions,
+  optionName,
+  pickOnEnter,
+  removeTagId,
+  type TagOption,
+} from "../../util/tagField";
 import type IsolatedPlayer from "./IsolatedPlayer";
 import VolumeSlider from "./VolumeSlider";
 
@@ -30,7 +41,11 @@ interface DetailElements {
   listenLabel: HTMLElement;
   listenStatus: HTMLElement;
   listenError: HTMLElement;
-  tags: HTMLElement;
+  tagPills: HTMLElement;
+  tagInput: HTMLInputElement;
+  tagList: HTMLElement;
+  tagError: HTMLElement;
+  tagStatus: HTMLElement;
   band: HTMLSelectElement;
   overwrite: HTMLSelectElement;
   help: HTMLElement;
@@ -43,8 +58,15 @@ interface DetailElements {
  */
 export default class SoundDetail extends Component {
   private file: TreeFile | undefined;
-  private tagSignature = "";
+  private pillSignature = "";
+  private optionSignature = "";
   private bandSignature = "";
+  private options: TagOption[] = [];
+  private listOpen = false;
+  private activeIndex = -1;
+  /** The pill that a first Backspace on an empty field has announced for removal. */
+  private armedRemoval: string | undefined;
+  private readonly speakTokens = { error: 0, status: 0 };
   private els: DetailElements | undefined;
   private stopListening: (() => void) | undefined;
   private wasActive = false;
@@ -118,8 +140,45 @@ export default class SoundDetail extends Component {
       attr: { role: "status" },
     });
 
+    // Tags: the pills of the sound, then a combobox to add one (or to create it).
     const tags = host.createEl("fieldset", { cls: "bsb-pg-lib-sorttags" });
     tags.createEl("legend", { text: "Tags" });
+    const tagField = tags.createDiv({ cls: "bsb-pg-tagfield" });
+    const tagPills = tagField.createEl("ul", {
+      cls: "bsb-pg-tagpills",
+      attr: { role: "list", "aria-label": "Tags of this sound" },
+    });
+    const tagInput = tagField.createEl("input", {
+      cls: "bsb-pg-tagfield-input",
+      type: "text",
+      attr: {
+        role: "combobox",
+        "aria-label": "Add a tag",
+        placeholder: "Add a tag",
+        "aria-autocomplete": "list",
+        "aria-expanded": "false",
+        "aria-controls": `${this.id}-taglist`,
+        autocomplete: "off",
+        spellcheck: "false",
+      },
+    });
+    const tagList = tags.createEl("ul", {
+      cls: "bsb-pg-tagsuggest",
+      attr: {
+        id: `${this.id}-taglist`,
+        role: "listbox",
+        "aria-label": "Tag suggestions",
+      },
+    });
+    tagList.hidden = true;
+    const tagError = tags.createDiv({
+      cls: "bsb-pg-tagfield-error",
+      attr: { id: `${this.id}-tagerror`, role: "alert" },
+    });
+    const tagStatus = tags.createDiv({
+      cls: "bsb-pg-tagfield-status",
+      attr: { role: "status" },
+    });
 
     const classify = host.createDiv({ cls: "bsb-pg-lib-classify" });
     const band = this.createSelect(classify, "Default band");
@@ -144,7 +203,11 @@ export default class SoundDetail extends Component {
       listenLabel,
       listenStatus,
       listenError,
-      tags,
+      tagPills,
+      tagInput,
+      tagList,
+      tagError,
+      tagStatus,
       band,
       overwrite,
       help,
@@ -163,14 +226,41 @@ export default class SoundDetail extends Component {
         this.player.stop();
       else this.player.start(this.file.path);
     });
-    this.registerDomEvent(tags, "change", (event: Event) => {
-      const input = event.target as HTMLInputElement | null;
-      const id = input?.dataset.tagId;
-      if (!this.file || !id) return;
-      this.plugin.setTagIdsForPath(
-        this.file.path,
-        toggleTagId(this.plugin.getTagIdsForPath(this.file.path), id),
+    this.registerDomEvent(tagInput, "input", () => {
+      // The next keystroke silences the last announcement.
+      this.armedRemoval = undefined;
+      this.speak("status", "");
+      this.setTagError("");
+      this.listOpen = true;
+      this.activeIndex = -1;
+      this.renderSuggestions();
+    });
+    // The list opens on a click in the field, not on the focus: Tab through the field stays quiet.
+    this.registerDomEvent(tagInput, "click", () => this.openSuggestions());
+    this.registerDomEvent(tagInput, "keydown", (event) =>
+      this.onTagKeydown(event),
+    );
+    this.registerDomEvent(tagInput, "blur", () => {
+      this.armedRemoval = undefined;
+      this.closeSuggestions();
+    });
+    // The mouse must not take the focus from the field: a click on a line keeps typing possible.
+    this.registerDomEvent(tagList, "mousedown", (event) =>
+      event.preventDefault(),
+    );
+    this.registerDomEvent(tagList, "click", (event) => {
+      const line = (event.target as HTMLElement).closest<HTMLElement>(
+        "[data-index]",
       );
+      const option = this.options[Number(line?.dataset.index)];
+      if (option) this.assignTag(optionName(option));
+    });
+    this.registerDomEvent(tagPills, "click", (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>(
+        "[data-tag-id]",
+      );
+      const id = button?.dataset.tagId;
+      if (id) this.removeTag(id);
     });
     this.registerDomEvent(band, "change", () => this.writeBands());
     this.registerDomEvent(overwrite, "change", () => this.writeBands());
@@ -188,6 +278,7 @@ export default class SoundDetail extends Component {
     if (file?.path !== this.file?.path) {
       this.wasActive = false;
       this.els?.sceneStatus.setText("");
+      this.resetTagField();
     }
     this.file = file;
     this.render();
@@ -286,37 +377,308 @@ export default class SoundDetail extends Component {
     return wrap.createEl("select");
   }
 
+  // ===== Tags =====
+
+  /** The tags of a sound that still exist, in the order the user gave them. */
+  private assignedTags(path: string): SoundTag[] {
+    const known = new Map(this.plugin.getSoundTags().map((t) => [t.id, t]));
+    return this.plugin
+      .getTagIdsForPath(path)
+      .map((id) => known.get(id))
+      .filter((tag): tag is SoundTag => tag !== undefined);
+  }
+
   private renderTags(path: string): void {
     const els = this.els;
     if (!els) return;
+    const assigned = this.assignedTags(path);
+    els.tagPills.hidden = assigned.length === 0;
+    const signature = `${path}|${assigned.map((t) => `${t.id}:${t.name}`).join("|")}`;
+    if (signature !== this.pillSignature) {
+      this.pillSignature = signature;
+      const active = els.tagPills.doc.activeElement;
+      const focusedId = els.tagPills.contains(active)
+        ? (active as HTMLElement).dataset.tagId
+        : undefined;
+      els.tagPills.empty();
+      for (const tag of assigned) {
+        const pill = els.tagPills.createEl("li", { cls: "bsb-pg-tagpill" });
+        pill.createSpan({ cls: "bsb-pg-tagpill-name", text: tag.name });
+        const remove = pill.createEl("button", {
+          cls: "bsb-pg-tagpill-remove",
+          attr: {
+            type: "button",
+            "aria-label": `Remove tag ${tag.name}`,
+            "data-tag-id": tag.id,
+          },
+        });
+        setIcon(remove.createSpan({ attr: { "aria-hidden": "true" } }), "x");
+      }
+      // A pill that is redrawn must not take the focus with it.
+      if (focusedId !== undefined) {
+        const same = Array.from(
+          els.tagPills.querySelectorAll<HTMLElement>("button[data-tag-id]"),
+        ).find((button) => button.dataset.tagId === focusedId);
+        (same ?? els.tagInput).focus();
+      }
+    }
+    this.renderSuggestions();
+  }
+
+  private renderSuggestions(): void {
+    const els = this.els;
+    const file = this.file;
+    if (!els || !file) return;
+    this.options = this.listOpen
+      ? buildOptions(
+          this.plugin.getSoundTags(),
+          this.plugin.getTagIdsForPath(file.path),
+          els.tagInput.value,
+        )
+      : [];
+    const open = this.options.length > 0;
+    // The first line is active as soon as there is a list, so that Enter takes it.
+    if (!open) this.activeIndex = -1;
+    else if (this.activeIndex < 0 || this.activeIndex >= this.options.length)
+      this.activeIndex = defaultActiveIndex(this.options);
+    els.tagList.hidden = !open;
+    els.tagInput.setAttr("aria-expanded", String(open));
+    const signature = this.options
+      .map(
+        (o) => `${o.kind}:${o.kind === "tag" ? o.tag.id : ""}:${optionName(o)}`,
+      )
+      .join("|");
+    if (signature !== this.optionSignature) {
+      this.optionSignature = signature;
+      els.tagList.empty();
+      this.options.forEach((option, index) => {
+        const line = els.tagList.createEl("li", {
+          cls: "bsb-pg-tagsuggest-item",
+          attr: {
+            id: `${this.id}-tagopt-${index}`,
+            role: "option",
+            "data-index": String(index),
+          },
+        });
+        line.createSpan({
+          text:
+            option.kind === "create"
+              ? `Create tag “${option.name}”`
+              : option.tag.name,
+        });
+        line.toggleClass("is-create", option.kind === "create");
+      });
+      // The status line tells how many lines the list has each time it opens or changes.
+      if (this.listOpen && (open || els.tagInput.value.trim() !== ""))
+        this.speak("status", describeSuggestions(this.options.length));
+    }
+    Array.from(els.tagList.children).forEach((line, index) => {
+      const selected = index === this.activeIndex;
+      line.setAttr("aria-selected", String(selected));
+      line.toggleClass("is-active", selected);
+    });
+    if (open) {
+      els.tagInput.setAttr(
+        "aria-activedescendant",
+        `${this.id}-tagopt-${this.activeIndex}`,
+      );
+    } else {
+      els.tagInput.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  private openSuggestions(): void {
+    if (this.listOpen) return;
+    this.listOpen = true;
+    this.activeIndex = -1;
+    this.renderSuggestions();
+  }
+
+  private closeSuggestions(): void {
+    this.listOpen = false;
+    this.activeIndex = -1;
+    this.renderSuggestions();
+  }
+
+  private resetTagField(): void {
+    const els = this.els;
+    if (!els) return;
+    els.tagInput.value = "";
+    this.armedRemoval = undefined;
+    this.speak("status", "");
+    this.setTagError("");
+    this.closeSuggestions();
+  }
+
+  /**
+   * Sets the text of a live region. A screen reader announces a region each time its text is set,
+   * so the same text a second time is cleared first and set again at the next tick, or it would
+   * stay silent. A newer call cancels the pending one.
+   */
+  private speak(kind: "error" | "status", text: string): void {
+    const els = this.els;
+    if (!els) return;
+    const region = kind === "error" ? els.tagError : els.tagStatus;
+    const token = ++this.speakTokens[kind];
+    if (text !== "" && region.getText() === text) {
+      region.setText("");
+      window.setTimeout(() => {
+        if (token === this.speakTokens[kind]) region.setText(text);
+      }, 50);
+    } else if (region.getText() !== text) {
+      region.setText(text);
+    }
+  }
+
+  private setTagError(text: string): void {
+    const els = this.els;
+    if (!els) return;
+    this.speak("error", text);
+    if (text === "") els.tagInput.removeAttribute("aria-invalid");
+    else els.tagInput.setAttr("aria-invalid", "true");
+  }
+
+  private onTagKeydown(event: KeyboardEvent): void {
+    const els = this.els;
+    if (!els || event.isComposing) return;
+    if (event.key !== "Backspace") this.armedRemoval = undefined;
+    switch (event.key) {
+      case "ArrowDown":
+      case "ArrowUp": {
+        event.preventDefault();
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        const wasOpen = this.listOpen;
+        this.listOpen = true;
+        if (!wasOpen) this.activeIndex = -1;
+        this.renderSuggestions();
+        const count = this.options.length;
+        if (count === 0) return;
+        if (!wasOpen) {
+          if (step < 0) this.activeIndex = count - 1;
+        } else {
+          this.activeIndex = (this.activeIndex + step + count) % count;
+        }
+        this.renderSuggestions();
+        break;
+      }
+      case "Enter": {
+        event.preventDefault();
+        const pick = pickOnEnter(
+          this.options,
+          this.activeIndex,
+          els.tagInput.value,
+        );
+        if (pick.kind === "assign") this.assignTag(pick.name);
+        break;
+      }
+      case "Escape":
+        // Escape closes the list; a second one clears the field. An idle field leaves Escape alone.
+        if (this.listOpen) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.closeSuggestions();
+        } else if (els.tagInput.value !== "") {
+          event.preventDefault();
+          event.stopPropagation();
+          els.tagInput.value = "";
+          this.setTagError("");
+        }
+        break;
+      case "Backspace": {
+        // A key that is held must never empty the pills: only a fresh press counts.
+        if (els.tagInput.value !== "" || !this.file) break;
+        const last = this.assignedTags(this.file.path).pop();
+        if (!last) break;
+        event.preventDefault();
+        if (event.repeat) break;
+        if (this.armedRemoval === last.id) {
+          this.armedRemoval = undefined;
+          this.removeTag(last.id);
+        } else {
+          this.armedRemoval = last.id;
+          this.speak("status", `Press Backspace again to remove ${last.name}`);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  /**
+   * Gives the sound the tag of this name, and creates the tag when it does not exist. The write
+   * blocker is asked first, so nothing is written when it says no. A change is up to two writes
+   * (the tags, then the tags of the sound): if one throws, applyTagResult puts the state of
+   * before back, so a tag that the sound does not carry is never reported as added.
+   */
+  private assignTag(name: string): void {
+    const els = this.els;
+    const file = this.file;
+    if (!els || !file) return;
+    const blocker = this.plugin.getWriteBlocker();
+    if (blocker !== null) {
+      this.setTagError(blocker);
+      return;
+    }
     const tags = this.plugin.getSoundTags();
-    const signature = tags.map((tag) => `${tag.id}:${tag.name}`).join("|");
-    const checked = this.plugin.getTagIdsForPath(path);
-    if (signature !== this.tagSignature) {
-      this.tagSignature = signature;
-      for (const child of Array.from(els.tags.children)) {
-        if (child.tagName !== "LEGEND") child.remove();
-      }
-      if (tags.length === 0) {
-        els.tags.createEl("p", {
-          cls: "bsb-pg-lib-hint",
-          text: "No tags yet. Create some in the Usage settings tab.",
-        });
-      }
-      for (const tag of tags) {
-        const label = els.tags.createEl("label", { cls: "bsb-pg-lib-tag" });
-        label.createEl("input", {
-          type: "checkbox",
-          attr: { "data-tag-id": tag.id },
-        });
-        label.createSpan({ text: tag.name });
-      }
+    const ids = this.plugin.getTagIdsForPath(file.path);
+    const result = addTagAndAssign(tags, ids, name);
+    if (!result.ok) {
+      this.setTagError(result.error);
+      return;
     }
-    for (const box of Array.from(
-      els.tags.querySelectorAll<HTMLInputElement>("input[data-tag-id]"),
-    )) {
-      box.checked = checked.includes(box.dataset.tagId ?? "");
+    const label =
+      result.tags.find((tag) => tag.id === result.tagId)?.name ?? name.trim();
+    const already = !result.created && ids.includes(result.tagId);
+    const saved = applyTagResult(
+      this.plugin,
+      file.path,
+      { tags, ids },
+      result,
+      (error) => console.error("Better Soundboard: tag write failed", error),
+    );
+    if (!saved) {
+      this.setTagError(
+        `Tag “${label}” could not be saved. Nothing was changed.`,
+      );
+      return;
     }
+    els.tagInput.value = "";
+    this.setTagError("");
+    this.speak(
+      "status",
+      already
+        ? `This sound already has the tag “${label}”.`
+        : `Tag “${label}” added.`,
+    );
+    this.closeSuggestions();
+    this.renderTags(file.path);
+    els.tagInput.focus();
+  }
+
+  private removeTag(tagId: string): void {
+    const els = this.els;
+    const file = this.file;
+    if (!els || !file) return;
+    const blocker = this.plugin.getWriteBlocker();
+    if (blocker !== null) {
+      this.setTagError(blocker);
+      return;
+    }
+    const label = this.plugin
+      .getSoundTags()
+      .find((tag) => tag.id === tagId)?.name;
+    this.plugin.setTagIdsForPath(
+      file.path,
+      removeTagId(this.plugin.getTagIdsForPath(file.path), tagId),
+    );
+    this.setTagError("");
+    this.speak(
+      "status",
+      label === undefined ? "Tag removed." : `Tag “${label}” removed.`,
+    );
+    this.renderTags(file.path);
+    els.tagInput.focus();
   }
 
   private renderBands(path: string): void {

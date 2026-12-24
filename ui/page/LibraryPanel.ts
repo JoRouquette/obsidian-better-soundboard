@@ -76,7 +76,7 @@ export default class LibraryPanel extends Component {
     capped: false,
     soundCount: 0,
   };
-  private tagSignature = "";
+  private tagSignature: string | undefined;
   private rendering = false;
   private soundDetail: SoundDetail | undefined;
   private renamePanel: RenameSound | undefined;
@@ -481,11 +481,17 @@ export default class LibraryPanel extends Component {
     const tags = this.plugin.getSoundTags();
     const signature = tags.map((tag) => `${tag.id}:${tag.name}`).join("|");
     this.tagIds = this.tagIds.filter((id) => tags.some((tag) => tag.id === id));
-    els.tags.hidden = tags.length === 0;
     if (signature === this.tagSignature) return;
     this.tagSignature = signature;
     for (const child of Array.from(els.tags.children)) {
       if (child.tagName !== "LEGEND") child.remove();
+    }
+    // The filter stays on screen without a tag: it says where tags come from.
+    if (tags.length === 0) {
+      els.tags.createEl("p", {
+        cls: "bsb-pg-lib-hint",
+        text: "No tags yet: add one to a sound in its details.",
+      });
     }
     for (const tag of tags) {
       const label = els.tags.createEl("label", { cls: "bsb-pg-lib-tag" });
