@@ -21,12 +21,12 @@ const DEFAULTS = {
   folders: ["TTRPG Sounds"],
   masterVolume: 1,
   duckLevel: 0.3,
-  tileHeightPx: 100,
-  tileSizingMode: "fixed-height",
+  noteIconSizePx: 40,
+  arrangementFirst: "default",
   folderViewModes: {} as Record<string, string>,
-  style: {
-    sounds: { cardBg: "", cardBorder: "" },
-    ambience: { cardBg: "", cardBorder: "" },
+  nested: {
+    first: { a: "", b: "" },
+    second: { a: "", b: "" },
   },
 };
 
@@ -51,17 +51,17 @@ describe("mergeWithDefaults", () => {
   it("does not share references with the defaults", () => {
     const merged = mergeWithDefaults(DEFAULTS, {});
     merged.folders.push("x");
-    merged.style.sounds.cardBg = "red";
+    merged.nested.first.a = "red";
     expect(DEFAULTS.folders).toEqual(["TTRPG Sounds"]);
-    expect(DEFAULTS.style.sounds.cardBg).toBe("");
+    expect(DEFAULTS.nested.first.a).toBe("");
   });
 
-  it("deep-merges a partial nested style instead of dropping its siblings", () => {
+  it("deep-merges a partial nested object instead of dropping its siblings", () => {
     const merged = mergeWithDefaults(DEFAULTS, {
-      style: { sounds: { cardBg: "#fff" } },
+      nested: { first: { a: "#fff" } },
     });
-    expect(merged.style.sounds).toEqual({ cardBg: "#fff", cardBorder: "" });
-    expect(merged.style.ambience).toEqual({ cardBg: "", cardBorder: "" });
+    expect(merged.nested.first).toEqual({ a: "#fff", b: "" });
+    expect(merged.nested.second).toEqual({ a: "", b: "" });
   });
 
   it("falls back to the default when the type is wrong", () => {
@@ -70,7 +70,7 @@ describe("mergeWithDefaults", () => {
       includeRootFiles: "yes",
       folders: "a, b",
       masterVolume: "loud",
-      style: "red",
+      nested: "red",
     });
     expect(merged).toEqual(DEFAULTS);
   });
@@ -78,10 +78,10 @@ describe("mergeWithDefaults", () => {
   it("rejects NaN and Infinity", () => {
     const merged = mergeWithDefaults(DEFAULTS, {
       masterVolume: Number.NaN,
-      tileHeightPx: Infinity,
+      noteIconSizePx: Infinity,
     });
     expect(merged.masterVolume).toBe(1);
-    expect(merged.tileHeightPx).toBe(100);
+    expect(merged.noteIconSizePx).toBe(40);
   });
 
   it("clamps numbers that have a known range", () => {
@@ -91,18 +91,22 @@ describe("mergeWithDefaults", () => {
     expect(mergeWithDefaults(DEFAULTS, { masterVolume: -2 }).masterVolume).toBe(
       0,
     );
-    expect(mergeWithDefaults(DEFAULTS, { tileHeightPx: 0 }).tileHeightPx).toBe(
-      1,
-    );
+    expect(
+      mergeWithDefaults(DEFAULTS, { noteIconSizePx: 0 }).noteIconSizePx,
+    ).toBe(1);
   });
 
   it("rejects values outside an enum", () => {
     const merged = mergeWithDefaults(DEFAULTS, {
       soundLibraryLocation: "cloud",
-      tileSizingMode: "aspect-ratio",
+      arrangementFirst: "sounds",
     });
     expect(merged.soundLibraryLocation).toBe("vault");
-    expect(merged.tileSizingMode).toBe("aspect-ratio");
+    expect(merged.arrangementFirst).toBe("sounds");
+    expect(
+      mergeWithDefaults(DEFAULTS, { arrangementFirst: "nowhere" })
+        .arrangementFirst,
+    ).toBe("default");
   });
 
   it("keeps only string entries in free-form records", () => {
@@ -463,5 +467,168 @@ describe("schema 2: backup and unknown keys", () => {
       '{"__proto__": {"x": 1}, "constructor": 2, "ok": 3}',
     );
     expect(sanitizePersistedData(raw, DEFAULTS).unknownKeys).toEqual({ ok: 3 });
+  });
+});
+
+describe("schema 4: the tile and style settings are dropped", () => {
+  const REMOVED_KEYS = [
+    "tileSizingMode",
+    "tileAspectRatioPreset",
+    "tileHeightPx",
+    "style",
+  ];
+  const REMOVED_VALUES = {
+    tileSizingMode: "aspect-ratio",
+    tileAspectRatioPreset: "4:3",
+    tileHeightPx: 140,
+    style: {
+      sounds: { cardBg: "#123456", cardBorder: "red" },
+      ambience: { buttonColor: "blue" },
+    },
+  };
+  const KEPT = { masterVolume: 0.3, rootFolder: "Audio", noteIconSizePx: 64 };
+  const collections = {
+    favorites: [],
+    recents: [],
+    scenes: [],
+    dockPaths: [],
+  };
+
+  function fileV3(settings: Record<string, unknown>) {
+    return {
+      schemaVersion: 3,
+      settings,
+      soundPrefs: { "vault:a.mp3": { volume: 0.5, loop: true } },
+      playlistPrefs: {},
+      durations: {},
+      collections,
+    };
+  }
+
+  it("moves to schema 4", () => {
+    expect(SCHEMA_VERSION).toBe(4);
+  });
+
+  it("drops the four keys of a schema 3 file and keeps the other settings", () => {
+    const raw = fileV3({ ...DEFAULTS, ...KEPT, ...REMOVED_VALUES });
+    const loaded = sanitizePersistedData(raw, DEFAULTS);
+    for (const key of REMOVED_KEYS) {
+      expect(loaded.settings, key).not.toHaveProperty(key);
+    }
+    expect(loaded.settings).toEqual({ ...DEFAULTS, ...KEPT });
+    expect(loaded.schemaVersion).toBe(4);
+    expect(loaded.soundPrefs).toEqual({
+      "vault:a.mp3": { volume: 0.5, loop: true },
+    });
+
+    const written = toPersistedObject(loaded);
+    expect(written.schemaVersion).toBe(4);
+    expect(written.settings).toEqual({ ...DEFAULTS, ...KEPT });
+    expect(deepEqual(raw, written)).toBe(false);
+  });
+
+  it("asks for a backup named data.json.v3.bak for a schema 3 file", () => {
+    const raw = fileV3({ ...DEFAULTS, ...REMOVED_VALUES });
+    expect(needsBackup(raw)).toBe(true);
+    expect(backupFileName(raw)).toBe("data.json.v3.bak");
+  });
+
+  it("drops the four keys even when their values are corrupted", () => {
+    const raw = fileV3({
+      ...DEFAULTS,
+      ...KEPT,
+      tileSizingMode: 7,
+      tileAspectRatioPreset: null,
+      tileHeightPx: "tall",
+      style: "red",
+    });
+    const loaded = sanitizePersistedData(raw, DEFAULTS);
+    for (const key of REMOVED_KEYS) {
+      expect(loaded.settings, key).not.toHaveProperty(key);
+    }
+    expect(loaded.settings).toEqual({ ...DEFAULTS, ...KEPT });
+
+    const nonFinite = fileV3({
+      ...DEFAULTS,
+      tileHeightPx: Number.NaN,
+      style: [1, 2],
+    });
+    const cleaned = sanitizePersistedData(nonFinite, DEFAULTS);
+    expect(cleaned.settings).toEqual(DEFAULTS);
+  });
+
+  it("drops the four keys of a file older than schema 3 too", () => {
+    const loaded = sanitizePersistedData(
+      { schemaVersion: 2, settings: { ...KEPT, ...REMOVED_VALUES } },
+      DEFAULTS,
+    );
+    expect(loaded.schemaVersion).toBe(4);
+    expect(loaded.settings).toEqual({ ...DEFAULTS, ...KEPT });
+  });
+
+  it.each([undefined, 0, 1, 2])(
+    "drops the four keys of a file with schema %s and moves it to schema 4",
+    (schemaVersion) => {
+      const loaded = sanitizePersistedData(
+        { schemaVersion, settings: { ...KEPT, ...REMOVED_VALUES } },
+        DEFAULTS,
+      );
+      for (const key of REMOVED_KEYS) {
+        expect(loaded.settings, key).not.toHaveProperty(key);
+      }
+      expect(loaded.settings).toEqual({ ...DEFAULTS, ...KEPT });
+      expect(loaded.schemaVersion).toBe(4);
+    },
+  );
+
+  // The purge runs once, when a file older than schema 4 is read: it is not replayed on a schema 4 file.
+  it("keeps the four keys of a file already at schema 4, without backup", () => {
+    const raw = {
+      schemaVersion: 4,
+      settings: { ...DEFAULTS, ...REMOVED_VALUES },
+      soundPrefs: {},
+      playlistPrefs: {},
+      durations: {},
+      collections,
+    };
+    const loaded = sanitizePersistedData(raw, DEFAULTS);
+    for (const key of REMOVED_KEYS) {
+      expect(loaded.settings, key).toHaveProperty(key);
+    }
+    expect(loaded.schemaVersion).toBe(4);
+    expect(needsBackup(raw)).toBe(false);
+  });
+
+  it("keeps the four keys of a file from a newer schema and asks for a backup", () => {
+    const raw = {
+      schemaVersion: 5,
+      settings: { ...DEFAULTS, ...REMOVED_VALUES },
+      soundPrefs: {},
+      playlistPrefs: {},
+      durations: {},
+      collections,
+    };
+    const loaded = sanitizePersistedData(raw, DEFAULTS);
+    for (const key of REMOVED_KEYS) {
+      expect(loaded.settings, key).toHaveProperty(key);
+    }
+    expect(loaded.schemaVersion).toBe(5);
+    expect(needsBackup(raw)).toBe(true);
+    expect(backupFileName(raw)).toBe("data.json.v5.bak");
+  });
+
+  it("leaves a clean schema 4 file unchanged and without backup", () => {
+    const raw = {
+      schemaVersion: 4,
+      settings: { ...DEFAULTS, ...KEPT },
+      soundPrefs: { "vault:a.mp3": { volume: 0.5, loop: true } },
+      playlistPrefs: {},
+      durations: {},
+      collections,
+    };
+    expect(needsBackup(raw)).toBe(false);
+    expect(
+      deepEqual(raw, toPersistedObject(sanitizePersistedData(raw, DEFAULTS))),
+    ).toBe(true);
   });
 });

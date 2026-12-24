@@ -55,9 +55,6 @@ const INVENTORY: Record<keyof SoundboardSettings, Scope> = {
   ambienceFoldersMigrated: { scope: "interne", reason: STORED },
   simpleView: { scope: "hors-lot", reason: VIEW },
   folderViewModes: { scope: "interne", reason: STORED },
-  tileSizingMode: { scope: "hors-lot", reason: VIEW },
-  tileAspectRatioPreset: { scope: "hors-lot", reason: VIEW },
-  tileHeightPx: { scope: "hors-lot", reason: VIEW },
   limitTileTitlesToOneLine: { scope: "hors-lot", reason: VIEW },
   noteIconSizePx: { scope: "hors-lot", reason: BOUNDED },
   toolbarFourFolders: { scope: "hors-lot", reason: VIEW },
@@ -70,11 +67,10 @@ const INVENTORY: Record<keyof SoundboardSettings, Scope> = {
   arrangementFirst: { scope: "hors-lot", reason: VIEW },
   arrangementSecond: { scope: "hors-lot", reason: VIEW },
   arrangementThird: { scope: "hors-lot", reason: VIEW },
-  style: { scope: "interne", reason: STORED },
 };
 
-/** The keys as they were before this lot. None is added, removed or renamed (the saved data.json stays readable). */
-const KEYS_BEFORE_THE_LOT = [
+/** The saved keys. None is added or renamed (the saved data.json stays readable); the tile and style keys were dropped by schema 4. */
+const SAVED_KEYS = [
   "allowOverlap",
   "ambienceFoldersMigrated",
   "arrangementEnabled",
@@ -104,12 +100,8 @@ const KEYS_BEFORE_THE_LOT = [
   "soundLibraryLocation",
   "soundTags",
   "stopAllFadeOutMs",
-  "style",
   "thumbnailFolderEnabled",
   "thumbnailFolderPath",
-  "tileAspectRatioPreset",
-  "tileHeightPx",
-  "tileSizingMode",
   "toolbarFourFolders",
   "userBands",
 ].sort();
@@ -126,10 +118,10 @@ const LOT_KEYS: CheckedKey[] = [
 ];
 
 describe("settings inventory", () => {
-  it("keeps every key of the saved settings (none added, removed or renamed)", () => {
+  it("keeps every key of the saved settings (none added or renamed)", () => {
     // "locale" came later, with the translation of the interface.
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual(
-      [...KEYS_BEFORE_THE_LOT, "locale"].sort(),
+      [...SAVED_KEYS, "locale"].sort(),
     );
   });
 
