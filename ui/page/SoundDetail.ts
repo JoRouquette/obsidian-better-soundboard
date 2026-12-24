@@ -22,6 +22,7 @@ import {
   removeTagId,
   type TagOption,
 } from "../../util/tagField";
+import { addIconLabel } from "./icons";
 import type IsolatedPlayer from "./IsolatedPlayer";
 import VolumeSlider from "./VolumeSlider";
 
@@ -109,31 +110,41 @@ export default class SoundDetail extends Component {
       onInput: (value) => this.player.setVolume(value),
     });
     this.addChild(volume);
+    // The short line stays on screen. The keys are a tooltip on the button and a description for a screen reader.
+    const previewNote = "Local preview: it does not affect the scene.";
+    const previewKeys = "Enter plays, Escape stops.";
     listenBox.createEl("p", {
       cls: "bsb-pg-lib-hint",
-      text: "Local preview: it does not affect the scene. Enter plays, Escape stops.",
+      text: previewNote,
       attr: { id: `${this.id}-preview` },
     });
-    listen.setAttr("aria-describedby", `${this.id}-preview`);
+    listenBox.createEl("span", {
+      cls: "bsb-pg-sronly",
+      text: previewKeys,
+      attr: { id: `${this.id}-keys` },
+    });
+    listen.setAttr("aria-describedby", `${this.id}-preview ${this.id}-keys`);
+    listen.setAttr("title", `${previewNote} ${previewKeys}`);
 
-    const favorite = host.createEl("button", {
+    const actions = host.createDiv({ cls: "bsb-pg-lib-actions" });
+    const favorite = actions.createEl("button", {
       cls: "bsb-pg-lib-favorite",
-      text: "Favorite",
       attr: { type: "button", "aria-pressed": "false" },
     });
+    addIconLabel(favorite, "star", "Favorite");
 
-    const rename = host.createEl("button", {
+    const rename = actions.createEl("button", {
       cls: "bsb-pg-lib-renamebtn",
-      text: "Rename",
       attr: { type: "button" },
     });
+    addIconLabel(rename, "pencil", "Rename");
     const renameHint = host.createEl("p", { cls: "bsb-pg-lib-hint" });
 
-    const scene = host.createEl("button", {
+    const scene = actions.createEl("button", {
       cls: "bsb-pg-lib-scenebtn",
-      text: "Add to scene…",
       attr: { type: "button", "aria-haspopup": "menu" },
     });
+    addIconLabel(scene, "list-plus", "Add to scene…");
     const sceneHint = host.createEl("p", { cls: "bsb-pg-lib-hint" });
     const sceneStatus = host.createDiv({
       cls: "bsb-pg-lib-scenestatus",
@@ -142,7 +153,7 @@ export default class SoundDetail extends Component {
 
     // Tags: the pills of the sound, then a combobox to add one (or to create it).
     const tags = host.createEl("fieldset", { cls: "bsb-pg-lib-sorttags" });
-    tags.createEl("legend", { text: "Tags" });
+    addIconLabel(tags.createEl("legend"), "tag", "Tags");
     const tagField = tags.createDiv({ cls: "bsb-pg-tagfield" });
     const tagPills = tagField.createEl("ul", {
       cls: "bsb-pg-tagpills",
@@ -183,6 +194,7 @@ export default class SoundDetail extends Component {
     const classify = host.createDiv({ cls: "bsb-pg-lib-classify" });
     const band = this.createSelect(classify, "Default band");
     const overwrite = this.createSelect(classify, "Overwrite band");
+    // The text depends on the chosen band, and says when a band no longer exists: it stays on screen.
     const help = classify.createEl("p", {
       cls: "bsb-pg-lib-hint",
       attr: { id: `${this.id}-help` },

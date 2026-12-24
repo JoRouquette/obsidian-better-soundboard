@@ -13,7 +13,15 @@ import {
   type LibraryMode,
   type LibraryView,
 } from "../../util/libraryView";
+import {
+  describeRowTags,
+  joinTagNames,
+  moreLabel,
+  rowTagPills,
+  tagFilterSummary,
+} from "../../util/tagPills";
 import { focusTarget, navigate, type NavAction } from "../../util/treeNav";
+import { addIcon, addIconLabel, swapIcon } from "./icons";
 import type IsolatedPlayer from "./IsolatedPlayer";
 import RenameSound from "./RenameSound";
 import SoundDetail from "./SoundDetail";
@@ -22,6 +30,12 @@ const MODE_LABELS: Record<LibraryMode, string> = {
   all: "All sounds",
   favorites: "Favorites",
   recent: "Recent",
+};
+
+const MODE_ICONS: Record<LibraryMode, string> = {
+  all: "layout-list",
+  favorites: "star",
+  recent: "history",
 };
 
 const NAV_KEYS = new Set([
@@ -46,6 +60,7 @@ interface PanelElements {
   search: HTMLInputElement;
   modes: Map<LibraryMode, HTMLButtonElement>;
   tags: HTMLElement;
+  tagsLabel: HTMLElement;
   status: HTMLElement;
   empty: HTMLElement;
   tree: HTMLElement;
@@ -119,14 +134,23 @@ export default class LibraryPanel extends Component {
     for (const mode of LIBRARY_MODES) {
       const button = modeGroup.createEl("button", {
         cls: "bsb-pg-lib-mode",
-        text: MODE_LABELS[mode],
         attr: { type: "button" },
       });
+      addIconLabel(button, MODE_ICONS[mode], MODE_LABELS[mode]);
       modes.set(mode, button);
       this.registerDomEvent(button, "click", () => this.chooseMode(mode));
     }
-    const tags = controls.createEl("fieldset", { cls: "bsb-pg-lib-tags" });
-    tags.createEl("legend", { text: "Filter by tags" });
+    // The tag filter is folded: its title tells how many tags narrow the tree.
+    const tagsBox = root.createEl("details", { cls: "bsb-pg-lib-tags" });
+    const tagsLabel = addIconLabel(
+      tagsBox.createEl("summary"),
+      "tag",
+      tagFilterSummary(0, 0),
+    ).label;
+    const tags = tagsBox.createDiv({
+      cls: "bsb-pg-lib-tagsbody",
+      attr: { role: "group", "aria-label": "Filter by tags" },
+    });
 
     // The sound that plays, with its Stop button, whatever the tree shows.
     const now = root.createDiv({ cls: "bsb-pg-lib-now" });
@@ -179,6 +203,7 @@ export default class LibraryPanel extends Component {
       search,
       modes,
       tags,
+      tagsLabel,
       status,
       empty,
       tree,
@@ -214,6 +239,7 @@ export default class LibraryPanel extends Component {
       this.tagIds = input.checked
         ? [...this.tagIds.filter((tagId) => tagId !== id), id]
         : this.tagIds.filter((tagId) => tagId !== id);
+      this.renderTagSummary();
       this.renderTree();
     });
     this.registerDomEvent(tree, "click", (event: MouseEvent) => {
@@ -481,11 +507,10 @@ export default class LibraryPanel extends Component {
     const tags = this.plugin.getSoundTags();
     const signature = tags.map((tag) => `${tag.id}:${tag.name}`).join("|");
     this.tagIds = this.tagIds.filter((id) => tags.some((tag) => tag.id === id));
+    this.renderTagSummary();
     if (signature === this.tagSignature) return;
     this.tagSignature = signature;
-    for (const child of Array.from(els.tags.children)) {
-      if (child.tagName !== "LEGEND") child.remove();
-    }
+    els.tags.empty();
     // The filter stays on screen without a tag: it says where tags come from.
     if (tags.length === 0) {
       els.tags.createEl("p", {
@@ -502,6 +527,15 @@ export default class LibraryPanel extends Component {
       box.checked = this.tagIds.includes(tag.id);
       label.createSpan({ text: tag.name });
     }
+  }
+
+  private renderTagSummary(): void {
+    const text = tagFilterSummary(
+      this.tagIds.length,
+      this.plugin.getSoundTags().length,
+    );
+    if (this.els && this.els.tagsLabel.getText() !== text)
+      this.els.tagsLabel.setText(text);
   }
 
   private renderTree(focusPath?: string): void {
@@ -547,6 +581,12 @@ export default class LibraryPanel extends Component {
     const playingNow = this.player.getState();
     for (const [index, row] of rows.entries()) {
       const nameId = `${this.id}-name-${index}`;
+      const pills =
+        row.kind === "file"
+          ? rowTagPills(tags, this.plugin.getTagIdsForPath(row.path))
+          : undefined;
+      const hasTags = pills !== undefined && pills.all.length > 0;
+      const tagsId = `${this.id}-tags-${index}`;
       const attr: Record<string, string> = {
         role: "treeitem",
         "aria-level": String(row.depth + 1),
@@ -560,13 +600,46 @@ export default class LibraryPanel extends Component {
         // The play button sits inside the row: the name of the row is the name span alone.
         attr["aria-labelledby"] = nameId;
         attr["data-name"] = row.name;
+        // The pills are for the eye; a screen reader hears the same tags as a description.
+        if (hasTags) attr["aria-describedby"] = tagsId;
       }
       const item = tree.createDiv({ cls: "bsb-pg-lib-row", attr });
+      const chevron = item.createSpan({
+        cls: "bsb-pg-lib-rowchevron",
+        attr: { "aria-hidden": "true" },
+      });
+      if (row.kind === "folder")
+        swapIcon(chevron, row.open ? "chevron-down" : "chevron-right");
+      addIcon(
+        item,
+        row.kind === "folder" ? (row.open ? "folder-open" : "folder") : "music",
+      ).addClass("bsb-pg-lib-rowkind");
       item.createSpan({
         cls: "bsb-pg-lib-rowname",
         text: row.name,
         attr: { id: nameId },
       });
+      if (pills && hasTags) {
+        item.createSpan({
+          cls: "bsb-pg-sronly",
+          text: describeRowTags(pills.all),
+          attr: { id: tagsId },
+        });
+        const box = item.createSpan({
+          cls: "bsb-pg-lib-rowtags",
+          attr: { "aria-hidden": "true" },
+        });
+        for (const name of pills.shown) {
+          box.createSpan({ cls: "bsb-pg-lib-rowtag", text: name });
+        }
+        if (pills.hidden > 0) {
+          box.createSpan({
+            cls: ["bsb-pg-lib-rowtag", "is-more"],
+            text: moreLabel(pills.hidden),
+            attr: { title: joinTagNames(pills.all) },
+          });
+        }
+      }
       if (row.kind === "file") {
         item.createEl("button", {
           cls: "bsb-pg-lib-rowplay",

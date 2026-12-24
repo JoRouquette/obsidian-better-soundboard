@@ -20,12 +20,21 @@ import {
   soundName,
   type SceneRow,
 } from "../../util/sceneEdit";
+import { addIcon, addIconLabel, swapIcon } from "./icons";
 import IsolatedPlayer from "./IsolatedPlayer";
 import SceneSoundPicker from "./SceneSoundPicker";
 
 let nextPanel = 0;
 
 type RowAction = "listen" | "up" | "down" | "replace" | "remove";
+
+const ROW_ICONS: Record<RowAction, string> = {
+  listen: "play",
+  up: "arrow-up",
+  down: "arrow-down",
+  replace: "replace",
+  remove: "trash-2",
+};
 
 /** Where the focus goes after the list is drawn again. */
 type FocusTarget =
@@ -105,10 +114,8 @@ export default class ScenePanel extends Component {
       type: "text",
       attr: { maxlength: String(MAX_SCENE_NAME), autocomplete: "off" },
     });
-    const del = top.createEl("button", {
-      text: "Delete scene",
-      attr: { type: "button" },
-    });
+    const del = top.createEl("button", { attr: { type: "button" } });
+    addIconLabel(del, "trash-2", "Delete scene");
 
     const confirm = body.createDiv({
       cls: "bsb-pg-scene-confirm",
@@ -120,13 +127,13 @@ export default class ScenePanel extends Component {
     const confirmButtons = confirm.createDiv({ cls: "bsb-pg-scene-buttons" });
     const confirmYes = confirmButtons.createEl("button", {
       cls: "mod-warning",
-      text: "Confirm delete",
       attr: { type: "button", "aria-describedby": `${this.id}-confirm` },
     });
+    addIconLabel(confirmYes, "trash-2", "Confirm delete");
     const confirmNo = confirmButtons.createEl("button", {
-      text: "Cancel",
       attr: { type: "button" },
     });
+    addIconLabel(confirmNo, "x", "Cancel");
     confirm.hidden = true;
 
     const notice = body.createEl("p", { cls: "bsb-pg-lib-hint" });
@@ -140,9 +147,9 @@ export default class ScenePanel extends Component {
     });
     const add = body.createEl("button", {
       cls: "bsb-pg-scene-add",
-      text: "Add a sound",
       attr: { type: "button" },
     });
+    addIconLabel(add, "plus", "Add a sound");
     body.createEl("p", {
       cls: "bsb-pg-lib-hint",
       text: "Listening here is a preview. You launch a scene from the sidebar.",
@@ -398,15 +405,19 @@ export default class ScenePanel extends Component {
     label: string,
     disabled: boolean,
   ): HTMLButtonElement {
-    return host.createEl("button", {
-      text,
+    // An icon alone, named by aria-label and by a tooltip: three or four buttons fit on a row.
+    const button = host.createEl("button", {
+      cls: "bsb-pg-iconbtn",
       attr: {
         type: "button",
         "data-action": action,
         "aria-label": label,
+        title: text,
         ...(disabled ? { disabled: "" } : {}),
       },
     });
+    addIcon(button, ROW_ICONS[action]);
+    return button;
   }
 
   private currentScene(): Scene | undefined {
@@ -745,7 +756,9 @@ export default class ScenePanel extends Component {
     for (const [path, button] of this.listenButtons) {
       const active =
         state.status !== "idle" && state.path === path && isActive(state);
-      button.setText(active ? "Stop" : "Listen");
+      const icon = button.querySelector<HTMLElement>(".bsb-pg-icon");
+      if (icon) swapIcon(icon, active ? "square" : "play");
+      button.setAttr("title", active ? "Stop" : "Listen");
       button.setAttr(
         "aria-label",
         `${active ? "Stop" : "Listen to"} ${labelOf(path)}`,

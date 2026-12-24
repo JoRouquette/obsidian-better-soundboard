@@ -22,6 +22,7 @@ import {
   validateTagName,
   type NameCheck,
 } from "../../util/usageSettings";
+import { addHeading, addHelp, addIconLabel } from "./icons";
 import VolumeSlider from "./VolumeSlider";
 
 let nextPanel = 0;
@@ -33,6 +34,15 @@ type Kind = "tag" | "band";
 
 type RowAction =
   "rename" | "save" | "cancel-rename" | "delete" | "confirm" | "cancel-delete";
+
+const ACTION_ICONS: Record<RowAction, string> = {
+  rename: "pencil",
+  save: "check",
+  "cancel-rename": "x",
+  delete: "trash-2",
+  confirm: "trash-2",
+  "cancel-delete": "x",
+};
 
 const TYPE_LABELS: Record<TagType, string> = {
   ambience: "Ambience",
@@ -134,14 +144,19 @@ export default class UsagePanel extends Component {
 
   private buildSection(root: HTMLElement, kind: Kind): Section {
     const wrap = root.createEl("section", { cls: "bsb-pg-usage-section" });
-    wrap.createEl("h3", { text: kind === "tag" ? "Tags" : "Your bands" });
-    wrap.createEl("p", {
-      cls: "bsb-pg-lib-hint",
-      text:
-        kind === "tag"
-          ? "A tag helps you find sounds. It never changes how a sound plays."
-          : "A band decides how its sounds behave (its type) and how loud they are. Deleting a band sends its sounds back to their default band.",
-    });
+    addHeading(
+      wrap,
+      "h3",
+      kind === "tag" ? "tag" : "audio-lines",
+      kind === "tag" ? "Tags" : "Your bands",
+    );
+    addHelp(
+      wrap,
+      kind === "tag" ? "About tags" : "About bands",
+      kind === "tag"
+        ? "A tag helps you find sounds. It never changes how a sound plays."
+        : "A band decides how its sounds behave (its type) and how loud they are. Deleting a band sends its sounds back to their default band.",
+    );
     const error = wrap.createDiv({
       cls: "bsb-pg-scene-error",
       attr: { role: "alert", id: `${this.uid}-err-${kind}` },
@@ -179,9 +194,9 @@ export default class UsagePanel extends Component {
     }
     const button = add.createEl("button", {
       cls: "mod-cta",
-      text: kind === "tag" ? "Add tag" : "Add band",
       attr: { type: "button" },
     });
+    addIconLabel(button, "plus", kind === "tag" ? "Add tag" : "Add band");
 
     this.registerDomEvent(button, "click", () => this.add(kind));
     this.registerDomEvent(input, "keydown", (event: KeyboardEvent) => {
@@ -237,11 +252,12 @@ export default class UsagePanel extends Component {
 
   private buildDefaultBands(root: HTMLElement): void {
     const wrap = root.createEl("section", { cls: "bsb-pg-usage-section" });
-    wrap.createEl("h3", { text: "Default bands" });
-    wrap.createEl("p", {
-      cls: "bsb-pg-lib-hint",
-      text: "Music, Ambience and Effect always exist. They cannot be renamed or deleted; you set how loud each one is.",
-    });
+    addHeading(wrap, "h3", "sliders-horizontal", "Default bands");
+    addHelp(
+      wrap,
+      "About default bands",
+      "Music, Ambience and Effect always exist. They cannot be renamed or deleted; you set how loud each one is.",
+    );
     this.defaultsError = wrap.createDiv({
       cls: "bsb-pg-scene-error",
       attr: { role: "alert" },
@@ -370,9 +386,8 @@ export default class UsagePanel extends Component {
     cls?: string,
     describedBy?: string,
   ): void {
-    row.createEl("button", {
+    const control = row.createEl("button", {
       cls,
-      text,
       attr: {
         type: "button",
         "data-action": action,
@@ -381,6 +396,7 @@ export default class UsagePanel extends Component {
         ...(describedBy ? { "aria-describedby": describedBy } : {}),
       },
     });
+    addIconLabel(control, ACTION_ICONS[action], text);
   }
 
   private renderItem(row: HTMLElement, kind: Kind, item: Item): void {
