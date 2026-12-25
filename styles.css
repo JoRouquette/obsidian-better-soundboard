@@ -362,8 +362,9 @@
   outline: none;
 }
 
-/* ===== Sidebar (bsb-sb-*), mobile first: one column, 44px touch targets ===== */
+/* ===== Sidebar (bsb-sb-*): one column, dense with a mouse, 44px targets with a finger ===== */
 .view-content.bsb-sb {
+  --bsb-sb-row: 28px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -372,31 +373,31 @@
   /* A bar at the bottom of the window can cover the panel: the view measures it. */
   padding-bottom: var(--bsb-bottom-inset, 0px);
   overflow: hidden;
+  font-size: var(--font-ui-small);
+}
+
+@media (pointer: coarse) {
+  .view-content.bsb-sb {
+    --bsb-sb-row: 44px;
+  }
 }
 
 .bsb-sb .bsb-sb-top {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--size-4-2);
-  padding: var(--size-4-2);
-  border-bottom: 1px solid var(--background-modifier-border);
-  background: var(--background-primary);
+  padding: var(--size-4-1) var(--size-4-2) 0;
 }
 
-.bsb-sb .bsb-sb-top-row,
-.bsb-sb .bsb-sb-search-row {
+.bsb-sb .bsb-sb-toolbar {
   display: flex;
   align-items: center;
-  gap: var(--size-4-2);
+  gap: var(--size-2-1);
+  margin-bottom: var(--size-4-1);
 }
 
-.bsb-sb .bsb-sb-master {
+.bsb-sb .bsb-sb-spacer {
   flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-2);
-  min-width: 0;
 }
 
 .bsb-sb .bsb-sb-label {
@@ -419,17 +420,38 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Flat buttons: the frame and the shadow of Obsidian are left out, the focus ring stays. */
 .bsb-sb .bsb-sb-btn,
-.bsb-sb .bsb-sb-icon-btn {
-  min-height: 44px;
-  min-width: 44px;
+.bsb-sb .bsb-sb-icon-btn,
+.bsb-sb .bsb-sb-file,
+.bsb-sb .bsb-sb-tab {
+  height: auto;
+  min-height: var(--bsb-sb-row);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  background: transparent;
+  box-shadow: none;
 }
 
-.bsb-sb .bsb-sb-top-row .bsb-sb-pause {
-  flex: 1 1 auto;
+.bsb-sb .bsb-sb-icon-btn {
+  flex: 0 0 auto;
+  min-width: var(--bsb-sb-row);
+  padding: 0;
+  color: var(--text-muted);
+}
+
+.bsb-sb .bsb-sb-icon-btn:hover,
+.bsb-sb .bsb-sb-btn:hover,
+.bsb-sb .bsb-sb-file:hover {
+  background: var(--background-modifier-hover);
+}
+
+.bsb-sb .bsb-sb-btn:focus-visible,
+.bsb-sb .bsb-sb-icon-btn:focus-visible,
+.bsb-sb .bsb-sb-file:focus-visible,
+.bsb-sb .bsb-sb-tab:focus-visible {
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
 
 .bsb-sb .bsb-sb-btn:disabled,
@@ -438,28 +460,92 @@
   cursor: not-allowed;
 }
 
-.bsb-sb .bsb-sb-icon-btn.is-active,
-.bsb-sb .bsb-sb-view-btn.is-active {
+.bsb-sb .bsb-sb-icon-btn.is-active {
+  color: var(--text-accent);
+}
+
+.bsb-sb .bsb-sb-toolbar .bsb-sb-icon-btn.is-active {
   background: var(--interactive-accent);
   color: var(--text-on-accent);
 }
 
-.bsb-sb .bsb-sb-views {
+.bsb-sb .bsb-sb-stop-all {
+  color: var(--text-error);
+}
+
+.bsb-sb .bsb-sb-mix-main,
+.bsb-sb .bsb-sb-mix-body {
   display: flex;
+  flex-direction: column;
+}
+
+.bsb-sb .bsb-sb-mix-row {
+  display: flex;
+  align-items: center;
   gap: var(--size-4-2);
+  min-height: var(--bsb-sb-row);
+}
+
+.bsb-sb .bsb-sb-mix-row .bsb-sb-label {
+  flex: 0 0 9ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bsb-sb .bsb-sb-dice-space {
+  flex: 0 0 var(--bsb-sb-row);
+}
+
+.bsb-sb .bsb-sb-mix.is-empty {
+  display: none;
+}
+
+.bsb-sb .bsb-sb-mix-title {
+  min-height: var(--bsb-sb-row);
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  cursor: pointer;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.bsb-sb .bsb-sb-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--background-modifier-border);
+  margin: var(--size-4-1) calc(-1 * var(--size-4-2)) var(--size-4-2);
+  padding: 0 var(--size-4-2);
+}
+
+.bsb-sb .bsb-sb-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--size-2-1);
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.bsb-sb .bsb-sb-tab.is-active {
+  border-bottom-color: var(--interactive-accent);
+  color: var(--text-normal);
 }
 
 .bsb-sb .bsb-sb-search {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 44px;
+  width: 100%;
+  min-height: var(--bsb-sb-row);
 }
 
 .bsb-sb .bsb-sb-list {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--size-4-2);
+  padding: var(--size-4-1) var(--size-4-2);
 }
 
 .bsb-sb .bsb-sb-empty {
@@ -469,12 +555,34 @@
 }
 
 .bsb-sb .bsb-sb-folder-title {
-  min-height: 44px;
+  min-height: var(--bsb-sb-row);
   display: flex;
   align-items: center;
   gap: var(--size-4-2);
   cursor: pointer;
-  font-weight: var(--font-semibold);
+  border-radius: var(--radius-s);
+}
+
+.bsb-sb .bsb-sb-folder-title:hover {
+  background: var(--background-modifier-hover);
+}
+
+/* The flex title loses the native marker: a caret drawn with two borders replaces it. */
+.bsb-sb .bsb-sb-folder-title::before,
+.bsb-sb .bsb-sb-mix-title::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 5px;
+  height: 5px;
+  margin-left: var(--size-2-2);
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  transform: rotate(-45deg);
+}
+
+.bsb-sb .bsb-sb-folder[open] > .bsb-sb-folder-title::before,
+.bsb-sb .bsb-sb-mix[open] > .bsb-sb-mix-title::before {
+  transform: rotate(45deg);
 }
 
 .bsb-sb .bsb-sb-folder-name {
@@ -493,11 +601,16 @@
 .bsb-sb .bsb-sb-folder-body {
   display: flex;
   flex-direction: column;
-  padding-left: var(--size-4-3);
+  padding-left: var(--size-4-4);
+}
+
+.bsb-sb .bsb-sb-shortcuts {
+  display: flex;
+  flex-direction: column;
 }
 
 .bsb-sb .bsb-sb-file {
-  min-height: 44px;
+  flex: 0 0 auto;
   width: 100%;
   justify-content: flex-start;
   text-align: left;
@@ -506,9 +619,45 @@
   white-space: nowrap;
 }
 
+/* A sound of the dock: marked, and it cannot start again from the list. */
 .bsb-sb .bsb-sb-file.is-docked {
-  opacity: 0.45;
-  cursor: not-allowed;
+  background: var(--background-modifier-hover);
+  color: var(--text-accent);
+  cursor: default;
+}
+
+.bsb-sb .bsb-sb-file-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-1);
+}
+
+.bsb-sb .bsb-sb-file-row .bsb-sb-file {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+/* With a mouse, the dice and the empty stars show on hover or on keyboard focus only. */
+@media (hover: hover) {
+  .bsb-sb .bsb-sb-dice,
+  .bsb-sb .bsb-sb-star:not(.is-active) {
+    opacity: 0;
+  }
+
+  .bsb-sb .bsb-sb-mix-row:hover .bsb-sb-dice,
+  .bsb-sb .bsb-sb-folder-title:hover .bsb-sb-dice,
+  .bsb-sb .bsb-sb-file-row:hover .bsb-sb-star,
+  .bsb-sb .bsb-sb-mix-row:focus-within .bsb-sb-dice,
+  .bsb-sb .bsb-sb-folder-title:focus-within .bsb-sb-dice,
+  .bsb-sb .bsb-sb-file-row:focus-within .bsb-sb-star {
+    opacity: 1;
+  }
+}
+
+/* A sort tag has no volume: its dice is all the row does, so it stays in view. */
+.bsb-sb .bsb-sb-mix-row.is-tag .bsb-sb-dice {
+  opacity: 1;
 }
 
 .bsb-sb .bsb-sb-dock {
@@ -530,11 +679,20 @@
   padding: var(--size-4-1) var(--size-4-2);
 }
 
+.bsb-sb .bsb-sb-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+}
+
+.bsb-sb .bsb-sb-dock-actions .bsb-sb-btn {
+  font-size: var(--font-ui-smaller);
+}
+
 .bsb-sb .bsb-sb-dock-row {
   display: flex;
   flex-direction: column;
-  gap: var(--size-4-1);
-  padding: var(--size-4-1) var(--size-4-2);
+  padding: var(--size-2-1) var(--size-4-2);
 }
 
 .bsb-sb .bsb-sb-dock-row.is-ended,
@@ -562,79 +720,6 @@
   color: var(--text-muted);
 }
 
-/* Mix band: one volume per band and a dice per band or tag, folded by default. */
-.bsb-sb .bsb-sb-mix.is-empty {
-  display: none;
-}
-
-.bsb-sb .bsb-sb-mix-title {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
-}
-
-.bsb-sb .bsb-sb-mix-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-1);
-}
-
-.bsb-sb .bsb-sb-mix-row {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-2);
-  min-height: 44px;
-}
-
-.bsb-sb .bsb-sb-mix-row .bsb-sb-label {
-  flex: 0 0 30%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.bsb-sb .bsb-sb-dock-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-1);
-}
-
-/* Favourites, recents and scenes, above the folders. */
-.bsb-sb .bsb-sb-shortcuts.is-empty {
-  display: none;
-}
-
-.bsb-sb .bsb-sb-shortcuts {
-  margin-bottom: var(--size-4-2);
-  padding-bottom: var(--size-4-2);
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.bsb-sb .bsb-sb-file-row {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-1);
-}
-
-.bsb-sb .bsb-sb-file-row .bsb-sb-file {
-  flex: 1 1 auto;
-  min-width: 0;
-  width: auto;
-}
-
-.bsb-sb .bsb-sb-star {
-  flex: 0 0 auto;
-}
-
-.bsb-sb .bsb-sb-dock-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--size-4-1);
-}
-
 .bsb-sb .bsb-sb-dock-remaining {
   flex: 0 0 auto;
   margin-left: auto;
@@ -643,8 +728,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-.bsb-sb .bsb-sb-dice {
-  flex: 0 0 auto;
+.bsb-sb .bsb-sb-dock-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
 }
 
 /* Setup page: a full-size tab with three sections. */
