@@ -1,15 +1,32 @@
 import { Modal, Notice, Setting, type App } from "obsidian";
 import type BetterSoundboardPlugin from "../main";
-import { addTag, removeTag, renameTag, type SoundTag } from "../util/soundTags";
+import {
+  addTag,
+  moveTag,
+  orderTags,
+  parentChoices,
+  removeTag,
+  renameTag,
+  tagPath,
+  type SoundTag,
+} from "../util/soundTags";
 import { tr } from "../i18n";
 
 /** Creates, renames and removes the sort tags. A tag finds sounds: it has no type and no volume. */
 export class TagsManagerModal extends Modal {
   private newName = "";
+  /** The parent of the next new tag; empty for the top level. */
+  private newParent = "";
   /** The tag whose trash button was clicked once: a second click deletes it. */
   private confirmDeleteId: string | null = null;
   /** Put the focus back in the name field after a redraw. */
   private focusNewName = false;
+  /** The tag whose parent list takes the focus back after a redraw. */
+  private focusParentOf: string | null = null;
+  /** Survives the redraws, so a screen reader hears what changed. */
+  private status: HTMLElement | null = null;
+  /** Writes the current names again in each row, without rebuilding it. */
+  private relabel: (() => void)[] = [];
 
   constructor(
     app: App,
@@ -20,11 +37,17 @@ export class TagsManagerModal extends Modal {
 
   onOpen(): void {
     this.setTitle(tr("settings.tags"));
+    this.status = this.modalEl.createDiv({
+      cls: "bsb-tag-status",
+      attr: { role: "status" },
+    });
     this.render();
   }
 
   onClose(): void {
     this.contentEl.empty();
+    this.status?.remove();
+    this.status = null;
   }
 
   private tags(): readonly SoundTag[] {
@@ -34,13 +57,15 @@ export class TagsManagerModal extends Modal {
   private render(): void {
     const { contentEl } = this;
     contentEl.empty();
+    this.relabel = [];
 
     contentEl.createEl("p", {
       cls: "setting-item-description",
       text: tr("tags.intro"),
     });
 
-    for (const tag of this.tags()) this.renderTag(tag);
+    for (const { tag, depth } of orderTags(this.tags()))
+      this.renderTag(tag, depth);
     if (this.tags().length === 0) {
       contentEl.createEl("p", {
         cls: "setting-item-description",
@@ -49,6 +74,7 @@ export class TagsManagerModal extends Modal {
     }
 
     const add = new Setting(contentEl).setName(tr("tags.new"));
+    add.settingEl.addClass("bsb-tag-add");
     add.addText((text) => {
       text
         .setPlaceholder(tr("common.name"))
@@ -65,17 +91,37 @@ export class TagsManagerModal extends Modal {
         text.inputEl.focus();
       }
     });
+    add.addDropdown((dropdown) => {
+      this.fillParents(dropdown.selectEl, parentChoices(this.tags()));
+      if (!parentChoices(this.tags()).some((t) => t.id === this.newParent))
+        this.newParent = "";
+      dropdown.setValue(this.newParent).onChange((value) => {
+        this.newParent = value;
+      });
+      dropdown.selectEl.setAttr("aria-label", tr("tags.newParent"));
+      this.relabel.push(() => {
+        for (const option of Array.from(dropdown.selectEl.options))
+          if (option.value)
+            option.textContent = tagPath(this.tags(), option.value);
+      });
+    });
     add.addButton((button) =>
       button
         .setButtonText(tr("common.add"))
         .setCta()
         .onClick(() => this.addNewTag()),
     );
+    // Once, after every row: each one writes its own labels.
+    for (const relabel of this.relabel) relabel();
   }
 
   private addNewTag(): void {
     const before = this.tags();
-    const next = addTag(before, this.newName);
+    const next = addTag(
+      before,
+      this.newName,
+      this.newParent || undefined,
+    );
     if (next.length === before.length) {
       new Notice(tr("tags.nameRefused"));
       return;
@@ -86,8 +132,22 @@ export class TagsManagerModal extends Modal {
     this.render();
   }
 
-  private renderTag(tag: SoundTag): void {
+  private fillParents(
+    select: HTMLSelectElement,
+    choices: readonly SoundTag[],
+  ): void {
+    select.createEl("option", { value: "", text: tr("tags.noParent") });
+    for (const choice of choices)
+      select.createEl("option", {
+        value: choice.id,
+        text: tagPath(this.tags(), choice.id),
+      });
+  }
+
+  private renderTag(tag: SoundTag, depth: number): void {
     const setting = new Setting(this.contentEl);
+    setting.settingEl.addClass("bsb-tag-row", "bsb-tag-manage");
+    setting.settingEl.setAttr("data-depth", String(depth));
     setting.addText((text) => {
       text.setValue(tag.name);
       // Committed when the field loses focus, so a half-typed name never clashes.
@@ -97,21 +157,58 @@ export class TagsManagerModal extends Modal {
         const current = this.tags().find(
           (candidate) => candidate.id === tag.id,
         )?.name;
-        if (renamed && renamed.name !== current) this.plugin.setSoundTags(next);
-        else if (text.getValue().trim() !== current) new Notice(tr("tags.nameRefused"));
+        if (renamed && renamed.name !== current) {
+          this.plugin.setSoundTags(next);
+          for (const relabel of this.relabel) relabel();
+        } else if (text.getValue().trim() !== current) new Notice(tr("tags.nameRefused"));
         text.setValue(renamed?.name ?? current ?? tag.name);
       });
-      text.inputEl.setAttr("aria-label", tr("tags.nameOf", { name: tag.name }));
+      this.relabel.push(() =>
+        text.inputEl.setAttr(
+          "aria-label",
+          tr("tags.nameOf", { name: this.nameOf(tag) }),
+        ),
+      );
+    });
+    setting.addDropdown((dropdown) => {
+      this.fillParents(dropdown.selectEl, parentChoices(this.tags(), tag.id));
+      dropdown.setValue(tag.parentId ?? "").onChange((value) => {
+        this.plugin.setSoundTags(
+          moveTag(this.tags(), tag.id, value || undefined),
+        );
+        this.focusParentOf = tag.id;
+        this.render();
+        if (this.status)
+          this.status.textContent = tr("usage.tagMoved", {
+            name: this.nameOf(tag),
+          });
+      });
+      this.relabel.push(() => {
+        dropdown.selectEl.setAttr(
+          "aria-label",
+          tr("tags.parentOf", { name: this.nameOf(tag) }),
+        );
+        for (const option of Array.from(dropdown.selectEl.options))
+          if (option.value)
+            option.textContent = tagPath(this.tags(), option.value);
+      });
+      if (this.focusParentOf === tag.id) {
+        this.focusParentOf = null;
+        dropdown.selectEl.focus();
+      }
     });
     const armed = this.confirmDeleteId === tag.id;
     setting.addExtraButton((button) => {
-      const label = armed
-        ? tr("tags.confirmDelete", { name: tag.name })
-        : tr("tags.delete", { name: tag.name });
-      button.extraSettingsEl.setAttr("aria-label", label);
+      this.relabel.push(() => {
+        const name = this.nameOf(tag);
+        const label = armed
+          ? tr("tags.confirmDelete", { name })
+          : tr("tags.delete", { name });
+        button.extraSettingsEl.setAttr("aria-label", label);
+        button.setTooltip(label);
+      });
       return button
         .setIcon("trash")
-        .setTooltip(label)
         .onClick(() => {
           if (this.confirmDeleteId !== tag.id) {
             this.confirmDeleteId = tag.id;
@@ -127,5 +224,9 @@ export class TagsManagerModal extends Modal {
       setting.settingEl.addClass("mod-warning");
       setting.setDesc(tr("tags.confirmHint"));
     }
+  }
+
+  private nameOf(tag: SoundTag): string {
+    return this.tags().find((other) => other.id === tag.id)?.name ?? tag.name;
   }
 }

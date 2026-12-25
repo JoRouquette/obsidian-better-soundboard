@@ -1,7 +1,13 @@
 import { Modal, Setting, type App } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
 import { isFavorite } from "../../util/collections";
-import { TAG_TYPES, isTagType, toggleTagId } from "../../util/soundTags";
+import {
+  TAG_TYPES,
+  isTagType,
+  orderTags,
+  tagPath,
+  toggleTagId,
+} from "../../util/soundTags";
 import { bandName, tr } from "../../i18n";
 
 const NO_OVERWRITE = "";
@@ -122,8 +128,16 @@ export class TagsModal extends Modal {
     }
 
     const ids = this.plugin.getTagIdsForPath(this.path);
-    for (const tag of tags) {
-      new Setting(contentEl).setName(tag.name).addToggle((toggle) =>
+    for (const { tag, depth } of orderTags(tags)) {
+      const row = new Setting(contentEl).setName(tag.name);
+      row.settingEl.addClass("bsb-tag-row");
+      row.settingEl.setAttr("data-depth", String(depth));
+      row.addToggle((toggle) => {
+        // The indent is only visual: a screen reader hears the path instead.
+        if (depth > 0)
+          (
+            toggle.toggleEl.querySelector("input") ?? toggle.toggleEl
+          ).setAttribute("aria-label", tagPath(tags, tag.id));
         toggle.setValue(ids.includes(tag.id)).onChange((value) => {
           if (
             value === this.plugin.getTagIdsForPath(this.path).includes(tag.id)
@@ -131,8 +145,8 @@ export class TagsModal extends Modal {
             return;
           const now = this.plugin.getTagIdsForPath(this.path);
           this.plugin.setTagIdsForPath(this.path, toggleTagId(now, tag.id));
-        }),
-      );
+        });
+      });
     }
   }
 }

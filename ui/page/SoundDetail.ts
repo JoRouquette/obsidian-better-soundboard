@@ -10,7 +10,7 @@ import {
   normalizeClassification,
   parseDefaultBand,
 } from "../../util/soundClassification";
-import type { SoundTag } from "../../util/soundTags";
+import { tagPath, type SoundTag } from "../../util/soundTags";
 import {
   addTagAndAssign,
   applyTagResult,
@@ -413,7 +413,8 @@ export default class SoundDetail extends Component {
     if (!els) return;
     const assigned = this.assignedTags(path);
     els.tagPills.hidden = assigned.length === 0;
-    const signature = `${path}|${assigned.map((t) => `${t.id}:${t.name}`).join("|")}`;
+    const all = this.plugin.getSoundTags();
+    const signature = `${path}|${assigned.map((t) => `${t.id}:${tagPath(all, t.id)}`).join("|")}`;
     if (signature !== this.pillSignature) {
       this.pillSignature = signature;
       const active = els.tagPills.doc.activeElement;
@@ -423,7 +424,10 @@ export default class SoundDetail extends Component {
       els.tagPills.empty();
       for (const tag of assigned) {
         const pill = els.tagPills.createEl("li", { cls: "bsb-pg-tagpill" });
-        pill.createSpan({ cls: "bsb-pg-tagpill-name", text: tag.name });
+        pill.createSpan({
+          cls: "bsb-pg-tagpill-name",
+          text: tagPath(all, tag.id),
+        });
         const remove = pill.createEl("button", {
           cls: "bsb-pg-tagpill-remove",
           attr: {
@@ -465,7 +469,8 @@ export default class SoundDetail extends Component {
     els.tagInput.setAttr("aria-expanded", String(open));
     const signature = this.options
       .map(
-        (o) => `${o.kind}:${o.kind === "tag" ? o.tag.id : ""}:${optionName(o)}`,
+        (o) =>
+          `${o.kind}:${o.kind === "tag" ? tagPath(this.plugin.getSoundTags(), o.tag.id) : ""}:${optionName(o)}`,
       )
       .join("|");
     if (signature !== this.optionSignature) {
@@ -484,7 +489,7 @@ export default class SoundDetail extends Component {
           text:
             option.kind === "create"
               ? tr("detail.createTag", { name: option.name })
-              : option.tag.name,
+              : tagPath(this.plugin.getSoundTags(), option.tag.id),
         });
         line.toggleClass("is-create", option.kind === "create");
       });

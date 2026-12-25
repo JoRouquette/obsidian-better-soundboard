@@ -266,6 +266,14 @@ export const fr: Record<TranslationKey, string> = {
   "tagging.more.other": "{count} sons de plus : affinez la recherche.",
   "tagging.bandWithTags": "Bande {band}. Tags : {tags}",
   "tagging.bandNoTag": "Bande {band}. Aucun tag",
+  "tags.parent": "Sous",
+  "tags.newParent": "Parent du nouveau tag",
+  "tags.noParent": "Premier niveau",
+  "tags.parentOf": "Parent du tag {name}",
+  "usage.tagMoved": "Tag « {name} » déplacé.",
+  "usage.deleteTagChildren.one": "Son sous-tag ({count}) remonte d'un niveau.",
+  "usage.deleteTagChildren.other":
+    "Ses {count} sous-tags remontent d'un niveau.",
   "tags.nameRefused": "Ce nom est vide ou déjà utilisé par un autre tag.",
   "tags.intro":
     "Un tag trie les sons : la recherche trouve un son par ses tags et la bande Mix propose un dé par tag. Il ne change ni la façon dont un son joue ni son volume ; ce sont les bandes qui le font.",
@@ -278,7 +286,7 @@ export const fr: Record<TranslationKey, string> = {
     "Cliquez à nouveau pour supprimer {name} ; ses sons le perdent",
   "tags.delete": "Supprimer {name} ; ses sons le perdent",
   "tags.confirmHint":
-    "Cliquez à nouveau sur la corbeille pour supprimer ce tag.",
+    "Cliquez de nouveau sur la corbeille pour supprimer ce tag. Ses sous-tags remontent d'un niveau.",
   "picker.searchImage": "Chercher une image du coffre…",
   "player.error":
     "Ce son n'a pas pu être lu : le fichier est absent ou son format n'est pas pris en charge. Vérifiez qu'il est toujours dans la bibliothèque.",

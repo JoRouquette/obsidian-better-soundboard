@@ -25,9 +25,10 @@ import {
  * 2: tags, collections and the cleanup of the per-sound fields.
  * 3: bands (volume per band, default band and overwrite per sound); the tags become sort tags.
  * 4: the tile and style settings are dropped.
+ * 5: a tag can be under another one (parentId).
  * A file written by an older version is copied to data.json.v<version>.bak once, before it is rewritten.
  */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /** Settings dropped by schema 4: mergeWithDefaults keeps unknown keys, so they are removed on purpose. */
 const SETTINGS_DROPPED_IN_4 = new Set([

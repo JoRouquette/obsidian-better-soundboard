@@ -20,6 +20,12 @@ import {
   rowTagPills,
   tagFilterSummary,
 } from "../../util/tagPills";
+import {
+  orderTags,
+  tagNamesOf,
+  tagPath,
+  withAncestorIds,
+} from "../../util/soundTags";
 import { focusTarget, navigate, type NavAction } from "../../util/treeNav";
 import { addIcon, addIconLabel, swapIcon } from "./icons";
 import type IsolatedPlayer from "./IsolatedPlayer";
@@ -521,7 +527,9 @@ export default class LibraryPanel extends Component {
     const els = this.els;
     if (!els) return;
     const tags = this.plugin.getSoundTags();
-    const signature = tags.map((tag) => `${tag.id}:${tag.name}`).join("|");
+    const signature = tags
+      .map((tag) => `${tag.id}:${tag.name}:${tag.parentId ?? ""}`)
+      .join("|");
     this.tagIds = this.tagIds.filter((id) => tags.some((tag) => tag.id === id));
     this.renderTagSummary();
     if (signature === this.tagSignature) return;
@@ -534,13 +542,17 @@ export default class LibraryPanel extends Component {
         text: tr("library.noTagsYet"),
       });
     }
-    for (const tag of tags) {
+    for (const { tag, depth } of orderTags(tags)) {
       const label = els.tags.createEl("label", { cls: "bsb-pg-lib-tag" });
+      label.setAttr("data-depth", String(depth));
+      label.setAttr("title", tagPath(tags, tag.id));
       const box = label.createEl("input", {
         type: "checkbox",
         attr: { "data-tag-id": tag.id },
       });
       box.checked = this.tagIds.includes(tag.id);
+      // The indent is only visual: a screen reader hears the path instead.
+      if (depth > 0) box.setAttr("aria-label", tagPath(tags, tag.id));
       label.createSpan({ text: tag.name });
     }
   }
@@ -571,12 +583,9 @@ export default class LibraryPanel extends Component {
       favorites: collections.favorites,
       recents: collections.recents,
       openFolders: this.open,
-      tagIdsOf: (path) => this.plugin.getTagIdsForPath(path),
-      tagTextOf: (path) =>
-        this.plugin
-          .getTagIdsForPath(path)
-          .map((id) => tags.find((tag) => tag.id === id)?.name ?? "")
-          .join(" "),
+      tagIdsOf: (path) =>
+        withAncestorIds(tags, this.plugin.getTagIdsForPath(path)),
+      tagTextOf: (path) => tagNamesOf(this.plugin.getTagIdsForPath(path), tags),
     });
     const { rows } = this.shown;
     const stop = focusTarget(

@@ -15,7 +15,12 @@ export const UNTAGGED_TYPE: TagType = "effect";
 export interface SoundTag {
   id: string;
   name: string;
+  /** The tag this one is under; a tag without it is at the top level. */
+  parentId?: string;
 }
+
+/** Levels of the tag tree, the top one included. */
+export const MAX_TAG_DEPTH = 3;
 
 export const MAX_NAME_LENGTH = 60;
 
@@ -58,9 +63,133 @@ export function sanitizeTags(raw: unknown): SoundTag[] {
     const name = cleanName(item.name);
     if (!id || !name || ids.has(id) || nameTaken(out, name)) continue;
     ids.add(id);
-    out.push({ id, name });
+    const parentId =
+      typeof item.parentId === "string" ? item.parentId.trim() : "";
+    out.push(parentId ? { id, name, parentId } : { id, name });
+  }
+  return repairTree(out);
+}
+
+/**
+ * Sends back to the top a tag whose parent does not exist, is itself, closes a
+ * loop or would put it below the last level.
+ */
+function repairTree(tags: SoundTag[]): SoundTag[] {
+  const byId = new Map(tags.map((tag) => [tag.id, tag]));
+  for (const tag of tags) {
+    let depth = 1;
+    let current = tag;
+    const seen = new Set<string>([tag.id]);
+    while (current.parentId !== undefined) {
+      const parent = byId.get(current.parentId);
+      if (!parent || seen.has(parent.id) || depth >= MAX_TAG_DEPTH) {
+        delete tag.parentId;
+        break;
+      }
+      seen.add(parent.id);
+      current = parent;
+      depth++;
+    }
+  }
+  return tags;
+}
+
+// ===== The tree =====
+
+/** The tag and the tags above it, from the top one down. */
+export function tagLineage(tags: readonly SoundTag[], id: string): SoundTag[] {
+  const byId = new Map(tags.map((tag) => [tag.id, tag]));
+  const out: SoundTag[] = [];
+  let tag = byId.get(id);
+  while (tag && !out.includes(tag)) {
+    out.unshift(tag);
+    tag = tag.parentId === undefined ? undefined : byId.get(tag.parentId);
   }
   return out;
+}
+
+/** The names from the top level down to the tag. */
+export function tagPath(tags: readonly SoundTag[], id: string): string {
+  return tagLineage(tags, id)
+    .map((tag) => tag.name)
+    .join(" › ");
+}
+
+/** The tags in the order the tree shows them, each with its level (0 at the top). */
+export function orderTags(
+  tags: readonly SoundTag[],
+): { tag: SoundTag; depth: number }[] {
+  const ids = new Set(tags.map((tag) => tag.id));
+  const out: { tag: SoundTag; depth: number }[] = [];
+  const visit = (parentId: string | undefined, depth: number): void => {
+    for (const tag of tags) {
+      const parent =
+        tag.parentId !== undefined && ids.has(tag.parentId)
+          ? tag.parentId
+          : undefined;
+      if (parent !== parentId) continue;
+      out.push({ tag, depth });
+      visit(tag.id, depth + 1);
+    }
+  };
+  visit(undefined, 0);
+  return out;
+}
+
+/** The given ids and the ids of every tag above them: a sound under a tag counts for its parents. */
+export function withAncestorIds(
+  tags: readonly SoundTag[],
+  ids: readonly string[],
+): string[] {
+  const out = new Set<string>();
+  for (const id of ids) for (const tag of tagLineage(tags, id)) out.add(tag.id);
+  return [...out];
+}
+
+/** Levels of the branch that starts at the tag: 1 without a child. */
+function branchHeight(tags: readonly SoundTag[], id: string): number {
+  const below = tags
+    .filter((tag) => tag.parentId === id)
+    .map((tag) => branchHeight(tags, tag.id));
+  return 1 + Math.max(0, ...below);
+}
+
+/**
+ * The tags that can receive the tag as a child, in tree order. Without an id,
+ * those that can receive a new tag.
+ */
+export function parentChoices(
+  tags: readonly SoundTag[],
+  id?: string,
+): SoundTag[] {
+  const height = id === undefined ? 1 : branchHeight(tags, id);
+  return orderTags(tags)
+    .map((entry) => entry.tag)
+    .filter((candidate) => {
+      const lineage = tagLineage(tags, candidate.id);
+      return (
+        !lineage.some((tag) => tag.id === id) &&
+        lineage.length + height <= MAX_TAG_DEPTH
+      );
+    });
+}
+
+/** Puts the tag under another one, or at the top. A move the tree refuses changes nothing. */
+export function moveTag(
+  tags: readonly SoundTag[],
+  id: string,
+  parentId: string | undefined,
+): SoundTag[] {
+  if (
+    parentId !== undefined &&
+    !parentChoices(tags, id).some((tag) => tag.id === parentId)
+  )
+    return [...tags];
+  return tags.map((tag) => {
+    if (tag.id !== id) return tag;
+    const top = { id: tag.id, name: tag.name };
+    return parentId === undefined ? top : { ...top, parentId };
+  });
 }
 
 export function newTagId(tags: readonly SoundTag[]): string {
@@ -71,10 +200,18 @@ export function newTagId(tags: readonly SoundTag[]): string {
 }
 
 /** Adds a tag. An empty or already used name leaves the list as it is. */
-export function addTag(tags: readonly SoundTag[], name: string): SoundTag[] {
+export function addTag(
+  tags: readonly SoundTag[],
+  name: string,
+  parentId?: string,
+): SoundTag[] {
   const clean = cleanName(name);
   if (!clean || nameTaken(tags, clean)) return [...tags];
-  return [...tags, { id: newTagId(tags), name: clean }];
+  const tag = { id: newTagId(tags), name: clean };
+  if (parentId === undefined) return [...tags, tag];
+  if (!parentChoices(tags).some((choice) => choice.id === parentId))
+    return [...tags];
+  return [...tags, { ...tag, parentId }];
 }
 
 export function renameTag(
@@ -88,7 +225,14 @@ export function renameTag(
 }
 
 export function removeTag(tags: readonly SoundTag[], id: string): SoundTag[] {
-  return tags.filter((tag) => tag.id !== id);
+  const parentId = tags.find((tag) => tag.id === id)?.parentId;
+  return tags
+    .filter((tag) => tag.id !== id)
+    .map((tag) => {
+      if (tag.parentId !== id) return tag;
+      const top = { id: tag.id, name: tag.name };
+      return parentId === undefined ? top : { ...top, parentId };
+    });
 }
 
 // ===== Tags of one sound =====
@@ -186,12 +330,12 @@ export function ambiencesToLeave(
     .map((entry) => entry.path);
 }
 
-/** The names of the tags of a sound, for the search. Unknown ids give nothing. */
+/** The names of the tags of a sound and of their parents, for the search. Unknown ids give nothing. */
 export function tagNamesOf(
   ids: readonly string[] | undefined,
   tags: readonly SoundTag[],
 ): string {
-  return (ids ?? [])
+  return withAncestorIds(tags, ids ?? [])
     .map((id) => tags.find((tag) => tag.id === id)?.name)
     .filter((name): name is string => name !== undefined)
     .join(" ");
