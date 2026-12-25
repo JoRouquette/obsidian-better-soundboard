@@ -851,7 +851,8 @@
 }
 
 /* A text for a screen reader or a tooltip: it takes no room on screen. */
-.bsb-pg .bsb-pg-sronly {
+.bsb-pg .bsb-pg-sronly,
+.bsb-tag-status {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2082,14 +2083,54 @@ input[aria-invalid="true"] {
 /* Tag tree: each level is indented. */
 .bsb-pg-lib-tag[data-depth="1"],
 .bsb-pg-usage-row[data-depth="1"] > .bsb-pg-usage-name,
-.bsb-tag-row[data-depth="1"] > .setting-item-info {
+.bsb-tag-row:not(.bsb-tag-manage)[data-depth="1"] > .setting-item-info {
   padding-inline-start: var(--size-4-4);
 }
 
 .bsb-pg-lib-tag[data-depth="2"],
 .bsb-pg-usage-row[data-depth="2"] > .bsb-pg-usage-name,
-.bsb-tag-row[data-depth="2"] > .setting-item-info {
+.bsb-tag-row:not(.bsb-tag-manage)[data-depth="2"] > .setting-item-info {
   padding-inline-start: var(--size-4-8);
+}
+
+/* The manager rows have no name: their fields start on the left, so the indent shows. */
+.bsb-tag-manage {
+  flex-wrap: wrap;
+}
+
+.bsb-tag-manage > .setting-item-info {
+  order: 1;
+  flex-basis: 100%;
+}
+
+.bsb-tag-manage:not(.mod-warning) > .setting-item-info {
+  display: none;
+}
+
+.bsb-tag-manage > .setting-item-control {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.bsb-tag-manage[data-depth="1"] > .setting-item-control {
+  padding-inline-start: var(--size-4-4);
+}
+
+.bsb-tag-manage[data-depth="2"] > .setting-item-control {
+  padding-inline-start: var(--size-4-8);
+}
+
+/* A long parent path must not push the row out of a narrow panel. */
+.bsb-tag-add > .setting-item-control {
+  flex-wrap: wrap;
+}
+
+.bsb-tag-add select,
+.bsb-tag-manage select,
+.bsb-pg-usage-row select,
+.bsb-pg-usage-add select {
+  min-width: 0;
+  max-width: min(100%, 16em);
 }
 
 /* A tree reads as a column, not as a wrapped line. */

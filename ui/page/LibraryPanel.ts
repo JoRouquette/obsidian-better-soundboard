@@ -551,6 +551,8 @@ export default class LibraryPanel extends Component {
         attr: { "data-tag-id": tag.id },
       });
       box.checked = this.tagIds.includes(tag.id);
+      // The indent is only visual: a screen reader hears the path instead.
+      if (depth > 0) box.setAttr("aria-label", tagPath(tags, tag.id));
       label.createSpan({ text: tag.name });
     }
   }
