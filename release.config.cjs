@@ -22,7 +22,29 @@ module.exports = {
         ],
       },
     ],
-    ['@semantic-release/release-notes-generator', { preset: 'conventionalcommits' }],
+    [
+      '@semantic-release/release-notes-generator',
+      {
+        preset: 'conventionalcommits',
+        presetConfig: {
+          // Tout type qui déclenche une release dans releaseRules doit figurer ici, sinon les notes de la release sont vides.
+          types: [
+            { type: 'feat', section: 'Features' },
+            { type: 'fix', section: 'Bug Fixes' },
+            { type: 'hotfix', section: 'Bug Fixes' },
+            { type: 'perf', section: 'Performance Improvements' },
+            { type: 'refactor', section: 'Refactoring' },
+            { type: 'docs', section: 'Documentation' },
+            { type: 'revert', section: 'Reverts' },
+            { type: 'build', hidden: true },
+            { type: 'ci', hidden: true },
+            { type: 'style', hidden: true },
+            { type: 'test', hidden: true },
+            { type: 'chore', hidden: true },
+          ],
+        },
+      },
+    ],
     ['@semantic-release/changelog', { changelogFile: 'CHANGELOG.md' }],
     [
       '@semantic-release/exec',
