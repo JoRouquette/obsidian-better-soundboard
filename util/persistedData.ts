@@ -24,9 +24,18 @@ import {
 /**
  * 2: tags, collections and the cleanup of the per-sound fields.
  * 3: bands (volume per band, default band and overwrite per sound); the tags become sort tags.
+ * 4: the tile and style settings are dropped.
  * A file written by an older version is copied to data.json.v<version>.bak once, before it is rewritten.
  */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
+
+/** Settings dropped by schema 4: mergeWithDefaults keeps unknown keys, so they are removed on purpose. */
+const SETTINGS_DROPPED_IN_4 = new Set([
+  "tileSizingMode",
+  "tileAspectRatioPreset",
+  "tileHeightPx",
+  "style",
+]);
 
 /** Top-level keys this version writes itself; any other key of the file is kept as it is. */
 const KNOWN_TOP_KEYS = new Set([
@@ -44,7 +53,6 @@ const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const ENUMS: Record<string, readonly string[]> = {
   locale: ["system", "en", "fr"],
   soundLibraryLocation: ["vault", "external"],
-  tileSizingMode: ["fixed-height", "aspect-ratio"],
   arrangementFirst: ["default", "sounds", "ambience", "playlists"],
   arrangementSecond: ["default", "sounds", "ambience", "playlists"],
   arrangementThird: ["default", "sounds", "ambience", "playlists"],
@@ -58,7 +66,6 @@ const RANGES: Record<string, readonly [number, number]> = {
   stopAllFadeOutMs: [0, Number.POSITIVE_INFINITY],
   mediaElementThresholdMB: [0, Number.POSITIVE_INFINITY],
   maxAudioCacheMB: [0, Number.POSITIVE_INFINITY],
-  tileHeightPx: [1, Number.POSITIVE_INFINITY],
   noteIconSizePx: [1, Number.POSITIVE_INFINITY],
 };
 
@@ -330,7 +337,15 @@ export function sanitizePersistedData<
     ? source.schemaVersion
     : 0;
 
-  const settings = mergeWithDefaults(defaultSettings, source.settings);
+  const merged = mergeWithDefaults(defaultSettings, source.settings);
+  const settings: S =
+    previous < 4
+      ? (Object.fromEntries(
+          Object.entries(merged).filter(
+            ([key]) => !SETTINGS_DROPPED_IN_4.has(key),
+          ),
+        ) as S)
+      : merged;
   const tags = sanitizeTags((settings as { soundTags?: unknown }).soundTags);
   const userBands = sanitizeUserBands(
     (settings as { userBands?: unknown }).userBands,

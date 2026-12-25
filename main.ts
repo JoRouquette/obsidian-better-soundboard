@@ -672,81 +672,17 @@ export default class BetterSoundboardPlugin extends Plugin {
     return [...docs];
   }
 
-  private getTileAspectRatioValue(preset: string): string {
-    if (preset === "16:9") return "16 / 9";
-    if (preset === "3:2") return "3 / 2";
-    if (preset === "4:3") return "4 / 3";
-    if (preset === "1:1") return "1 / 1";
-    if (preset === "21:9") return "21 / 9";
-    return "16 / 9";
-  }
-
   applyCssVars() {
-    const docs = this.getStyleDocuments();
-    const h = Math.max(
-      30,
-      Math.min(400, Number(this.settings.tileHeightPx ?? 100)),
-    );
-    for (const doc of docs) {
-      doc.documentElement.style.setProperty("--bsb-tile-height", `${h}px`);
-    }
-
     const iconSize = Math.max(
       12,
       Math.min(200, Number(this.settings.noteIconSizePx ?? 40)),
     );
-    for (const doc of docs) {
+    for (const doc of this.getStyleDocuments()) {
       doc.documentElement.style.setProperty(
         "--bsb-note-icon-size",
         `${iconSize}px`,
       );
     }
-
-    const aspectRatio = this.getTileAspectRatioValue(
-      this.settings.tileAspectRatioPreset,
-    );
-    const useAspectRatio = this.settings.tileSizingMode === "aspect-ratio";
-
-    for (const doc of docs) {
-      doc.documentElement.style.setProperty(
-        "--bsb-tile-aspect-ratio",
-        aspectRatio,
-      );
-      doc.documentElement.toggleClass(
-        "bsb-use-tile-aspect-ratio",
-        useAspectRatio,
-      );
-    }
-
-    const setOrRemove = (name: string, value: string | undefined) => {
-      const v = (value ?? "").trim();
-      for (const doc of docs) {
-        if (!v) doc.documentElement.style.removeProperty(name);
-        else doc.documentElement.style.setProperty(name, v);
-      }
-    };
-
-    const st = this.settings.style;
-    setOrRemove("--bsb-card-bg-sounds", st.sounds.cardBg);
-    setOrRemove("--bsb-card-border-sounds", st.sounds.cardBorder);
-    setOrRemove("--bsb-tile-border-sounds", st.sounds.tileBorder);
-    setOrRemove("--bsb-btn-bg-sounds", st.sounds.buttonBg);
-    setOrRemove("--bsb-btn-border-sounds", st.sounds.buttonBorder);
-    setOrRemove("--bsb-btn-color-sounds", st.sounds.buttonColor);
-
-    setOrRemove("--bsb-card-bg-ambience", st.ambience.cardBg);
-    setOrRemove("--bsb-card-border-ambience", st.ambience.cardBorder);
-    setOrRemove("--bsb-tile-border-ambience", st.ambience.tileBorder);
-    setOrRemove("--bsb-btn-bg-ambience", st.ambience.buttonBg);
-    setOrRemove("--bsb-btn-border-ambience", st.ambience.buttonBorder);
-    setOrRemove("--bsb-btn-color-ambience", st.ambience.buttonColor);
-
-    setOrRemove("--bsb-card-bg-playlists", st.playlists.cardBg);
-    setOrRemove("--bsb-card-border-playlists", st.playlists.cardBorder);
-    setOrRemove("--bsb-tile-border-playlists", st.playlists.tileBorder);
-    setOrRemove("--bsb-btn-bg-playlists", st.playlists.buttonBg);
-    setOrRemove("--bsb-btn-border-playlists", st.playlists.buttonBorder);
-    setOrRemove("--bsb-btn-color-playlists", st.playlists.buttonColor);
   }
 
   async prepareBeforeStartingSingle(

@@ -29,24 +29,8 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
 
 type SettingControlWithoutKey = DistributiveOmit<SettingControl, "key">;
 
-export interface StyleCategorySettings {
-  cardBg: string;
-  cardBorder: string;
-  tileBorder: string;
-  buttonBg: string;
-  buttonBorder: string;
-  buttonColor: string;
-}
-
-export interface SoundboardStyleSettings {
-  sounds: StyleCategorySettings;
-  ambience: StyleCategorySettings;
-  playlists: StyleCategorySettings;
-}
-
 export type ArrangementGroup = "sounds" | "ambience" | "playlists";
 
-export type TileSizingMode = "fixed-height" | "aspect-ratio";
 export type SoundLibraryLocation = "vault" | "external";
 
 export interface SoundboardSettings {
@@ -79,9 +63,6 @@ export interface SoundboardSettings {
   ambienceFoldersMigrated: boolean;
   simpleView: boolean; // global default: true = simple list
   folderViewModes: Record<string, "grid" | "simple">; // folderPath -> mode
-  tileSizingMode: TileSizingMode; // fixed height or aspect ratio based sizing
-  tileAspectRatioPreset: string; // e.g. "16:9"
-  tileHeightPx: number; // tile height in px
   limitTileTitlesToOneLine: boolean; // truncate long tile titles with "..."
   noteIconSizePx: number; // max height for note button thumbnails in px
   toolbarFourFolders: boolean; // if true, show 4 folder dropdowns instead of 2
@@ -97,9 +78,6 @@ export interface SoundboardSettings {
   arrangementFirst: ArrangementGroup | "default";
   arrangementSecond: ArrangementGroup | "default";
   arrangementThird: ArrangementGroup | "default";
-
-  // Styles
-  style: SoundboardStyleSettings;
 }
 
 export const DEFAULT_SETTINGS: SoundboardSettings = {
@@ -126,9 +104,6 @@ export const DEFAULT_SETTINGS: SoundboardSettings = {
   ambienceFoldersMigrated: false,
   simpleView: false,
   folderViewModes: {},
-  tileSizingMode: "fixed-height",
-  tileAspectRatioPreset: "16:9",
-  tileHeightPx: 100,
   limitTileTitlesToOneLine: false,
   noteIconSizePx: 40,
   toolbarFourFolders: false,
@@ -143,33 +118,6 @@ export const DEFAULT_SETTINGS: SoundboardSettings = {
   arrangementFirst: "default",
   arrangementSecond: "default",
   arrangementThird: "default",
-
-  style: {
-    sounds: {
-      cardBg: "",
-      cardBorder: "",
-      tileBorder: "",
-      buttonBg: "",
-      buttonBorder: "",
-      buttonColor: "",
-    },
-    ambience: {
-      cardBg: "",
-      cardBorder: "",
-      tileBorder: "",
-      buttonBg: "",
-      buttonBorder: "",
-      buttonColor: "",
-    },
-    playlists: {
-      cardBg: "",
-      cardBorder: "",
-      tileBorder: "",
-      buttonBg: "",
-      buttonBorder: "",
-      buttonColor: "",
-    },
-  },
 };
 
 export class SoundboardSettingTab extends PluginSettingTab {
@@ -428,9 +376,6 @@ export class SoundboardSettingTab extends PluginSettingTab {
       "toolbarFourFolders",
       "showAllFoldersOption",
       "simpleView",
-      "tileSizingMode",
-      "tileAspectRatioPreset",
-      "tileHeightPx",
       "limitTileTitlesToOneLine",
       "noteIconSizePx",
       "arrangementEnabled",

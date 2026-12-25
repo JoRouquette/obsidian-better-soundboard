@@ -9,7 +9,7 @@ import {
   effectiveVolume,
   categoryOf,
 } from "../util/bands";
-import { sanitizePersistedData } from "../util/persistedData";
+import { SCHEMA_VERSION, sanitizePersistedData } from "../util/persistedData";
 import type { TagType } from "../util/soundTags";
 import {
   oldEffectiveVolume,
@@ -166,7 +166,7 @@ describe("sanitizePersistedData with a schema 2 file", () => {
       },
       DEFAULTS,
     );
-    expect(data.schemaVersion).toBe(3);
+    expect(data.schemaVersion).toBe(SCHEMA_VERSION);
     expect(data.settings.soundTags).toEqual(
       OLD_TAGS.map(({ id, name }) => ({ id, name })),
     );
