@@ -2,6 +2,7 @@ import { setIcon } from "obsidian";
 import { SliderRegistry } from "../../util/sliderRegistry";
 import { loopAppliesNow, toggleAction, type DockEntry } from "../../util/dockState";
 import { tr } from "../../i18n";
+import { addVolumeReadout, refreshVolumeReadouts } from "./volumeReadout";
 
 export interface DockHandlers {
   onToggle(path: string): void;
@@ -67,6 +68,7 @@ export class Dock {
 
   setVolume(path: string, volume: number, source?: HTMLInputElement): void {
     this.sliders.sync(path, volume, source);
+    refreshVolumeReadouts(this.host);
   }
 
   /** Writes the remaining time of a row, or clears it with an empty text. */
@@ -146,6 +148,7 @@ export class Dock {
     volume.addEventListener("pointercancel", release);
     volume.addEventListener("change", release);
     volume.oninput = () => this.handlers.onVolume(entry.path, Number(volume.value), volume);
+    addVolumeReadout(volume);
 
     const close = controls.createEl("button", {
       cls: "bsb-sb-icon-btn",

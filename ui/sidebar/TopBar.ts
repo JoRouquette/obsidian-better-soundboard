@@ -4,6 +4,14 @@ import type { SortOrder } from "../../util/libraryTree";
 
 import { SORT_ASC_ICON, SORT_DESC_ICON } from "../../util/iconSvg";
 import { tr } from "../../i18n";
+import { addVolumeReadout } from "./volumeReadout";
+import {
+  SIDEBAR_TABS,
+  sidebarTabAfterKey,
+  splitMixRows,
+  type SidebarTab,
+} from "../../util/sidebarTabs";
+import { TAG_TYPES } from "../../util/soundTags";
 
 export interface TopBarHandlers {
   onStopAll(): void;
@@ -18,6 +26,7 @@ export interface TopBarHandlers {
   /** A slider of the Mix band: the volume of a band (the id of a default band is its type). */
   onMixVolume(bandId: string, volume: number): void;
   onMixToggle(open: boolean): void;
+  onSelectTab(tab: SidebarTab): void;
   /** The dice of a row: plays at random one of the sounds of that band or sort tag. */
   onMixRandom(kind: MixKind, id: string): void;
 }
@@ -44,17 +53,33 @@ export interface TopBarInit {
   order: SortOrder;
   mixOpen: boolean;
   mix: readonly MixRow[];
+  tab: SidebarTab;
 }
 
-/** Top of the sidebar: global controls, master volume, view control, search and sort. */
+function tabName(tab: SidebarTab): string {
+  switch (tab) {
+    case "folders":
+      return tr("top.folders");
+    case "favorites":
+      return tr("library.favorites");
+    case "scenes":
+      return tr("scenes.title");
+    case "recents":
+      return tr("library.recent");
+  }
+}
+
+/** Top of the sidebar: global controls, mix, tabs and search. */
 export class TopBar {
   private readonly sortBtn: HTMLButtonElement;
   private readonly stopAllBtn: HTMLButtonElement;
   private readonly pauseBtn: HTMLButtonElement;
   private readonly lockBtn: HTMLButtonElement;
   private readonly duckBtn: HTMLButtonElement;
+  private readonly mainMixEl: HTMLElement;
   private readonly mixEl: HTMLDetailsElement;
   private readonly mixBody: HTMLElement;
+  private readonly tabButtons = new Map<SidebarTab, HTMLButtonElement>();
 
   constructor(
     host: HTMLElement,
@@ -63,30 +88,45 @@ export class TopBar {
   ) {
     const bar = host.createDiv({ cls: "bsb-sb-top" });
 
-    const row = bar.createDiv({ cls: "bsb-sb-top-row" });
+    const toolbar = bar.createDiv({ cls: "bsb-sb-toolbar" });
+    const iconButton = (cls: string) =>
+      toolbar.createEl("button", {
+        cls: `bsb-sb-icon-btn ${cls}`,
+        attr: { type: "button" },
+      });
 
-    const stopAll = row.createEl("button", {
-      cls: "bsb-sb-btn bsb-sb-stop-all",
-      text: tr("top.stopAll"),
-      attr: { type: "button" },
-    });
-    stopAll.onclick = () => handlers.onStopAll();
-    this.stopAllBtn = stopAll;
+    this.stopAllBtn = iconButton("bsb-sb-stop-all");
+    this.stopAllBtn.setAttr("aria-label", tr("top.stopAll"));
+    this.stopAllBtn.setAttr("title", tr("top.stopAll"));
+    setIcon(this.stopAllBtn, "square");
+    this.stopAllBtn.onclick = () => handlers.onStopAll();
 
-    this.pauseBtn = row.createEl("button", {
-      cls: "bsb-sb-btn bsb-sb-pause",
-      attr: { type: "button" },
-    });
+    this.pauseBtn = iconButton("bsb-sb-pause");
     this.pauseBtn.onclick = () => handlers.onTogglePause();
 
-    this.lockBtn = row.createEl("button", {
-      cls: "bsb-sb-icon-btn bsb-sb-lock",
-      attr: { type: "button" },
-    });
+    this.duckBtn = iconButton("bsb-sb-duck");
+    this.duckBtn.onclick = () => handlers.onToggleDuck();
+
+    this.lockBtn = iconButton("bsb-sb-lock");
     this.lockBtn.onclick = () => handlers.onToggleLock();
 
-    const volumeRow = bar.createDiv({ cls: "bsb-sb-top-row" });
-    const master = volumeRow.createEl("label", { cls: "bsb-sb-master" });
+    toolbar.createSpan({ cls: "bsb-sb-spacer" });
+
+    this.sortBtn = iconButton("bsb-sb-sort");
+    this.sortBtn.onclick = () => handlers.onToggleSort();
+    this.setOrder(init.order);
+
+    // The setup page needs room and a mouse or a keyboard: it does not exist on mobile.
+    if (Platform.isDesktop) {
+      const pageBtn = iconButton("bsb-sb-page");
+      pageBtn.setAttr("aria-label", tr("top.openSetup"));
+      pageBtn.setAttr("title", tr("top.openSetup"));
+      setIcon(pageBtn, "sliders-horizontal");
+      pageBtn.onclick = () => handlers.onOpenPage();
+    }
+
+    // Master and the default bands stay in view.
+    const master = bar.createDiv({ cls: "bsb-sb-mix-row" });
     master.createSpan({ cls: "bsb-sb-label", text: tr("top.master") });
     const slider = master.createEl("input", {
       type: "range",
@@ -96,18 +136,18 @@ export class TopBar {
     slider.max = "1";
     slider.step = "0.01";
     slider.value = String(init.master);
+    slider.setAttr("aria-label", tr("top.master"));
     slider.oninput = () => handlers.onMasterChange(Number(slider.value));
+    addVolumeReadout(slider);
+    // Keeps the value of Master in line with those of the bands, which have a dice.
+    master.createSpan({ cls: "bsb-sb-dice-space", attr: { "aria-hidden": "true" } });
 
-    this.duckBtn = volumeRow.createEl("button", {
-      cls: "bsb-sb-icon-btn bsb-sb-duck",
-      attr: { type: "button" },
-    });
-    this.duckBtn.onclick = () => handlers.onToggleDuck();
+    this.mainMixEl = bar.createDiv({ cls: "bsb-sb-mix-main" });
 
-    // Mix band: one volume per band and a dice per sort tag, folded by default.
+    // The bands of the user and the sort tags, folded by default.
     this.mixEl = bar.createEl("details", { cls: "bsb-sb-mix" });
     this.mixEl.open = init.mixOpen;
-    this.mixEl.createEl("summary", { cls: "bsb-sb-mix-title", text: tr("top.mix") });
+    this.mixEl.createEl("summary", { cls: "bsb-sb-mix-title", text: tr("top.more") });
     this.mixBody = this.mixEl.createDiv({ cls: "bsb-sb-mix-body" });
     this.mixEl.addEventListener("toggle", () =>
       handlers.onMixToggle(this.mixEl.open),
@@ -118,20 +158,29 @@ export class TopBar {
     this.setDuck(init.duck);
     this.setLocked(init.locked);
 
-    // View control: folders is the only view for now.
-    const views = bar.createDiv({
-      cls: "bsb-sb-views",
-      attr: { role: "group", "aria-label": tr("top.view") },
+    const tabs = bar.createDiv({
+      cls: "bsb-sb-tabs",
+      attr: { role: "tablist", "aria-label": tr("top.view") },
     });
-    const foldersBtn = views.createEl("button", {
-      cls: "bsb-sb-btn bsb-sb-view-btn is-active",
-      text: tr("top.folders"),
-      attr: { type: "button", "aria-pressed": "true" },
-    });
-    foldersBtn.disabled = false;
+    for (const tab of SIDEBAR_TABS) {
+      const button = tabs.createEl("button", {
+        cls: "bsb-sb-tab",
+        text: tabName(tab),
+        attr: { type: "button", role: "tab" },
+      });
+      button.onclick = () => handlers.onSelectTab(tab);
+      button.addEventListener("keydown", (event) => {
+        const next = sidebarTabAfterKey(tab, event.key);
+        if (!next) return;
+        event.preventDefault();
+        handlers.onSelectTab(next);
+        this.tabButtons.get(next)?.focus();
+      });
+      this.tabButtons.set(tab, button);
+    }
+    this.setTab(init.tab);
 
-    const searchRow = bar.createDiv({ cls: "bsb-sb-search-row" });
-    const search = searchRow.createEl("input", {
+    const search = bar.createEl("input", {
       cls: "bsb-sb-search",
       type: "search",
       attr: {
@@ -141,26 +190,15 @@ export class TopBar {
     });
     search.value = init.query;
     search.oninput = () => handlers.onQueryChange(search.value);
+  }
 
-    this.sortBtn = searchRow.createEl("button", {
-      cls: "bsb-sb-btn bsb-sb-sort",
-      attr: { type: "button" },
-    });
-    this.sortBtn.onclick = () => handlers.onToggleSort();
-    this.setOrder(init.order);
-
-    // The setup page needs room and a mouse or a keyboard: it does not exist on mobile.
-    if (Platform.isDesktop) {
-      const pageBtn = searchRow.createEl("button", {
-        cls: "bsb-sb-btn bsb-sb-page",
-        attr: {
-          type: "button",
-          "aria-label": tr("top.openSetup"),
-          title: tr("top.openSetup"),
-        },
-      });
-      setIcon(pageBtn, "sliders-horizontal");
-      pageBtn.onclick = () => handlers.onOpenPage();
+  /** Marks the tab shown; only that one is in the tab order of the keyboard. */
+  setTab(selected: SidebarTab): void {
+    for (const [tab, button] of this.tabButtons) {
+      const on = tab === selected;
+      button.toggleClass("is-active", on);
+      button.setAttr("aria-selected", String(on));
+      button.tabIndex = on ? 0 : -1;
     }
   }
 
@@ -169,58 +207,65 @@ export class TopBar {
     this.mixEl.open = open;
   }
 
-  /** Rebuilds the rows of the Mix band: a slider and a dice per band, a dice per sort tag. */
+  /** Rebuilds the rows of the mix: a slider and a dice per band, a dice per sort tag. */
   setMix(rows: readonly MixRow[]): void {
+    const { main, more } = splitMixRows(rows, TAG_TYPES);
+    this.mainMixEl.empty();
+    for (const row of main) this.renderMixRow(this.mainMixEl, row);
     this.mixBody.empty();
-    this.mixEl.toggleClass("is-empty", rows.length === 0);
-    for (const row of rows) {
-      // A div, not a label: a tag row has no slider, and a click on its name must not press the dice.
-      const line = this.mixBody.createDiv({
-        cls: row.kind === "tag" ? "bsb-sb-mix-row is-tag" : "bsb-sb-mix-row",
-        attr: { role: "group", "aria-label": row.name },
+    this.mixEl.toggleClass("is-empty", more.length === 0);
+    for (const row of more) this.renderMixRow(this.mixBody, row);
+  }
+
+  private renderMixRow(host: HTMLElement, row: MixRow): void {
+    // A div, not a label: a tag row has no slider, and a click on its name must not press the dice.
+    const line = host.createDiv({
+      cls: row.kind === "tag" ? "bsb-sb-mix-row is-tag" : "bsb-sb-mix-row",
+      attr: { role: "group", "aria-label": row.name },
+    });
+    line.createSpan({
+      cls: "bsb-sb-label",
+      text: row.name,
+      attr: { title: row.title },
+    });
+    if (row.volume !== undefined) {
+      const slider = line.createEl("input", {
+        type: "range",
+        cls: "bsb-sb-slider",
       });
+      slider.min = "0";
+      slider.max = "1";
+      slider.step = "0.01";
+      slider.value = String(row.volume);
+      slider.setAttr("aria-label", tr("bands.volumeOf", { name: row.name }));
+      slider.oninput = () =>
+        this.handlers.onMixVolume(row.id, Number(slider.value));
+      addVolumeReadout(slider);
+    } else {
       line.createSpan({
-        cls: "bsb-sb-label",
-        text: row.name,
-        attr: { title: row.title },
+        cls: "bsb-sb-slider",
+        attr: { "aria-hidden": "true" },
       });
-      if (row.volume !== undefined) {
-        const slider = line.createEl("input", {
-          type: "range",
-          cls: "bsb-sb-slider",
-        });
-        slider.min = "0";
-        slider.max = "1";
-        slider.step = "0.01";
-        slider.value = String(row.volume);
-        slider.setAttr("aria-label", tr("bands.volumeOf", { name: row.name }));
-        slider.oninput = () =>
-          this.handlers.onMixVolume(row.id, Number(slider.value));
-      } else {
-        line.createSpan({
-          cls: "bsb-sb-slider",
-          attr: { "aria-hidden": "true" },
-        });
-      }
-      const dice = line.createEl("button", {
-        cls: "bsb-sb-icon-btn bsb-sb-dice",
-        attr: {
-          type: "button",
-          "aria-label": tr("top.random", { name: row.name }),
-        },
-      });
-      setIcon(dice, "dices");
-      dice.onclick = (event) => {
-        event.preventDefault();
-        this.handlers.onMixRandom(row.kind, row.id);
-      };
     }
+    const dice = line.createEl("button", {
+      cls: "bsb-sb-icon-btn bsb-sb-dice",
+      attr: {
+        type: "button",
+        "aria-label": tr("top.random", { name: row.name }),
+      },
+    });
+    setIcon(dice, "dices");
+    dice.onclick = (event) => {
+      event.preventDefault();
+      this.handlers.onMixRandom(row.kind, row.id);
+    };
   }
 
   /** The pause button shows what the next click does; without sound it is off. */
   setPauseAction(action: PauseAction): void {
     const label = action === "resume" ? tr("top.resumeAll") : tr("top.pauseAll");
-    this.pauseBtn.setText(label);
+    this.pauseBtn.empty();
+    setIcon(this.pauseBtn, action === "resume" ? "play" : "pause");
     this.pauseBtn.setAttr("aria-label", label);
     this.pauseBtn.setAttr(
       "title",
