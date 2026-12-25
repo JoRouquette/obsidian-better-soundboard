@@ -54,6 +54,37 @@ describe("dictionaries", () => {
     }
   });
 
+  it("pair every .one with an .other, with the same placeholders", () => {
+    const without = (text: string) =>
+      placeholders(text).filter((name) => name !== "{count}");
+    for (const [language, dictionary] of Object.entries({ en, fr })) {
+      const names = Object.keys(dictionary);
+      for (const name of names) {
+        const one = /^(.*)\.one$/.exec(name)?.[1];
+        const other = /^(.*)\.other$/.exec(name)?.[1];
+        const mate =
+          one !== undefined
+            ? `${one}.other`
+            : other !== undefined
+              ? `${other}.one`
+              : undefined;
+        if (mate === undefined) continue;
+        expect([language, name, names.includes(mate)]).toEqual([
+          language,
+          name,
+          true,
+        ]);
+        const text = dictionary[name as TranslationKey];
+        const matesText = dictionary[mate as TranslationKey];
+        expect([language, name, without(text)]).toEqual([
+          language,
+          name,
+          without(matesText),
+        ]);
+      }
+    }
+  });
+
   it("hold no empty text", () => {
     for (const key of keys) {
       expect([key, en[key].trim() === "", fr[key].trim() === ""]).toEqual([

@@ -1,4 +1,5 @@
 import { Component } from "obsidian";
+import { tr } from "../../i18n";
 import {
   VOLUME_MARKS,
   VOLUME_MAX,
@@ -102,7 +103,7 @@ export default class VolumeSlider extends Component {
         inputmode: "numeric",
         autocomplete: "off",
         maxlength: "8",
-        "aria-label": `${options.label}, in percent`,
+        "aria-label": tr("volume.inPercent", { label: options.label }),
         ...(options.attrs?.["data-key"] !== undefined
           ? { "data-key": `${options.attrs["data-key"]}:number` }
           : {}),
@@ -181,7 +182,10 @@ export default class VolumeSlider extends Component {
       this.percent = decision.percent;
     }
     this.render();
-    const text = `${this.options.label}: ${volumeLabel(this.percent)}`;
+    const text = tr("volume.status", {
+      label: this.options.label,
+      value: volumeLabel(this.percent),
+    });
     if (this.status.getText() !== text) this.status.setText(text);
     if (decision.action === "set") {
       const volume = percentToVolume(this.percent);

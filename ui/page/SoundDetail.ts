@@ -112,8 +112,8 @@ export default class SoundDetail extends Component {
     });
     this.addChild(volume);
     // The short line stays on screen. The keys are a tooltip on the button and a description for a screen reader.
-    const previewNote = "Local preview: it does not affect the scene.";
-    const previewKeys = "Enter plays, Escape stops.";
+    const previewNote = tr("detail.previewNote");
+    const previewKeys = tr("detail.previewKeys");
     listenBox.createEl("p", {
       cls: "bsb-pg-lib-hint",
       text: previewNote,
@@ -158,15 +158,15 @@ export default class SoundDetail extends Component {
     const tagField = tags.createDiv({ cls: "bsb-pg-tagfield" });
     const tagPills = tagField.createEl("ul", {
       cls: "bsb-pg-tagpills",
-      attr: { role: "list", "aria-label": "Tags of this sound" },
+      attr: { role: "list", "aria-label": tr("detail.tagsOfSound") },
     });
     const tagInput = tagField.createEl("input", {
       cls: "bsb-pg-tagfield-input",
       type: "text",
       attr: {
         role: "combobox",
-        "aria-label": "Add a tag",
-        placeholder: "Add a tag",
+        "aria-label": tr("detail.addTag"),
+        placeholder: tr("detail.addTag"),
         "aria-autocomplete": "list",
         "aria-expanded": "false",
         "aria-controls": `${this.id}-taglist`,
@@ -179,7 +179,7 @@ export default class SoundDetail extends Component {
       attr: {
         id: `${this.id}-taglist`,
         role: "listbox",
-        "aria-label": "Tag suggestions",
+        "aria-label": tr("detail.tagSuggestions"),
       },
     });
     tagList.hidden = true;
@@ -428,7 +428,7 @@ export default class SoundDetail extends Component {
           cls: "bsb-pg-tagpill-remove",
           attr: {
             type: "button",
-            "aria-label": `Remove tag ${tag.name}`,
+            "aria-label": tr("detail.removeTag", { name: tag.name }),
             "data-tag-id": tag.id,
           },
         });
@@ -483,7 +483,7 @@ export default class SoundDetail extends Component {
         line.createSpan({
           text:
             option.kind === "create"
-              ? `Create tag “${option.name}”`
+              ? tr("detail.createTag", { name: option.name })
               : option.tag.name,
         });
         line.toggleClass("is-create", option.kind === "create");
@@ -616,7 +616,10 @@ export default class SoundDetail extends Component {
           this.removeTag(last.id);
         } else {
           this.armedRemoval = last.id;
-          this.speak("status", `Press Backspace again to remove ${last.name}`);
+          this.speak(
+            "status",
+            tr("detail.backspaceAgain", { name: last.name }),
+          );
         }
         break;
       }
@@ -658,9 +661,7 @@ export default class SoundDetail extends Component {
       (error) => console.error("Better Soundboard: tag write failed", error),
     );
     if (!saved) {
-      this.setTagError(
-        `Tag “${label}” could not be saved. Nothing was changed.`,
-      );
+      this.setTagError(tr("detail.tagNotSaved", { name: label }));
       return;
     }
     els.tagInput.value = "";
@@ -668,8 +669,8 @@ export default class SoundDetail extends Component {
     this.speak(
       "status",
       already
-        ? `This sound already has the tag “${label}”.`
-        : `Tag “${label}” added.`,
+        ? tr("detail.tagAlready", { name: label })
+        : tr("detail.tagAdded", { name: label }),
     );
     this.closeSuggestions();
     this.renderTags(file.path);
@@ -695,7 +696,9 @@ export default class SoundDetail extends Component {
     this.setTagError("");
     this.speak(
       "status",
-      label === undefined ? "Tag removed." : `Tag “${label}” removed.`,
+      label === undefined
+        ? tr("detail.tagRemoved")
+        : tr("detail.tagRemovedNamed", { name: label }),
     );
     this.renderTags(file.path);
     els.tagInput.focus();

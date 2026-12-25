@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setLocale } from "../i18n";
 import {
   VOLUME_MARKS,
   VOLUME_MAX,
@@ -10,6 +11,9 @@ import {
   volumeLabel,
   volumeToPercent,
 } from "../util/volumeScale";
+
+beforeEach(() => setLocale("en"));
+afterEach(() => setLocale("en"));
 
 describe("VOLUME_MARKS", () => {
   it("are the quarters of the scale, all within its bounds", () => {
@@ -108,6 +112,12 @@ describe("volumeLabel", () => {
     [0.6, "1 %"],
   ])("%s reads %s", (percent, text) => {
     expect(volumeLabel(percent)).toBe(text);
+  });
+
+  it("reads Muet in French and keeps the percentage", () => {
+    setLocale("fr");
+    expect(volumeLabel(0)).toBe("Muet");
+    expect(volumeLabel(45)).toBe("45 %");
   });
 });
 

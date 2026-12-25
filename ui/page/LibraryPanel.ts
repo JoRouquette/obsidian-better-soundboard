@@ -129,8 +129,8 @@ export default class LibraryPanel extends Component {
       cls: "bsb-pg-lib-search",
       type: "search",
       attr: {
-        placeholder: tr("library.searchLabel"),
-        "aria-label": tr("library.searchPlaceholder"),
+        placeholder: tr("library.searchPlaceholder"),
+        "aria-label": tr("library.searchLabel"),
       },
     });
     const modeGroup = controls.createDiv({
@@ -442,9 +442,14 @@ export default class LibraryPanel extends Component {
     if (isActive(state)) {
       const name = this.soundName(state.path);
       status =
-        state.status === "loading" ? `Loading ${name}…` : `Playing ${name}`;
+        state.status === "loading"
+          ? tr("library.nowLoading", { name })
+          : tr("library.nowPlaying", { name });
     } else if (state.status === "error") {
-      error = `Could not play ${this.soundName(state.path)}. ${state.message}`;
+      error = tr("library.nowError", {
+        name: this.soundName(state.path),
+        message: state.message,
+      });
     }
     // A screen reader announces a live region each time its text is set.
     if (els.nowStatus.getText() !== status) els.nowStatus.setText(status);
@@ -526,7 +531,7 @@ export default class LibraryPanel extends Component {
     if (tags.length === 0) {
       els.tags.createEl("p", {
         cls: "bsb-pg-lib-hint",
-        text: "No tags yet: add one to a sound in its details.",
+        text: tr("library.noTagsYet"),
       });
     }
     for (const tag of tags) {

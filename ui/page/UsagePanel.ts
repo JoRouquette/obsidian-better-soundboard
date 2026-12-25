@@ -153,7 +153,7 @@ export default class UsagePanel extends Component {
     );
     addHelp(
       wrap,
-      kind === "tag" ? "About tags" : "About bands",
+      kind === "tag" ? tr("usage.aboutTags") : tr("usage.aboutBands"),
       kind === "tag" ? tr("usage.tagsHint") : tr("usage.bandsHint"),
     );
     const error = wrap.createDiv({
@@ -256,7 +256,7 @@ export default class UsagePanel extends Component {
   private buildDefaultBands(root: HTMLElement): void {
     const wrap = root.createEl("section", { cls: "bsb-pg-usage-section" });
     addHeading(wrap, "h3", "sliders-horizontal", tr("usage.defaultBands"));
-    addHelp(wrap, "About default bands", tr("usage.defaultBandsHint"));
+    addHelp(wrap, tr("usage.aboutDefaultBands"), tr("usage.defaultBandsHint"));
     this.defaultsError = wrap.createDiv({
       cls: "bsb-pg-scene-error",
       attr: { role: "alert" },

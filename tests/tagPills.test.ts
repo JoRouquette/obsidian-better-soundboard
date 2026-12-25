@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setLocale } from "../i18n";
 import {
   MAX_ROW_PILLS,
   describeRowTags,
@@ -7,6 +8,9 @@ import {
   rowTagPills,
   tagFilterSummary,
 } from "../util/tagPills";
+
+beforeEach(() => setLocale("en"));
+afterEach(() => setLocale("en"));
 
 const TAGS = [
   { id: "a", name: "Forest" },
@@ -192,5 +196,23 @@ describe("tagFilterSummary", () => {
     [3, 4, "Filter by tags (3 selected)"],
   ])("with %i active of %i tags reads %j", (active, total, expected) => {
     expect(tagFilterSummary(active, total)).toBe(expected);
+  });
+});
+
+describe("in French", () => {
+  beforeEach(() => setLocale("fr"));
+
+  it("says the tags of a row with a space before the colon", () => {
+    expect(describeRowTags(["Forêt"])).toBe("Tag : Forêt");
+    expect(describeRowTags(["Forêt", "Combat"])).toBe("Tags : Forêt; Combat");
+    expect(describeRowTags([])).toBe("");
+  });
+
+  it("titles the tag filter and agrees the count of selected tags", () => {
+    expect(tagFilterSummary(0, 0)).toBe("Filtrer par tags (aucun)");
+    expect(tagFilterSummary(0, 4)).toBe("Filtrer par tags");
+    expect(tagFilterSummary(1, 4)).toBe("Filtrer par tags (1 sélectionné)");
+    expect(tagFilterSummary(2, 4)).toBe("Filtrer par tags (2 sélectionnés)");
+    expect(tagFilterSummary(3, 4)).toBe("Filtrer par tags (3 sélectionnés)");
   });
 });
