@@ -558,9 +558,11 @@ export default class SidebarView extends ItemView {
       onSubmit: (name) => {
         const scene = this.plugin.saveScene(name, paths);
         if (!scene) return;
-        // The new scene shows up at once.
+        // The new scene shows up at once: a search could filter it out.
+        this.query = "";
+        this.topBar?.clearSearch();
         this.selectTab("scenes");
-        this.renderShortcuts();
+        this.renderList();
         new Notice(tr("sidebar.sceneSaved", { name: scene.name }));
       },
     }).open();

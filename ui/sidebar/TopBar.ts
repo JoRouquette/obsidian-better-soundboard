@@ -80,6 +80,7 @@ export class TopBar {
   private readonly mixEl: HTMLDetailsElement;
   private readonly mixBody: HTMLElement;
   private readonly tabButtons = new Map<SidebarTab, HTMLButtonElement>();
+  private searchEl: HTMLInputElement | null = null;
 
   constructor(
     host: HTMLElement,
@@ -125,8 +126,10 @@ export class TopBar {
       pageBtn.onclick = () => handlers.onOpenPage();
     }
 
+    // The mix alone scrolls on a short panel; the toolbar, the tabs and the search stay put.
+    const mixer = bar.createDiv({ cls: "bsb-sb-mixer" });
     // Master and the default bands stay in view.
-    const master = bar.createDiv({ cls: "bsb-sb-mix-row" });
+    const master = mixer.createDiv({ cls: "bsb-sb-mix-row" });
     master.createSpan({ cls: "bsb-sb-label", text: tr("top.master") });
     const slider = master.createEl("input", {
       type: "range",
@@ -142,10 +145,10 @@ export class TopBar {
     // Keeps the value of Master in line with those of the bands, which have a dice.
     master.createSpan({ cls: "bsb-sb-dice-space", attr: { "aria-hidden": "true" } });
 
-    this.mainMixEl = bar.createDiv({ cls: "bsb-sb-mix-main" });
+    this.mainMixEl = mixer.createDiv({ cls: "bsb-sb-mix-main" });
 
     // The bands of the user and the sort tags, folded by default.
-    this.mixEl = bar.createEl("details", { cls: "bsb-sb-mix" });
+    this.mixEl = mixer.createEl("details", { cls: "bsb-sb-mix" });
     this.mixEl.open = init.mixOpen;
     this.mixEl.createEl("summary", { cls: "bsb-sb-mix-title", text: tr("top.more") });
     this.mixBody = this.mixEl.createDiv({ cls: "bsb-sb-mix-body" });
@@ -189,6 +192,7 @@ export class TopBar {
       },
     });
     search.value = init.query;
+    this.searchEl = search;
     search.oninput = () => handlers.onQueryChange(search.value);
   }
 
@@ -200,6 +204,11 @@ export class TopBar {
       button.setAttr("aria-selected", String(on));
       button.tabIndex = on ? 0 : -1;
     }
+  }
+
+  /** Empties the search box; the view holds the query and resets it itself. */
+  clearSearch(): void {
+    if (this.searchEl) this.searchEl.value = "";
   }
 
   /** Opens or folds the Mix band, for a layout restored after the bar was built. */

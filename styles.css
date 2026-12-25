@@ -372,7 +372,8 @@
   padding: 0;
   /* A bar at the bottom of the window can cover the panel: the view measures it. */
   padding-bottom: var(--bsb-bottom-inset, 0px);
-  overflow: hidden;
+  /* The last resort on a very short panel: the view itself scrolls. */
+  overflow: hidden auto;
   font-size: var(--font-ui-small);
 }
 
@@ -382,11 +383,27 @@
   }
 }
 
+/* The parts of the top are laid out in the column of the view, so that only the mix gives way. */
 .bsb-sb .bsb-sb-top {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  padding: var(--size-4-1) var(--size-4-2) 0;
+  display: contents;
+}
+
+.bsb-sb .bsb-sb-top > * {
+  flex-shrink: 0;
+  margin-inline: var(--size-4-2);
+}
+
+.bsb-sb .bsb-sb-top > .bsb-sb-toolbar {
+  margin-top: var(--size-4-1);
+}
+
+/* On a short panel the mix shrinks and scrolls, down to one row. The padding keeps the focus rings. */
+.bsb-sb .bsb-sb-top > .bsb-sb-mixer {
+  flex-shrink: 1;
+  min-height: var(--bsb-sb-row);
+  overflow-y: auto;
+  margin-inline: calc(var(--size-4-2) - var(--size-2-1));
+  padding: var(--size-2-1);
 }
 
 .bsb-sb .bsb-sb-toolbar {
@@ -514,14 +531,18 @@
 .bsb-sb .bsb-sb-tabs {
   display: flex;
   border-bottom: 1px solid var(--background-modifier-border);
-  margin: var(--size-4-1) calc(-1 * var(--size-4-2)) var(--size-4-2);
+  margin: var(--size-4-1) 0 var(--size-4-2);
   padding: 0 var(--size-4-2);
+}
+
+.bsb-sb .bsb-sb-top > .bsb-sb-tabs {
+  margin-inline: 0;
 }
 
 .bsb-sb .bsb-sb-tab {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 36px;
+  min-height: max(36px, var(--bsb-sb-row));
   padding: 0 var(--size-2-1);
   border-radius: 0;
   border-bottom: 2px solid transparent;
@@ -537,13 +558,13 @@
 }
 
 .bsb-sb .bsb-sb-search {
-  width: 100%;
+  width: auto;
   min-height: var(--bsb-sb-row);
 }
 
 .bsb-sb .bsb-sb-list {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 1 0;
+  min-height: calc(var(--bsb-sb-row) * 3);
   overflow-y: auto;
   padding: var(--size-4-1) var(--size-4-2);
 }
@@ -651,6 +672,14 @@
   .bsb-sb .bsb-sb-mix-row:focus-within .bsb-sb-dice,
   .bsb-sb .bsb-sb-folder-title:focus-within .bsb-sb-dice,
   .bsb-sb .bsb-sb-file-row:focus-within .bsb-sb-star {
+    opacity: 1;
+  }
+}
+
+/* A finger cannot hover, even when the main pointer of the device can: everything stays in view. */
+@media (any-pointer: coarse) {
+  .bsb-sb .bsb-sb-dice,
+  .bsb-sb .bsb-sb-star:not(.is-active) {
     opacity: 1;
   }
 }
