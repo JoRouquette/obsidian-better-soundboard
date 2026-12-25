@@ -1,3 +1,12 @@
+## [4.2.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.1.0...4.2.0) (2026-12-25)
+
+### Features
+
+* **page:** create and assign tags from the sound details of the full page ([8cf6c57](https://github.com/JoRouquette/obsidian-better-soundboard/commit/8cf6c572205a1f1c0fe249b62a25f2ae6848f12a))
+* **page:** lay out the full page as a tree and an inspector ([4273430](https://github.com/JoRouquette/obsidian-better-soundboard/commit/4273430920555a3319e73f66ba2e0777e69a959a))
+* **page:** preview sounds from the Library of the full page ([02e3570](https://github.com/JoRouquette/obsidian-better-soundboard/commit/02e3570e23c5613c42243e7427433af1cee38d85))
+* **page:** show every volume of the full page from 0 to 100 ([de1ef58](https://github.com/JoRouquette/obsidian-better-soundboard/commit/de1ef5853a8df73b77ff7769653ec528287353bf))
+
 ## [4.1.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.0.0...4.1.0) (2026-12-23)
 
 ### Features
