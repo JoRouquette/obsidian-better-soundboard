@@ -1,3 +1,10 @@
+## [4.3.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.2.0...4.3.0) (2026-12-25)
+
+### Features
+
+* **i18n:** translate the texts of the reworked full page ([73ba78a](https://github.com/JoRouquette/obsidian-better-soundboard/commit/73ba78ab3d19422248a4929bd7cc9b211786fb7c))
+* translate the whole interface in English and French ([4884b73](https://github.com/JoRouquette/obsidian-better-soundboard/commit/4884b7335212cdb22cc89c17e715a0414f415b20))
+
 ## [4.2.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.1.0...4.2.0) (2026-12-25)
 
 ### Features
