@@ -1,3 +1,13 @@
+## [4.4.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.3.2...4.4.0) (2026-12-25)
+
+### Features
+
+* **sidebar:** redesign the sidebar with tabs and compact mixing ([2da2db6](https://github.com/JoRouquette/obsidian-better-soundboard/commit/2da2db6f8ad6a5bb9bb4445fdf127e9ab110ed51))
+
+### Bug Fixes
+
+* **sidebar:** show the volume value next to each slider ([374d55c](https://github.com/JoRouquette/obsidian-better-soundboard/commit/374d55c603d8b9b42430c0579274ca5de456bf73))
+
 ## [4.3.2](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.3.1...4.3.2) (2026-12-25)
 
 ### Bug Fixes
