@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   IDLE,
   isActive,
+  isListening,
   playbackReducer,
   type PlaybackState,
 } from "../util/isolatedPlayback";
@@ -121,6 +122,17 @@ describe("playbackReducer, error", () => {
     ).toEqual(failed("a.mp3"));
   });
 
+  it("keeps the first error: a second one changes nothing", () => {
+    const state = failed("a.mp3");
+    expect(
+      playbackReducer(state, {
+        type: "error",
+        path: "a.mp3",
+        message: "autre",
+      }),
+    ).toBe(state);
+  });
+
   it("ignores the error of a sound that was replaced or stopped", () => {
     const state = playing("b.mp3");
     expect(
@@ -145,25 +157,18 @@ describe("playbackReducer, every way out stops", () => {
       expect(playbackReducer(state, { type })).toBe(IDLE);
     }
   });
+});
 
-  it("select of another sound stops and clears an error", () => {
-    for (const state of states.slice(1)) {
-      expect(playbackReducer(state, { type: "select", path: "b.mp3" })).toBe(
-        IDLE,
-      );
-    }
-  });
-
-  it("select of nothing stops", () => {
-    expect(playbackReducer(playing("a.mp3"), { type: "select" })).toBe(IDLE);
-  });
-
-  it("select of the same sound changes nothing", () => {
-    for (const state of states.slice(1)) {
-      expect(playbackReducer(state, { type: "select", path: "a.mp3" })).toBe(
-        state,
-      );
-    }
+describe("isListening", () => {
+  it.each([
+    [IDLE, "a.mp3", false],
+    [loading("a.mp3"), "a.mp3", true],
+    [playing("a.mp3"), "a.mp3", true],
+    [playing("a.mp3"), "b.mp3", false],
+    [loading("a.mp3"), "b.mp3", false],
+    [failed("a.mp3"), "a.mp3", false],
+  ])("%j for %s is %s", (state, path, expected) => {
+    expect(isListening(state, path)).toBe(expected);
   });
 });
 

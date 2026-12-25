@@ -3,6 +3,7 @@ import type BetterSoundboardPlugin from "../../main";
 import { parseLibraryMode, type LibraryMode } from "../../util/libraryView";
 import IsolatedPlayer from "./IsolatedPlayer";
 import LibraryPanel from "./LibraryPanel";
+import { addIconLabel } from "./icons";
 import ScenePanel from "./ScenePanel";
 import UsagePanel from "./UsagePanel";
 import {
@@ -20,6 +21,12 @@ const TAB_LABELS: Record<PageTab, string> = {
   settings: "Usage settings",
 };
 
+const TAB_ICONS: Record<PageTab, string> = {
+  library: "library",
+  scene: "clapperboard",
+  settings: "sliders-horizontal",
+};
+
 let nextInstance = 0;
 
 /**
@@ -31,7 +38,6 @@ export default class PageView extends ItemView {
   private readonly idPrefix = `bsb-pg-${nextInstance++}`;
   private tabButtons = new Map<PageTab, HTMLButtonElement>();
   private panels = new Map<PageTab, HTMLElement>();
-  private headings = new Map<PageTab, HTMLElement>();
   private libraryMode: LibraryMode = "all";
   private libraryPanel: LibraryPanel | undefined;
   private scenePanel: ScenePanel | undefined;
@@ -90,7 +96,6 @@ export default class PageView extends ItemView {
     this.contentEl.removeClass("bsb-pg");
     this.tabButtons.clear();
     this.panels.clear();
-    this.headings.clear();
     this.libraryPanel = undefined;
     this.scenePanel = undefined;
     this.usagePanel = undefined;
@@ -119,7 +124,6 @@ export default class PageView extends ItemView {
     contentEl.empty();
     this.tabButtons.clear();
     this.panels.clear();
-    this.headings.clear();
 
     if (!Platform.isDesktop) {
       contentEl.createEl("p", {
@@ -136,7 +140,6 @@ export default class PageView extends ItemView {
     for (const tab of PAGE_TABS) {
       const button = tabList.createEl("button", {
         cls: "bsb-pg-tab",
-        text: TAB_LABELS[tab],
         attr: {
           type: "button",
           role: "tab",
@@ -144,6 +147,7 @@ export default class PageView extends ItemView {
           "aria-controls": `${this.idPrefix}-panel-${tab}`,
         },
       });
+      addIconLabel(button, TAB_ICONS[tab], TAB_LABELS[tab]);
       this.tabButtons.set(tab, button);
       this.registerDomEvent(button, "click", () => this.select(tab, true));
     }
@@ -179,10 +183,10 @@ export default class PageView extends ItemView {
           ...(tab === "library" ? {} : { tabindex: "0" }),
         },
       });
-      const heading = panel.createEl("h2", {
+      // The tab already names the panel on screen; the heading stays for the structure of the page.
+      panel.createEl("h2", {
         cls: "bsb-pg-heading",
         text: TAB_LABELS[tab],
-        attr: { tabindex: "-1" },
       });
       if (tab === "library") {
         this.player = new IsolatedPlayer(panel, this.plugin);
@@ -226,13 +230,16 @@ export default class PageView extends ItemView {
         this.addChild(this.usagePanel);
       }
       this.panels.set(tab, panel);
-      this.headings.set(tab, heading);
     }
     this.select(this.tab, false);
   }
 
-  /** Shows one panel. With `focusHeading`, the focus goes to its title, for a keyboard or mouse choice. */
-  private select(tab: PageTab, focusHeading: boolean): void {
+  /**
+   * Shows one panel. With `chosen`, the layout is saved, for a keyboard or mouse choice. The focus
+   * stays on the tab, as in the tabs pattern of the ARIA Authoring Practices: Tab then enters the panel,
+   * and the arrows still move along the tabs.
+   */
+  private select(tab: PageTab, chosen: boolean): void {
     this.tab = tab;
     // Listening belongs to the Library tab: leaving it ends the sound.
     if (tab !== "library") this.player?.leave();
@@ -245,8 +252,7 @@ export default class PageView extends ItemView {
       const panel = this.panels.get(candidate);
       if (panel) panel.hidden = !active;
     }
-    if (focusHeading) {
-      this.headings.get(tab)?.focus();
+    if (chosen) {
       // The chosen tab is part of the layout, saved now and not at the next unrelated save.
       this.app.workspace.requestSaveLayout();
     }

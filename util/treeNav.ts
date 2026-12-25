@@ -15,7 +15,8 @@ export type NavAction =
   | { type: "focus"; path: string }
   | { type: "open"; path: string }
   | { type: "close"; path: string }
-  | { type: "toggle"; path: string };
+  | { type: "toggle"; path: string }
+  | { type: "preview"; path: string };
 
 function focusAt(rows: readonly NavRow[], index: number): NavAction | null {
   const row = rows[index];
@@ -24,7 +25,8 @@ function focusAt(rows: readonly NavRow[], index: number): NavAction | null {
 
 /**
  * What a key does on the row `current`. Null when the key does nothing there.
- * Selection follows the focus, so a move is only a focus.
+ * Selection follows the focus, so a move is only a focus. Enter opens or
+ * closes a folder and previews a sound; Space does nothing.
  */
 export function navigate(
   rows: readonly NavRow[],
@@ -69,7 +71,10 @@ export function navigate(
         : null;
     }
     case "Enter":
-      return row.kind === "folder" ? { type: "toggle", path: row.path } : null;
+      return {
+        type: row.kind === "folder" ? "toggle" : "preview",
+        path: row.path,
+      };
     default:
       return null;
   }

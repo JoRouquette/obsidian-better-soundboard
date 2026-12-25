@@ -1,141 +1,10 @@
 :root {
-  --bsb-tile-height: 100px;
-  --bsb-grid-gap: 16px;
-  --bsb-tile-aspect-ratio: 16 / 9;
-  --bsb-playlist-accent: #d4af37; /* golden yellow */
   --bsb-note-icon-size: 40px; /* default size for note button images */
 }
 
 .bsb-media-element {
   display: none;
 }
-
-/* Sticky toolbar at the top */
-
-/* Toolbar rows */
-
-/* Folder selects */
-
-/* Small "go to folder" button next to dropdowns in 4-slot mode */
-
-/* Slider groups (Master / Ambience) */
-
-/* Stop all button in toolbar */
-
-/* ===== Grid cards ===== */
-
-.bsb-card {
-  /* Per-category style variables (default = "sounds") */
-  --bsb-card-bg: var(--bsb-card-bg-sounds, var(--background-primary));
-  --bsb-card-border: var(
-    --bsb-card-border-sounds,
-    var(--background-modifier-border)
-  );
-  --bsb-tile-border: var(
-    --bsb-tile-border-sounds,
-    var(--background-modifier-border)
-  );
-  --bsb-btn-bg: var(--bsb-btn-bg-sounds, var(--background-secondary));
-  --bsb-btn-border: var(
-    --bsb-btn-border-sounds,
-    var(--background-modifier-border)
-  );
-  --bsb-btn-color: var(--bsb-btn-color-sounds, var(--text-normal));
-
-  border: 1px solid var(--bsb-card-border);
-  border-radius: 6px;
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: var(--bsb-card-bg);
-}
-
-/* Playlist cards: slightly golden background */
-.bsb-card.playlist {
-  --bsb-card-bg: var(
-    --bsb-card-bg-playlists,
-    color-mix(
-      in srgb,
-      var(--bsb-playlist-accent) 15%,
-      var(--background-primary) 85%
-    )
-  );
-  --bsb-card-border: var(
-    --bsb-card-border-playlists,
-    var(--bsb-playlist-accent)
-  );
-  --bsb-tile-border: var(
-    --bsb-tile-border-playlists,
-    var(--bsb-playlist-accent)
-  );
-  --bsb-btn-bg: var(--bsb-btn-bg-playlists, var(--background-secondary));
-  --bsb-btn-border: var(--bsb-btn-border-playlists, var(--bsb-playlist-accent));
-  --bsb-btn-color: var(--bsb-btn-color-playlists, var(--text-normal));
-}
-
-/* Ambience cards should NOT inherit "sounds" styles when ambience styles are not set */
-.bsb-card.ambience {
-  --bsb-card-bg: var(--bsb-card-bg-ambience, var(--background-primary));
-  --bsb-card-border: var(
-    --bsb-card-border-ambience,
-    var(--background-modifier-border)
-  );
-  --bsb-tile-border: var(
-    --bsb-tile-border-ambience,
-    var(--background-modifier-border)
-  );
-  --bsb-btn-bg: var(--bsb-btn-bg-ambience, var(--background-secondary));
-  --bsb-btn-border: var(
-    --bsb-btn-border-ambience,
-    var(--background-modifier-border)
-  );
-  --bsb-btn-color: var(--bsb-btn-color-ambience, var(--text-normal));
-}
-
-/* Thumbnail tiles */
-
-.bsb-tile {
-  position: relative;
-  width: 100%;
-  height: var(--bsb-tile-height, 220px);
-  border-radius: 6px;
-  background: linear-gradient(
-    135deg,
-    var(--background-modifier-form-field),
-    var(--background-secondary)
-  );
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  border: 1px solid var(--bsb-tile-border, var(--background-modifier-border));
-  cursor: pointer;
-}
-
-.bsb-use-tile-aspect-ratio .bsb-tile {
-  height: auto;
-  aspect-ratio: var(--bsb-tile-aspect-ratio, 16 / 9);
-}
-
-.bsb-tile:hover {
-  filter: brightness(1.02);
-}
-
-/* Playlist tiles: gold border + same full-cover thumbnail behavior */
-.bsb-tile.playlist {
-  border-color: var(--bsb-playlist-accent);
-  background-color: color-mix(
-    in srgb,
-    var(--bsb-playlist-accent) 12%,
-    var(--background-secondary) 88%
-  );
-  box-shadow: 0 0 0 2px
-    color-mix(in srgb, var(--bsb-playlist-accent) 30%, transparent);
-}
-
-/* Button row under tiles */
-
-/* Inline volume slider for single tracks */
 
 /* Base button styles (theme-like defaults; no per-category coloring) */
 .bsb-icon-btn,
@@ -167,27 +36,6 @@
   padding: 0 10px;
   line-height: 1;
 }
-
-/* Use per-category button colors inside cards and simple-list rows only */
-.bsb-card .bsb-icon-btn,
-.bsb-card .bsb-stop,
-.bsb-simple-row .bsb-icon-btn,
-.bsb-simple-row .bsb-stop {
-  background: var(--bsb-btn-bg, var(--background-secondary));
-  border-color: var(--bsb-btn-border, var(--background-modifier-border));
-  color: var(--bsb-btn-color, var(--text-normal));
-}
-
-.bsb-card .bsb-icon-btn svg,
-.bsb-simple-row .bsb-icon-btn svg {
-  color: currentColor;
-}
-
-.push-right {
-  margin-left: auto;
-}
-
-/* Loop button active state */
 
 /* Tablet tweaks */
 @media (max-width: 1024px) {
@@ -395,10 +243,6 @@
   }
 }
 
-/* ===== Now-playing view ===== */
-
-/* On tablets, move the volume slider to its own row to preserve usable width */
-
 /* ===== Note-button designer ===== */
 
 .bsb-note-button-designer-fields {
@@ -472,8 +316,6 @@
 .bsb-note-button-track-checkbox:hover {
   background: var(--background-modifier-hover);
 }
-
-/* ===== Simple list view ===== */
 
 /* ===== Note buttons with thumbnail images ===== */
 
@@ -798,22 +640,170 @@
 /* Setup page: a full-size tab with three sections. */
 
 .bsb-pg {
+  /*
+   * Design tokens of the page. Each one comes from a variable of Obsidian, so a theme or a
+   * snippet that changes the variable changes the page. The text uses --text-normal and
+   * --text-muted only: --text-faint is kept for lines and marks, never for words.
+   */
+  --bsb-pg-space-1: var(--size-4-1);
+  --bsb-pg-space-2: var(--size-4-2);
+  --bsb-pg-space-3: var(--size-4-4);
+  --bsb-pg-space-4: var(--size-4-6);
+  --bsb-pg-row-height: calc(var(--size-4-6) + var(--size-4-1));
+  /* The padding above, the tab, and the line under the bar (border-box). */
+  --bsb-pg-tabs-height: calc(
+    var(--size-4-4) + var(--size-4-9) + var(--border-width)
+  );
+  /* Where a focused control must stop under the sticky bars (WCAG 2.4.11). */
+  --bsb-pg-sticky-offset: calc(
+    var(--bsb-pg-tabs-height) + var(--bsb-pg-toolbar-height) +
+      var(--bsb-pg-space-2)
+  );
+  --bsb-pg-indent: calc(var(--bsb-pg-icon-size) + var(--bsb-pg-space-1));
+  --bsb-pg-toolbar-height: calc(
+    var(--bsb-pg-row-height) + var(--bsb-pg-space-2) * 2
+  );
+  --bsb-pg-content-width: calc(var(--file-line-width) * 1.6);
+  --bsb-pg-radius: var(--radius-m);
+  --bsb-pg-radius-s: var(--radius-s);
+  --bsb-pg-text-size: var(--font-ui-small);
+  --bsb-pg-text-small: var(--font-ui-smaller);
+  --bsb-pg-text-title: var(--font-ui-medium);
+  --bsb-pg-text: var(--text-normal);
+  --bsb-pg-muted: var(--text-muted);
+  --bsb-pg-surface: var(--background-primary);
+  --bsb-pg-surface-raised: var(--background-secondary);
+  --bsb-pg-border: var(--background-modifier-border);
+  --bsb-pg-hover: var(
+    --nav-item-background-hover,
+    var(--background-modifier-hover)
+  );
+  --bsb-pg-selected: var(
+    --nav-item-background-selected,
+    var(--background-modifier-active-hover)
+  );
+  --bsb-pg-accent: var(--interactive-accent);
+  --bsb-pg-on-accent: var(--text-on-accent);
+  --bsb-pg-error: var(--text-error);
+  --bsb-pg-icon-size: var(--icon-s);
+  --bsb-pg-pill-bg: var(--background-secondary);
+  --bsb-pg-pill-bg-raised: var(--background-primary);
+  --bsb-pg-pill-text: var(--text-normal);
+  --bsb-pg-pill-border: var(--background-modifier-border);
+  /* The page answers to the width of its own pane, not to the width of the window. */
+  container: bsb-pg / inline-size;
   display: flex;
   flex-direction: column;
-  gap: var(--size-4-4);
-  padding: var(--size-4-4) var(--size-4-8);
+  gap: var(--bsb-pg-space-3);
+  padding: 0 var(--size-4-8) var(--bsb-pg-space-3);
+  /* A control that gets the focus is not left under the tabs or the toolbar. */
+  scroll-padding-top: var(--bsb-pg-sticky-offset);
+}
+
+/* One content width for the three tabs. */
+.bsb-pg > * {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--bsb-pg-content-width);
+  margin-inline: auto;
+}
+
+.bsb-pg .bsb-pg-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.bsb-pg .bsb-pg-icon .svg-icon {
+  width: var(--bsb-pg-icon-size);
+  height: var(--bsb-pg-icon-size);
+}
+
+.bsb-pg .bsb-pg-label {
+  min-width: 0;
+}
+
+/* A text for a screen reader or a tooltip: it takes no room on screen. */
+.bsb-pg .bsb-pg-sronly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bsb-pg .bsb-pg-title {
+  display: flex;
+  align-items: center;
+  gap: var(--bsb-pg-space-2);
+  margin: 0;
+  font-size: var(--bsb-pg-text-title);
+}
+
+.bsb-pg .bsb-pg-help {
+  color: var(--bsb-pg-muted);
+  font-size: var(--bsb-pg-text-small);
+}
+
+.bsb-pg .bsb-pg-help summary {
+  display: flex;
+  align-items: center;
+  gap: var(--bsb-pg-space-1);
+  min-height: var(--bsb-pg-row-height);
+  cursor: pointer;
+}
+
+.bsb-pg .bsb-pg-help summary:focus-visible {
+  outline: 2px solid var(--bsb-pg-accent);
+  outline-offset: 2px;
+}
+
+.bsb-pg .bsb-pg-help-text {
+  margin: 0 0 var(--bsb-pg-space-2);
+}
+
+/* A button with an icon and a label, or an icon alone. */
+.bsb-pg :where(button:not(.bsb-pg-iconbtn):has(.bsb-pg-icon)) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bsb-pg-space-1);
+}
+
+.bsb-pg .bsb-pg-iconbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--bsb-pg-row-height);
+  min-height: var(--bsb-pg-row-height);
+  padding: 0;
 }
 
 .bsb-pg .bsb-pg-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: flex-end;
   gap: var(--size-4-1);
-  border-bottom: 1px solid var(--background-modifier-border);
+  box-sizing: border-box;
+  height: var(--bsb-pg-tabs-height);
+  padding-top: var(--bsb-pg-space-3);
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--bsb-pg-surface);
+  border-bottom: 1px solid var(--bsb-pg-border);
 }
 
 .bsb-pg .bsb-pg-tab {
-  min-height: 32px;
-  min-width: 32px;
+  flex: none;
+  min-height: var(--size-4-9);
+  min-width: var(--bsb-pg-row-height);
   padding: var(--size-4-1) var(--size-4-4);
   background: transparent;
   box-shadow: none;
@@ -835,21 +825,28 @@
   font-weight: var(--font-semibold);
 }
 
-.bsb-pg .bsb-pg-tab:focus-visible,
-.bsb-pg .bsb-pg-heading:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 2px;
+.bsb-pg .bsb-pg-tab:focus-visible {
+  outline: 2px solid var(--bsb-pg-accent);
+  outline-offset: -2px;
 }
 
 .bsb-pg .bsb-pg-panel[hidden] {
   display: none;
 }
 
+/* The tab already names the panel on screen: its title stays for the outline of the page and for a screen reader. */
 .bsb-pg .bsb-pg-heading {
-  margin: 0 0 var(--size-4-2);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.bsb-pg .bsb-pg-hint,
 .bsb-pg .bsb-pg-mobile {
   color: var(--text-muted);
 }
@@ -858,15 +855,23 @@
 .bsb-pg-lib {
   display: flex;
   flex-direction: column;
-  gap: var(--size-4-3);
+  gap: var(--bsb-pg-space-2);
   min-height: 0;
 }
 
+/* The toolbar stays under the tabs while the tree scrolls. */
 .bsb-pg-lib-controls {
+  position: sticky;
+  top: var(--bsb-pg-tabs-height);
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--size-4-2) var(--size-4-3);
+  box-sizing: border-box;
+  min-height: var(--bsb-pg-toolbar-height);
+  gap: var(--bsb-pg-space-2) var(--bsb-pg-space-3);
+  padding-block: var(--bsb-pg-space-2);
+  background: var(--bsb-pg-surface);
 }
 
 .bsb-pg-lib-search {
@@ -880,74 +885,91 @@
 }
 
 .bsb-pg-lib-mode {
-  min-height: 24px;
+  min-height: var(--bsb-pg-row-height);
 }
 
 .bsb-pg-lib-mode[aria-pressed="true"] {
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
+  background: var(--bsb-pg-accent);
+  color: var(--bsb-pg-on-accent);
   font-weight: var(--font-semibold);
 }
 
-.bsb-pg-lib-tags {
+/* The tag filter is folded: its summary is the only line it takes. */
+.bsb-pg-lib-tags summary {
   display: flex;
-  flex: 1 1 100%;
+  align-items: center;
+  gap: var(--bsb-pg-space-1);
+  min-height: var(--bsb-pg-row-height);
+  color: var(--bsb-pg-muted);
+  font-size: var(--bsb-pg-text-small);
+  cursor: pointer;
+}
+
+.bsb-pg-lib-tags summary:focus-visible {
+  outline: 2px solid var(--bsb-pg-accent);
+  outline-offset: 2px;
+}
+
+.bsb-pg-lib-tagsbody {
+  display: flex;
   flex-wrap: wrap;
-  gap: var(--size-4-1) var(--size-4-3);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.bsb-pg-lib-tags[hidden] {
-  display: none;
-}
-
-.bsb-pg-lib-tags legend {
-  padding: 0;
-  margin-bottom: var(--size-4-1);
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
+  gap: var(--bsb-pg-space-1) var(--bsb-pg-space-3);
+  padding-bottom: var(--bsb-pg-space-1);
 }
 
 .bsb-pg-lib-tag {
   display: inline-flex;
   align-items: center;
-  gap: var(--size-4-1);
-  min-height: 24px;
+  gap: var(--bsb-pg-space-1);
+  min-height: var(--bsb-pg-row-height);
 }
 
 .bsb-pg-lib-status {
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
+  color: var(--bsb-pg-muted);
+  font-size: var(--bsb-pg-text-small);
 }
 
+/* Tree on the left, inspector on the right. The tree scrolls with the page; the inspector stays in view. */
 .bsb-pg-lib-body {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--size-4-4);
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: var(--bsb-pg-space-3);
   min-height: 0;
 }
 
 .bsb-pg-lib-list {
-  flex: 1 1 55%;
   min-width: 0;
-  max-height: 65vh;
-  overflow-y: auto;
 }
 
+/* The offsets and the height are estimates (window, header and status bar are not measured): confirm them on screen. */
 .bsb-pg-lib-detail {
-  flex: 1 1 45%;
+  position: sticky;
+  top: calc(
+    var(--bsb-pg-tabs-height) + var(--bsb-pg-toolbar-height) +
+      var(--bsb-pg-space-2)
+  );
+  box-sizing: border-box;
   min-width: 0;
-  padding: var(--size-4-3);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
+  max-height: calc(
+    100vh - var(--header-height) - var(--bsb-pg-tabs-height) -
+      var(--bsb-pg-toolbar-height) - var(--bsb-pg-space-2) - var(--size-4-12)
+  );
+  overflow-y: auto;
+  padding: var(--bsb-pg-space-3);
+  border: 1px solid var(--bsb-pg-border);
+  border-radius: var(--bsb-pg-radius);
+  background: var(--bsb-pg-surface-raised);
 }
 
 .bsb-pg-lib-empty,
 .bsb-pg-lib-hint {
   margin: 0;
   color: var(--text-muted);
+}
+
+.bsb-pg-lib-hint:empty {
+  display: none;
 }
 
 .bsb-pg-lib-renamebtn {
@@ -1015,11 +1037,6 @@
   color: var(--text-error);
 }
 
-.bsb-pg-rename-error:empty,
-.bsb-pg-rename-status:empty {
-  display: none;
-}
-
 .bsb-pg-rename-status p,
 .bsb-pg-rename-confirm p {
   margin: 0 0 var(--size-4-1);
@@ -1030,65 +1047,212 @@
   align-self: flex-start;
 }
 .bsb-pg-lib-row {
+  position: relative;
   display: flex;
   align-items: center;
-  min-height: 28px;
-  padding: 0 var(--size-4-2);
-  border-radius: var(--radius-s);
+  gap: var(--bsb-pg-space-1);
+  min-height: var(--bsb-pg-row-height);
+  padding: 0 var(--bsb-pg-space-2);
+  border-radius: var(--bsb-pg-radius-s);
+  font-size: var(--bsb-pg-text-size);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
 
+/* One step of indentation is the width of the chevron and its gap. */
 .bsb-pg-lib-row[aria-level="2"] {
-  padding-left: calc(var(--size-4-2) + 1.25rem);
+  padding-left: calc(var(--bsb-pg-space-2) + var(--bsb-pg-indent));
 }
 
 .bsb-pg-lib-row[aria-level="3"] {
-  padding-left: calc(var(--size-4-2) + 2.5rem);
+  padding-left: calc(var(--bsb-pg-space-2) + var(--bsb-pg-indent) * 2);
 }
 
 .bsb-pg-lib-row[aria-level="4"] {
-  padding-left: calc(var(--size-4-2) + 3.75rem);
+  padding-left: calc(var(--bsb-pg-space-2) + var(--bsb-pg-indent) * 3);
 }
 
 .bsb-pg-lib-row[aria-level="5"],
 .bsb-pg-lib-row[aria-level="6"] {
-  padding-left: calc(var(--size-4-2) + 5rem);
+  padding-left: calc(var(--bsb-pg-space-2) + var(--bsb-pg-indent) * 4);
 }
 
-.bsb-pg-lib-row[data-kind="folder"]::before {
-  content: "\25B8" / "";
-  width: 1rem;
+.bsb-pg-lib-rowchevron {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--bsb-pg-icon-size);
+  color: var(--bsb-pg-muted);
 }
 
-.bsb-pg-lib-row[data-kind="folder"][aria-expanded="true"]::before {
-  content: "\25BE" / "";
+.bsb-pg-lib-rowchevron .svg-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
 }
 
-.bsb-pg-lib-row[data-kind="file"]::before {
-  content: "";
-  width: 1rem;
-  flex: none;
+.bsb-pg-lib-rowkind {
+  color: var(--bsb-pg-muted);
 }
 
 .bsb-pg-lib-row:hover {
-  background: var(--background-modifier-hover);
+  background: var(--bsb-pg-hover);
 }
 
+/* The accent bar tells the selection; the text keeps its weight, so the row does not change width. */
 .bsb-pg-lib-row[aria-selected="true"] {
-  background: var(--background-modifier-active-hover);
-  box-shadow: inset 3px 0 0 var(--interactive-accent);
-  font-weight: var(--font-semibold);
+  background: var(--bsb-pg-selected);
+  box-shadow: inset 3px 0 0 var(--bsb-pg-accent);
 }
 
 .bsb-pg-lib-row:focus-visible {
-  outline: 2px solid var(--interactive-accent);
+  outline: 2px solid var(--bsb-pg-accent);
   outline-offset: -2px;
 }
 
+/* The tags of a sound on its row: two pills at most, then a counter. The text keeps the normal text colour for contrast. */
+.bsb-pg-lib-rowtags {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--bsb-pg-space-1);
+}
+
+.bsb-pg-lib-rowtag {
+  max-width: 10em;
+  padding: 0 var(--tag-padding-x, var(--bsb-pg-space-2));
+  overflow: hidden;
+  border: var(--tag-border-width, 1px) solid var(--bsb-pg-pill-border);
+  border-radius: var(--tag-radius, var(--bsb-pg-radius-s));
+  background: var(--bsb-pg-pill-bg);
+  color: var(--bsb-pg-pill-text);
+  font-size: var(--bsb-pg-text-small);
+  font-weight: var(--font-normal);
+  line-height: var(--line-height-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A live region stays rendered while empty; the band only shows while a preview loads, plays or failed. */
+.bsb-pg-lib-now:not(.is-active) {
+  position: absolute;
+}
+
+.bsb-pg-lib-now.is-active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2) var(--size-4-3);
+  padding: var(--size-4-1) var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+}
+
+.bsb-pg-lib-nowerror {
+  color: var(--text-error);
+}
+
+.bsb-pg-lib-nowstop {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  min-height: var(--bsb-pg-row-height);
+}
+
+.bsb-pg-lib-nowstop[hidden] {
+  display: none;
+}
+
+.bsb-pg-lib-nowicon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.bsb-pg-lib-nowicon .svg-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.bsb-pg-lib-rowname {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* The play button of a sound row: seen on hover and on keyboard focus, always on the row that plays. */
+.bsb-pg-lib-rowplay {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-4-6);
+  min-width: var(--size-4-6);
+  height: var(--size-4-6);
+  min-height: var(--size-4-6);
+  margin: 0 0 0 var(--size-4-2);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.1s ease-in-out;
+}
+
+.bsb-pg-lib-rowplay .svg-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.bsb-pg-lib-row:hover .bsb-pg-lib-rowplay,
+.bsb-pg-lib-row:focus-within .bsb-pg-lib-rowplay,
+.bsb-pg-lib-row.is-playing .bsb-pg-lib-rowplay {
+  opacity: 1;
+}
+
+.bsb-pg-lib-rowplay:hover,
+.bsb-pg-lib-rowplay:active {
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-normal);
+}
+
+/* The row that plays: the square icon, the button that stays, and a mark that does not move the text. */
+.bsb-pg-lib-row.is-playing::after {
+  content: "";
+  position: absolute;
+  inset-block: var(--size-4-1);
+  inset-inline-start: var(--size-4-1);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--interactive-accent);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .bsb-pg-lib-rowplay {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .bsb-pg-lib-rowplay {
+    width: var(--size-4-8);
+    min-width: var(--size-4-8);
+    height: var(--size-4-8);
+    min-height: var(--size-4-8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bsb-pg-lib-rowplay {
+    transition: none;
+  }
+}
+
 .bsb-pg-lib-mode:focus-visible,
-.bsb-pg-lib-favorite:focus-visible {
+.bsb-pg-lib-favorite:focus-visible,
+.bsb-pg-lib-nowstop:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 1px;
 }
@@ -1105,22 +1269,49 @@
 }
 
 .bsb-pg-lib-favorite {
-  min-height: 24px;
+  min-height: var(--bsb-pg-row-height);
 }
 
 .bsb-pg-lib-favorite[aria-pressed="true"] {
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
+  background: var(--bsb-pg-accent);
+  color: var(--bsb-pg-on-accent);
 }
 
-@media (max-width: 700px) {
+/* A favourite sound shows a filled star, so the state is not told by the colour alone. */
+.bsb-pg-lib-favorite[aria-pressed="true"] .svg-icon {
+  fill: currentcolor;
+}
+
+.bsb-pg-lib-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bsb-pg-space-2);
+}
+
+.bsb-pg-lib-actions button {
+  min-height: var(--bsb-pg-row-height);
+}
+
+/* A narrow pane: one column. The tree scrolls inside its own box, so the inspector stays within reach below it. */
+@container bsb-pg (max-width: 46rem) {
   .bsb-pg-lib-body {
-    flex-direction: column;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .bsb-pg-lib-list {
     max-height: 45vh;
+    overflow-y: auto;
+  }
+
+  .bsb-pg-lib-detail {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .bsb-pg-lib-controls {
+    position: static;
   }
 }
 
@@ -1142,23 +1333,41 @@
   gap: var(--size-4-2);
 }
 
-.bsb-pg-lib-volume input {
-  min-height: 24px;
+.bsb-pg-lib-listenrow {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2) var(--size-4-3);
 }
 
 .bsb-pg-lib-listenbtn {
-  align-self: flex-start;
-  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  min-height: var(--bsb-pg-row-height);
+}
+
+.bsb-pg-lib-listenicon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.bsb-pg-lib-listenicon .svg-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
+}
+
+.bsb-pg-lib-listenstatus {
+  color: var(--text-muted);
 }
 
 .bsb-pg-lib-listenbtn:focus-visible,
-.bsb-pg-lib-volume input:focus-visible,
 .bsb-pg-lib-field select:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 1px;
 }
 
-.bsb-pg-lib-volume,
 .bsb-pg-lib-field {
   display: flex;
   flex-direction: column;
@@ -1175,11 +1384,132 @@
   min-width: 0;
   overflow-wrap: anywhere;
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--size-4-1) var(--size-4-3);
+  flex-direction: column;
+  gap: var(--size-4-1);
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+/* Tag field: the pills of the sound, then the box to add one. */
+.bsb-pg-tagfield {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-1) var(--size-4-2);
+}
+
+.bsb-pg-tagpills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1) var(--size-4-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bsb-pg-tagpills[hidden] {
+  display: none;
+}
+
+.bsb-pg-tagpill {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--bsb-pg-row-height);
+  padding-inline-start: var(--tag-padding-x);
+  border: var(--tag-border-width, 1px) solid var(--bsb-pg-pill-border);
+  border-radius: var(--tag-radius);
+  background-color: var(--bsb-pg-pill-bg-raised);
+  color: var(--bsb-pg-pill-text);
+  font-size: var(--tag-size);
+}
+
+.bsb-pg-tagpill-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--bsb-pg-row-height);
+  min-height: var(--bsb-pg-row-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tag-radius);
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.bsb-pg-tagpill-remove:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.bsb-pg-tagpill-remove .svg-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+.bsb-pg-tagfield-input {
+  flex: 1 1 10em;
+  min-width: 8em;
+  min-height: var(--bsb-pg-row-height);
+}
+
+.bsb-pg-tagpill-remove:focus-visible,
+.bsb-pg-tagfield-input:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.bsb-pg-tagfield-input[aria-invalid="true"] {
+  border-color: var(--text-error);
+}
+
+.bsb-pg-tagsuggest {
+  margin: 0;
+  padding: var(--size-4-1);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background-color: var(--background-primary);
+  list-style: none;
+}
+
+.bsb-pg-tagsuggest[hidden] {
+  display: none;
+}
+
+.bsb-pg-tagsuggest-item {
+  display: flex;
+  align-items: center;
+  min-height: var(--bsb-pg-row-height);
+  padding: 0 var(--size-4-2);
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.bsb-pg-tagsuggest-item.is-create {
+  font-style: italic;
+}
+
+/* The chosen line is told by a bar and a background: not by a colour alone. */
+.bsb-pg-tagsuggest-item.is-active {
+  border-inline-start-color: var(--interactive-accent);
+  background-color: var(--background-modifier-hover);
+}
+
+.bsb-pg-tagsuggest-item:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.bsb-pg-tagfield-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+
+.bsb-pg-tagfield-status {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
 }
 
 .bsb-pg-lib-sorttags legend {
@@ -1200,7 +1530,15 @@
 }
 
 /* A live region stays rendered while empty, or a screen reader may miss its first text. */
+.bsb-pg-rename-error:empty,
+.bsb-pg-rename-status:empty,
 .bsb-pg-lib-scenestatus:empty,
+.bsb-pg-tagfield-error:empty,
+.bsb-pg-tagfield-status:empty,
+.bsb-pg-lib-listenstatus:empty,
+.bsb-pg-lib-nowstatus:empty,
+.bsb-pg-lib-nowerror:empty,
+.bsb-pg-lib-listenerror:empty,
 .bsb-pg-scene-error:empty,
 .bsb-pg-scene-status:empty {
   position: absolute;
@@ -1214,7 +1552,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--size-4-3);
-  max-width: 48em;
 }
 
 .bsb-pg-scene[hidden],
@@ -1270,6 +1607,7 @@
 
 .bsb-pg-scene-row {
   counter-increment: bsb-scene;
+  min-height: var(--bsb-pg-row-height);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1339,8 +1677,7 @@
 .bsb-pg-usage {
   display: flex;
   flex-direction: column;
-  gap: var(--size-4-6);
-  max-width: 48em;
+  gap: var(--bsb-pg-space-4);
 }
 
 .bsb-pg-usage-section {
@@ -1367,6 +1704,7 @@
 }
 
 .bsb-pg-usage-row {
+  min-height: var(--bsb-pg-row-height);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1386,27 +1724,161 @@
   overflow-wrap: anywhere;
 }
 
-.bsb-pg-usage-row input[type="text"] {
+.bsb-pg-usage-row input[type="text"]:not(.bsb-pg-volume-number) {
   flex: 1 1 12em;
   min-width: 0;
 }
 
-.bsb-pg-usage-volume {
+/* Volume slider of the full page: 0 to 100, "Muted" at 0, graduations drawn here */
+.bsb-pg-volume {
+  --bsb-pg-volume-thumb: var(--size-4-6);
+  --slider-thumb-height: var(--bsb-pg-volume-thumb);
+  --slider-thumb-width: var(--bsb-pg-volume-thumb);
+  --slider-track-height: var(--size-4-2);
+  position: relative;
   display: flex;
-  flex: 1 1 10em;
+  flex: 1 1 16em;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.bsb-pg-volume-sronly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.bsb-pg-volume-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--size-4-1) var(--size-4-3);
+  min-width: 0;
+}
+
+.bsb-pg-volume-track {
+  flex: 1 1 8em;
+  min-width: 6em;
+}
+
+.bsb-pg-volume .bsb-pg-volume-range {
+  --bsb-pg-volume-fill: calc(
+    var(--bsb-pg-volume-thumb) / 2 + (100% - var(--bsb-pg-volume-thumb)) *
+      var(--bsb-pg-volume-ratio, 0)
+  );
+  display: block;
+  width: 100%;
+  height: var(--bsb-pg-volume-thumb);
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.bsb-pg-volume .bsb-pg-volume-range::-webkit-slider-runnable-track {
+  height: var(--slider-track-height);
+  border-radius: var(--slider-track-height);
+  background: linear-gradient(
+    to right,
+    var(--interactive-accent) var(--bsb-pg-volume-fill),
+    var(--slider-track-background) var(--bsb-pg-volume-fill)
+  );
+}
+
+.bsb-pg-volume .bsb-pg-volume-range::-webkit-slider-thumb {
+  width: var(--slider-thumb-width);
+  height: var(--slider-thumb-height);
+  margin-top: calc(
+    (var(--slider-track-height) - var(--slider-thumb-height)) / 2
+  );
+  border: 2px solid var(--interactive-accent);
+  border-radius: 50%;
+  background: var(--background-primary);
+  appearance: none;
+}
+
+.bsb-pg-volume .bsb-pg-volume-range:hover::-webkit-slider-thumb {
+  border-color: var(--interactive-accent-hover);
+}
+
+.bsb-pg-volume .bsb-pg-volume-range:focus-visible,
+.bsb-pg-volume .bsb-pg-volume-number:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.bsb-pg-volume-marks {
+  position: relative;
+  height: 1.6em;
+}
+
+.bsb-pg-volume-mark {
+  --bsb-pg-volume-at: 0;
+  position: absolute;
+  top: 0;
+  left: calc(
+    var(--bsb-pg-volume-thumb) / 2 + (100% - var(--bsb-pg-volume-thumb)) *
+      var(--bsb-pg-volume-at)
+  );
+  transform: translateX(-50%);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.bsb-pg-volume-mark::before {
+  content: "";
+  display: block;
+  width: 1px;
+  height: var(--size-4-1);
+  margin: 0 auto var(--size-4-1);
+  background: var(--text-faint);
+}
+
+.bsb-pg-volume-mark[data-mark="25"] {
+  --bsb-pg-volume-at: 0.25;
+}
+
+.bsb-pg-volume-mark[data-mark="50"] {
+  --bsb-pg-volume-at: 0.5;
+}
+
+.bsb-pg-volume-mark[data-mark="75"] {
+  --bsb-pg-volume-at: 0.75;
+}
+
+.bsb-pg-volume-mark[data-mark="100"] {
+  --bsb-pg-volume-at: 1;
+}
+
+.bsb-pg-volume-value {
+  min-width: 4.5em;
+  color: var(--text-normal);
+  line-height: var(--bsb-pg-volume-thumb);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bsb-pg-volume-fieldbox {
+  display: flex;
   align-items: center;
-  gap: var(--size-4-2);
-  min-width: 0;
+  gap: var(--size-4-1);
+  min-height: var(--bsb-pg-volume-thumb);
 }
 
-.bsb-pg-usage-volume input[type="range"] {
-  flex: 1 1 6em;
-  width: auto;
-  min-width: 0;
-}
-
-.bsb-pg-usage-percent {
-  min-width: 3.5em;
+.bsb-pg-volume .bsb-pg-volume-number {
+  width: 4.5em;
+  min-height: var(--bsb-pg-volume-thumb);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -1448,6 +1920,11 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+/* Last word on hidden: no display rule of the page may show an element that the code hides. */
+.bsb-pg [hidden] {
+  display: none;
 }
 
 /* ===== Settings tab: checked free fields ===== */

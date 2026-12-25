@@ -91,13 +91,9 @@ export default class IsolatedPlayer extends Component {
       this.dispatch({ type: "error", path, message: PLAY_ERROR_MESSAGE });
     });
   }
+
   stop(): void {
     this.dispatch({ type: "stop" });
-  }
-
-  /** The sound shown in the detail changed: another one, or none. */
-  select(path: string | undefined): void {
-    this.dispatch({ type: "select", path });
   }
 
   /** The user left the Library tab. */
