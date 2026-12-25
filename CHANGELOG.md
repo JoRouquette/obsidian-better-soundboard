@@ -1,3 +1,9 @@
+## [4.3.2](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.3.1...4.3.2) (2026-12-25)
+
+### Bug Fixes
+
+* **page:** keep the library tabs from being crushed ([c42e4ee](https://github.com/JoRouquette/obsidian-better-soundboard/commit/c42e4eebc6ca6b355150385eb6ef854ff1d7e621))
+
 ## [4.3.1](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.3.0...4.3.1) (2026-12-25)
 
 ## [4.3.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.2.0...4.3.0) (2026-12-25)
