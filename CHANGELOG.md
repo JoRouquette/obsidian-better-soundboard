@@ -1,3 +1,14 @@
+## [4.5.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.4.0...4.5.0) (2026-12-25)
+
+### Features
+
+* **tags:** organise tags as a tree of up to three levels ([6dc89d8](https://github.com/JoRouquette/obsidian-better-soundboard/commit/6dc89d86bf98c481316f453bd01a28d3c9663612))
+
+### Bug Fixes
+
+* **sidebar:** keep targets and controls reachable on touch and short panels ([26f9b5b](https://github.com/JoRouquette/obsidian-better-soundboard/commit/26f9b5b5fdb4e2ed1b91efd5c058a593ab6b6f96))
+* **tags:** keep focus, indent and names right in the tag tree ([77bce12](https://github.com/JoRouquette/obsidian-better-soundboard/commit/77bce12894c44230e9ebcc31f2485e84d44b6345))
+
 ## [4.4.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.3.2...4.4.0) (2026-12-25)
 
 ### Features
