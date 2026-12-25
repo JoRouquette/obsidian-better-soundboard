@@ -702,6 +702,8 @@
 
 /* One content width for the three tabs. */
 .bsb-pg > * {
+  /* The column scrolls: a child never shrinks, or the tab bar is crushed and its tabs are cut. */
+  flex-shrink: 0;
   box-sizing: border-box;
   width: 100%;
   max-width: var(--bsb-pg-content-width);
