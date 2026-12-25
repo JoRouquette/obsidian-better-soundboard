@@ -6,7 +6,11 @@ import type { DockController } from "./DockController";
 import { indexLibrary } from "../../util/libraryIndex";
 import { buildTree, filterTree, type SortOrder } from "../../util/libraryTree";
 import {
-  isExpanded,
+  matchesSearch,
+  parseSidebarTab,
+  type SidebarTab,
+} from "../../util/sidebarTabs";
+import {
   parseExpanded,
   pruneExpanded,
   setFolderOpen,
@@ -24,7 +28,7 @@ import { Dock } from "./Dock";
 import { TagsModal } from "./TagsModal";
 import { TAG_TYPES, tagNamesOf } from "../../util/soundTags";
 import { formatRemaining, remainingSeconds } from "../../util/remainingTime";
-import { Shortcuts, type ShortcutSection } from "./Shortcuts";
+import { Shortcuts } from "./Shortcuts";
 import { SceneNameModal } from "./SceneNameModal";
 import { existingPaths, isFavorite } from "../../util/collections";
 import { bandName, tr } from "../../i18n";
@@ -35,8 +39,7 @@ interface SidebarState extends Record<string, unknown> {
   expanded?: string[];
   order?: SortOrder;
   mixOpen?: boolean;
-  /** The open sections of the shortcuts (favorites, recents, scenes). */
-  sections?: string[];
+  tab?: SidebarTab;
 }
 
 /** The sidebar: top controls, folder list and dock. */
@@ -44,7 +47,7 @@ export default class SidebarView extends ItemView {
   private expanded: string[] = [];
   private order: SortOrder = "asc";
   private mixOpen = false;
-  private sections: string[] = [];
+  private tab: SidebarTab = "folders";
   private query = "";
   private shownPause?: PauseAction;
   private shownDuck?: boolean;
@@ -57,6 +60,9 @@ export default class SidebarView extends ItemView {
   private topBar?: TopBar;
   private shortcuts?: Shortcuts;
   private folderList?: FolderList;
+  private listEl?: HTMLElement;
+  private shortcutsEl?: HTMLElement;
+  private foldersEl?: HTMLElement;
   private dockView?: Dock;
   private unsubEngine?: () => void;
   private unsubDock?: () => void;
@@ -90,7 +96,7 @@ export default class SidebarView extends ItemView {
       expanded: [...this.expanded],
       order: this.order,
       mixOpen: this.mixOpen,
-      sections: [...this.sections],
+      tab: this.tab,
     };
   }
 
@@ -102,9 +108,10 @@ export default class SidebarView extends ItemView {
     this.expanded = parseExpanded(raw.expanded);
     this.order = raw.order === "desc" ? "desc" : "asc";
     this.mixOpen = raw.mixOpen === true;
-    this.sections = parseExpanded(raw.sections);
+    this.tab = parseSidebarTab(raw.tab);
     this.topBar?.setOrder(this.order);
     this.topBar?.setMixOpen(this.mixOpen);
+    this.topBar?.setTab(this.tab);
     this.renderList();
     await Promise.resolve();
   }
@@ -300,6 +307,7 @@ export default class SidebarView extends ItemView {
           this.mixOpen = open;
           this.app.workspace.requestSaveLayout();
         },
+        onSelectTab: (tab) => this.selectTab(tab),
         onOpenPage: () => {
           void this.plugin.activatePageView();
         },
@@ -319,25 +327,27 @@ export default class SidebarView extends ItemView {
         order: this.order,
         mixOpen: this.mixOpen,
         mix: this.mixRows(),
+        tab: this.tab,
       },
     );
 
-    const listEl = contentEl.createDiv({ cls: "bsb-sb-list" });
+    const listEl = contentEl.createDiv({
+      cls: "bsb-sb-list",
+      attr: { role: "tabpanel" },
+    });
+    this.listEl = listEl;
+    this.shortcutsEl = listEl.createDiv({ cls: "bsb-sb-shortcuts" });
     this.shortcuts = new Shortcuts(
-      listEl.createDiv({ cls: "bsb-sb-shortcuts" }),
+      this.shortcutsEl,
       {
-        onToggleSection: (section: ShortcutSection, open: boolean) => {
-          this.sections = setFolderOpen(this.sections, section, open);
-          this.app.workspace.requestSaveLayout();
-        },
-        isOpen: (section) => isExpanded(this.sections, section),
         onPick: (path) => this.run(this.controller.pickPath(path, true)),
         onLaunch: (id) => this.run(this.plugin.launchScene(id)),
         onEditScene: (id) => this.editScene(id),
       },
     );
+    this.foldersEl = listEl.createDiv({ cls: "bsb-sb-folders" });
     this.folderList = new FolderList(
-      listEl.createDiv({ cls: "bsb-sb-folders" }),
+      this.foldersEl,
       {
         onFavorite: (path) => this.plugin.toggleFavoritePath(path),
         onRandom: (scope, files) =>
@@ -381,8 +391,19 @@ export default class SidebarView extends ItemView {
     this.renderDock();
   }
 
+  private selectTab(tab: SidebarTab): void {
+    if (tab === this.tab) return;
+    this.tab = tab;
+    this.topBar?.setTab(tab);
+    this.renderList();
+    this.listEl?.scrollTo({ top: 0 });
+    this.app.workspace.requestSaveLayout();
+  }
+
   private renderList(): void {
     if (!this.folderList || !this.library) return;
+    this.foldersEl?.toggle(this.tab === "folders");
+    this.shortcutsEl?.toggle(this.tab !== "folders");
     // A sound is found by its name or by the name of one of its tags.
     const tags = this.plugin.getSoundTags();
     const tree = filterTree(
@@ -401,28 +422,45 @@ export default class SidebarView extends ItemView {
     this.renderShortcuts();
   }
 
-  /** Favourites, recents and scenes; hidden while a search is active. */
+  /** The list of the tab shown, outside the folders, narrowed by the search. */
   private renderShortcuts(): void {
-    if (!this.shortcuts) return;
+    if (!this.shortcuts || this.tab === "folders") return;
     const collections = this.plugin.getCollections();
-    const searching = this.query.trim() !== "";
+    const tags = this.plugin.getSoundTags();
     const has = (path: string) => this.filesByPath.has(path);
     const named = (paths: readonly string[]) =>
-      existingPaths(paths, has).map((path) => ({
-        path,
-        name: this.filesByPath.get(path)?.basename ?? path,
-      }));
-    this.shortcuts.render({
-      favorites: searching ? [] : named(collections.favorites),
-      recents: searching ? [] : named(collections.recents),
-      scenes: searching
-        ? []
-        : collections.scenes.map((scene) => ({
-            id: scene.id,
-            name: scene.name,
-            available: existingPaths(scene.paths, has).length,
-          })),
+      existingPaths(paths, has)
+        .map((path) => ({
+          path,
+          name: this.filesByPath.get(path)?.basename ?? path,
+        }))
+        .filter((sound) =>
+          matchesSearch(
+            this.query,
+            sound.name,
+            [tagNamesOf(this.plugin.getTagIdsForPath(sound.path), tags)],
+          ),
+        );
+    const emptyText =
+      this.query.trim() !== ""
+        ? tr("sidebar.noMatch")
+        : this.tab === "favorites"
+          ? tr("sidebar.noFavorite")
+          : this.tab === "recents"
+            ? tr("sidebar.noRecent")
+            : tr("sidebar.noScene");
+    this.shortcuts.render(this.tab, {
+      favorites: named(collections.favorites),
+      recents: named(collections.recents),
+      scenes: collections.scenes
+        .filter((scene) => matchesSearch(this.query, scene.name))
+        .map((scene) => ({
+          id: scene.id,
+          name: scene.name,
+          available: existingPaths(scene.paths, has).length,
+        })),
       isDocked: (path) => this.controller.isGreyedOut(path),
+      emptyText,
     });
   }
 
@@ -521,8 +559,7 @@ export default class SidebarView extends ItemView {
         const scene = this.plugin.saveScene(name, paths);
         if (!scene) return;
         // The new scene shows up at once.
-        this.sections = setFolderOpen(this.sections, "scenes", true);
-        this.app.workspace.requestSaveLayout();
+        this.selectTab("scenes");
         this.renderShortcuts();
         new Notice(tr("sidebar.sceneSaved", { name: scene.name }));
       },

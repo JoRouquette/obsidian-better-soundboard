@@ -1,7 +1,9 @@
 import { setIcon } from "obsidian";
 import { tr } from "../../i18n";
+import type { SidebarTab } from "../../util/sidebarTabs";
 
-export type ShortcutSection = "favorites" | "recents" | "scenes";
+/** The tabs this list draws; the folders have their own. */
+export type ShortcutTab = Exclude<SidebarTab, "folders">;
 
 export interface ShortcutSound {
   path: string;
@@ -16,9 +18,6 @@ export interface ShortcutScene {
 }
 
 export interface ShortcutsHandlers {
-  onToggleSection(section: ShortcutSection, open: boolean): void;
-  /** Reads the current state of a section, so a redraw never brings back an old one. */
-  isOpen(section: ShortcutSection): boolean;
   onPick(path: string): void;
   onLaunch(sceneId: string): void;
   onEditScene(sceneId: string): void;
@@ -29,30 +28,29 @@ export interface ShortcutsData {
   recents: readonly ShortcutSound[];
   scenes: readonly ShortcutScene[];
   isDocked(path: string): boolean;
+  emptyText: string;
 }
 
-/** Favourites, recent sounds and scenes, above the folders. */
+/** The favourites, the recent sounds or the scenes, one tab at a time. */
 export class Shortcuts {
   constructor(
     private readonly host: HTMLElement,
     private readonly handlers: ShortcutsHandlers,
   ) {}
 
-  /** Empty sections are not drawn; the whole block is hidden when all are empty. */
-  render(data: ShortcutsData): void {
+  render(tab: ShortcutTab, data: ShortcutsData): void {
     // A redraw destroys the focused button: give the focus back to the same sound.
     const active = activeDocument.activeElement;
     const focusedPath =
       active && this.host.contains(active) ? active.getAttribute("data-path") : null;
     this.host.empty();
-    const none =
-      data.favorites.length === 0 && data.recents.length === 0 && data.scenes.length === 0;
-    this.host.toggleClass("is-empty", none);
-    if (none) return;
+    if (data[tab].length === 0) {
+      this.host.createDiv({ cls: "bsb-sb-empty", text: data.emptyText });
+      return;
+    }
 
-    this.renderSounds(data, "favorites", tr("library.favorites"), data.favorites);
-    this.renderSounds(data, "recents", tr("library.recent"), data.recents);
-    this.renderScenes(data);
+    if (tab === "scenes") this.renderScenes(data);
+    else this.renderSounds(data, data[tab]);
 
     if (focusedPath) {
       this.host
@@ -70,35 +68,10 @@ export class Shortcuts {
     }
   }
 
-  private section(
-    data: ShortcutsData,
-    key: ShortcutSection,
-    title: string,
-    count: number,
-  ): HTMLElement {
-    const details = this.host.createEl("details", { cls: "bsb-sb-folder bsb-sb-shortcut" });
-    details.open = this.handlers.isOpen(key);
-    const summary = details.createEl("summary", { cls: "bsb-sb-folder-title" });
-    summary.createSpan({ cls: "bsb-sb-folder-name", text: title });
-    summary.createSpan({ cls: "bsb-sb-folder-count", text: String(count) });
-    details.addEventListener("toggle", () => {
-      if (details.open === this.handlers.isOpen(key)) return;
-      this.handlers.onToggleSection(key, details.open);
-    });
-    return details.createDiv({ cls: "bsb-sb-folder-body" });
-  }
-
-  private renderSounds(
-    data: ShortcutsData,
-    key: ShortcutSection,
-    title: string,
-    sounds: readonly ShortcutSound[],
-  ): void {
-    if (sounds.length === 0) return;
-    const body = this.section(data, key, title, sounds.length);
+  private renderSounds(data: ShortcutsData, sounds: readonly ShortcutSound[]): void {
     for (const sound of sounds) {
       const docked = data.isDocked(sound.path);
-      const btn = body.createEl("button", {
+      const btn = this.host.createEl("button", {
         cls: docked ? "bsb-sb-file is-docked" : "bsb-sb-file",
         text: sound.name,
         attr: { type: "button", title: sound.path },
@@ -113,10 +86,8 @@ export class Shortcuts {
   }
 
   private renderScenes(data: ShortcutsData): void {
-    if (data.scenes.length === 0) return;
-    const body = this.section(data, "scenes", tr("scenes.title"), data.scenes.length);
     for (const scene of data.scenes) {
-      const row = body.createDiv({ cls: "bsb-sb-file-row" });
+      const row = this.host.createDiv({ cls: "bsb-sb-file-row" });
       const launch = row.createEl("button", {
         cls: "bsb-sb-file bsb-sb-scene",
         text: scene.name,
