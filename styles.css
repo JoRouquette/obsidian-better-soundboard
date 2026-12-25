@@ -2078,3 +2078,21 @@
 input[aria-invalid="true"] {
   border-color: var(--background-modifier-error);
 }
+
+/* Tag tree: each level is indented. */
+.bsb-pg-lib-tag[data-depth="1"],
+.bsb-pg-usage-row[data-depth="1"] > .bsb-pg-usage-name,
+.bsb-tag-row[data-depth="1"] > .setting-item-info {
+  padding-inline-start: var(--size-4-4);
+}
+
+.bsb-pg-lib-tag[data-depth="2"],
+.bsb-pg-usage-row[data-depth="2"] > .bsb-pg-usage-name,
+.bsb-tag-row[data-depth="2"] > .setting-item-info {
+  padding-inline-start: var(--size-4-8);
+}
+
+/* A tree reads as a column, not as a wrapped line. */
+.bsb-pg-lib-tagsbody:has(> [data-depth="1"]) {
+  flex-direction: column;
+}

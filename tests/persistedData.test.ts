@@ -505,8 +505,8 @@ describe("schema 4: the tile and style settings are dropped", () => {
     };
   }
 
-  it("moves to schema 4", () => {
-    expect(SCHEMA_VERSION).toBe(4);
+  it("moves to the current schema", () => {
+    expect(SCHEMA_VERSION).toBe(5);
   });
 
   it("drops the four keys of a schema 3 file and keeps the other settings", () => {
@@ -516,13 +516,13 @@ describe("schema 4: the tile and style settings are dropped", () => {
       expect(loaded.settings, key).not.toHaveProperty(key);
     }
     expect(loaded.settings).toEqual({ ...DEFAULTS, ...KEPT });
-    expect(loaded.schemaVersion).toBe(4);
+    expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
     expect(loaded.soundPrefs).toEqual({
       "vault:a.mp3": { volume: 0.5, loop: true },
     });
 
     const written = toPersistedObject(loaded);
-    expect(written.schemaVersion).toBe(4);
+    expect(written.schemaVersion).toBe(SCHEMA_VERSION);
     expect(written.settings).toEqual({ ...DEFAULTS, ...KEPT });
     expect(deepEqual(raw, written)).toBe(false);
   });
@@ -562,12 +562,12 @@ describe("schema 4: the tile and style settings are dropped", () => {
       { schemaVersion: 2, settings: { ...KEPT, ...REMOVED_VALUES } },
       DEFAULTS,
     );
-    expect(loaded.schemaVersion).toBe(4);
+    expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
     expect(loaded.settings).toEqual({ ...DEFAULTS, ...KEPT });
   });
 
   it.each([undefined, 0, 1, 2])(
-    "drops the four keys of a file with schema %s and moves it to schema 4",
+    "drops the four keys of a file with schema %s and moves it to the current schema",
     (schemaVersion) => {
       const loaded = sanitizePersistedData(
         { schemaVersion, settings: { ...KEPT, ...REMOVED_VALUES } },
@@ -577,12 +577,12 @@ describe("schema 4: the tile and style settings are dropped", () => {
         expect(loaded.settings, key).not.toHaveProperty(key);
       }
       expect(loaded.settings).toEqual({ ...DEFAULTS, ...KEPT });
-      expect(loaded.schemaVersion).toBe(4);
+      expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
     },
   );
 
   // The purge runs once, when a file older than schema 4 is read: it is not replayed on a schema 4 file.
-  it("keeps the four keys of a file already at schema 4, without backup", () => {
+  it("keeps the four keys of a schema 4 file, with a backup for schema 5", () => {
     const raw = {
       schemaVersion: 4,
       settings: { ...DEFAULTS, ...REMOVED_VALUES },
@@ -595,13 +595,13 @@ describe("schema 4: the tile and style settings are dropped", () => {
     for (const key of REMOVED_KEYS) {
       expect(loaded.settings, key).toHaveProperty(key);
     }
-    expect(loaded.schemaVersion).toBe(4);
-    expect(needsBackup(raw)).toBe(false);
+    expect(loaded.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(needsBackup(raw)).toBe(true);
   });
 
   it("keeps the four keys of a file from a newer schema and asks for a backup", () => {
     const raw = {
-      schemaVersion: 5,
+      schemaVersion: 6,
       settings: { ...DEFAULTS, ...REMOVED_VALUES },
       soundPrefs: {},
       playlistPrefs: {},
@@ -612,14 +612,14 @@ describe("schema 4: the tile and style settings are dropped", () => {
     for (const key of REMOVED_KEYS) {
       expect(loaded.settings, key).toHaveProperty(key);
     }
-    expect(loaded.schemaVersion).toBe(5);
+    expect(loaded.schemaVersion).toBe(6);
     expect(needsBackup(raw)).toBe(true);
-    expect(backupFileName(raw)).toBe("data.json.v5.bak");
+    expect(backupFileName(raw)).toBe("data.json.v6.bak");
   });
 
-  it("leaves a clean schema 4 file unchanged and without backup", () => {
+  it("leaves a clean current file unchanged and without backup", () => {
     const raw = {
-      schemaVersion: 4,
+      schemaVersion: SCHEMA_VERSION,
       settings: { ...DEFAULTS, ...KEPT },
       soundPrefs: { "vault:a.mp3": { volume: 0.5, loop: true } },
       playlistPrefs: {},

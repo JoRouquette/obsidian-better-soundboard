@@ -26,7 +26,13 @@ import {
 import { FolderList } from "./FolderList";
 import { Dock } from "./Dock";
 import { TagsModal } from "./TagsModal";
-import { TAG_TYPES, tagNamesOf } from "../../util/soundTags";
+import {
+  TAG_TYPES,
+  orderTags,
+  tagNamesOf,
+  tagPath,
+  withAncestorIds,
+} from "../../util/soundTags";
 import { formatRemaining, remainingSeconds } from "../../util/remainingTime";
 import { Shortcuts } from "./Shortcuts";
 import { SceneNameModal } from "./SceneNameModal";
@@ -517,12 +523,13 @@ export default class SidebarView extends ItemView {
         volume: band.volume,
       });
     }
-    for (const tag of this.plugin.getSoundTags()) {
+    const tags = this.plugin.getSoundTags();
+    for (const { tag } of orderTags(tags)) {
       rows.push({
         kind: "tag",
         id: tag.id,
         name: tag.name,
-        title: tr("sidebar.tagName", { name: tag.name }),
+        title: tr("sidebar.tagName", { name: tagPath(tags, tag.id) }),
       });
     }
     return rows;
@@ -536,8 +543,9 @@ export default class SidebarView extends ItemView {
   }
 
   private pathsWithTag(tagId: string): string[] {
+    const tags = this.plugin.getSoundTags();
     return [...this.filesByPath.keys()].filter((path) =>
-      this.plugin.getTagIdsForPath(path).includes(tagId),
+      withAncestorIds(tags, this.plugin.getTagIdsForPath(path)).includes(tagId),
     );
   }
 
