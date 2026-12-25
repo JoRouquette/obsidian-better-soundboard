@@ -409,6 +409,16 @@
   min-width: 0;
 }
 
+/* Wide enough for "100 %" and for the muted label, so the slider keeps its width while it moves. */
+.bsb-sb .bsb-sb-volume-value {
+  flex: 0 0 6ch;
+  text-align: right;
+  white-space: nowrap;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .bsb-sb .bsb-sb-btn,
 .bsb-sb .bsb-sb-icon-btn {
   min-height: 44px;

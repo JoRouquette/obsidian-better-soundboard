@@ -4,6 +4,7 @@ import type { SortOrder } from "../../util/libraryTree";
 
 import { SORT_ASC_ICON, SORT_DESC_ICON } from "../../util/iconSvg";
 import { tr } from "../../i18n";
+import { addVolumeReadout } from "./volumeReadout";
 
 export interface TopBarHandlers {
   onStopAll(): void;
@@ -97,6 +98,7 @@ export class TopBar {
     slider.step = "0.01";
     slider.value = String(init.master);
     slider.oninput = () => handlers.onMasterChange(Number(slider.value));
+    addVolumeReadout(slider);
 
     this.duckBtn = volumeRow.createEl("button", {
       cls: "bsb-sb-icon-btn bsb-sb-duck",
@@ -196,6 +198,7 @@ export class TopBar {
         slider.setAttr("aria-label", tr("bands.volumeOf", { name: row.name }));
         slider.oninput = () =>
           this.handlers.onMixVolume(row.id, Number(slider.value));
+        addVolumeReadout(slider);
       } else {
         line.createSpan({
           cls: "bsb-sb-slider",
