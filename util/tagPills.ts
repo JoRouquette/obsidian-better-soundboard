@@ -1,3 +1,4 @@
+import { tr, trn } from "../i18n";
 import type { SoundTag } from "./soundTags";
 
 /** How many tag pills a row of the library tree draws before it counts the others. */
@@ -53,7 +54,7 @@ export function moreLabel(hidden: number): string {
 export function describeRowTags(names: readonly string[]): string {
   const named = names.filter((name) => name.trim() !== "");
   if (named.length === 0) return "";
-  return `${named.length === 1 ? "Tag" : "Tags"}: ${joinTagNames(named)}`;
+  return trn("library.rowTags", named.length, { names: joinTagNames(named) });
 }
 
 /**
@@ -61,7 +62,9 @@ export function describeRowTags(names: readonly string[]): string {
  * Without a tag in the library, nothing can be selected.
  */
 export function tagFilterSummary(active: number, total: number): string {
-  const title = "Filter by tags";
-  if (total <= 0) return `${title} (none yet)`;
-  return active > 0 ? `${title} (${active} selected)` : title;
+  const title = tr("library.filterTags");
+  if (total <= 0) return tr("library.filterTagsNone", { title });
+  return active > 0
+    ? trn("library.filterTagsSelected", active, { title })
+    : title;
 }

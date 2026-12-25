@@ -21,6 +21,7 @@ import HelpModal from "./ui/settings/HelpModal";
 import { FIELD_NOTES, fieldDescription } from "./ui/settings/settingNotes";
 import { addValidatedField } from "./ui/settings/validatedField";
 import type { CheckedKey } from "./util/settingsValidation";
+import { tr, type LocaleSetting } from "./i18n";
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
   ? Omit<T, K>
@@ -49,6 +50,7 @@ export type TileSizingMode = "fixed-height" | "aspect-ratio";
 export type SoundLibraryLocation = "vault" | "external";
 
 export interface SoundboardSettings {
+  locale: LocaleSetting;
   soundLibraryLocation: SoundLibraryLocation;
   externalSoundFolderPath: string;
 
@@ -101,6 +103,7 @@ export interface SoundboardSettings {
 }
 
 export const DEFAULT_SETTINGS: SoundboardSettings = {
+  locale: "system",
   soundLibraryLocation: "vault",
   externalSoundFolderPath: "",
 
@@ -184,30 +187,43 @@ export class SoundboardSettingTab extends PluginSettingTab {
     return [
       {
         type: "group",
-        heading: "Library",
+        heading: tr("settings.language"),
+        items: [
+          this.renderSetting(
+            tr("settings.language.name"),
+            tr("settings.language.desc"),
+            (setting) => {
+              this.addLanguageDropdown(setting);
+            },
+          ),
+        ],
+      },
+      {
+        type: "group",
+        heading: tr("settings.library"),
         items: [
           this.helpSetting(),
           this.control(
-            "Sound library location",
+            tr("settings.location.name"),
             "soundLibraryLocation",
             {
               type: "dropdown",
               options: {
-                vault: "Inside this vault",
-                external: "External folder (desktop only)",
+                vault: tr("settings.location.vault"),
+                external: tr("settings.location.external"),
               },
               disabled: !Platform.isDesktopApp,
             },
-            "Choose whether sounds are read from this vault or from a shared external folder. External folders are available on desktop only.",
+            tr("settings.location.desc"),
           ),
           this.validated("externalSoundFolderPath", externalLibraryVisible),
           this.renderSetting(
-            "Load / reload external sound library",
-            "Loads the configured external folder once. Use this after changing the path or after adding files outside Obsidian.",
+            tr("settings.external.name"),
+            tr("settings.external.desc"),
             (setting) => {
               setting.addButton((button) =>
                 button
-                  .setButtonText("Load external library")
+                  .setButtonText(tr("settings.external.button"))
                   .setDisabled(
                     !Platform.isDesktopApp ||
                       this.plugin.settings.soundLibraryLocation !== "external",
@@ -221,10 +237,10 @@ export class SoundboardSettingTab extends PluginSettingTab {
           ),
           this.validated("rootFolder"),
           this.control(
-            "Include files directly in root",
+            tr("settings.rootFiles.name"),
             "includeRootFiles",
             { type: "toggle" },
-            "If enabled, files directly in the root folder are listed (otherwise only in subfolders).",
+            tr("settings.rootFiles.desc"),
           ),
           this.validated("folders"),
           this.validated("extensions"),
@@ -232,121 +248,121 @@ export class SoundboardSettingTab extends PluginSettingTab {
       },
       {
         type: "group",
-        heading: "Playback",
+        heading: tr("settings.playback"),
         items: [
           this.validated("defaultFadeInMs"),
           this.validated("defaultFadeOutMs"),
           this.validated("stopAllFadeOutMs"),
           this.control(
-            "Allow retrigger overlap",
+            tr("settings.overlap.name"),
             "allowOverlap",
             { type: "toggle" },
-            "Allow the same sound to play multiple times at once. Disable this to prevent stacking the same file by repeated clicks.",
+            tr("settings.overlap.desc"),
           ),
           this.control(
-            "Exclusive playback",
+            tr("settings.exclusive.name"),
             "exclusivePlayback",
             { type: "toggle" },
-            "When starting a new sound or playlist, fade out all currently playing sounds first. Useful if you want only one track at a time.",
+            tr("settings.exclusive.desc"),
           ),
-          this.control("Master volume", "masterVolume", {
+          this.control(tr("settings.masterVolume"), "masterVolume", {
             type: "slider",
             min: 0,
             max: 1,
             step: 0.01,
           }),
           this.control(
-            "Duck level",
+            tr("settings.duckLevel.name"),
             "duckLevel",
             { type: "slider", min: 0, max: 1, step: 0.01 },
-            "Share of the master volume kept while the duck button of the sidebar is on.",
+            tr("settings.duckLevel.desc"),
           ),
           this.control(
-            "Threshold for faster large-file audio playback (mb)",
+            tr("settings.threshold.name"),
             "mediaElementThresholdMB",
             { type: "slider", min: 0, max: 512, step: 1 },
-            "Files larger than this threshold are played via the HTMLAudioElement for faster startup without full decoding. Set to 0 to disable.",
+            tr("settings.threshold.desc"),
           ),
           this.control(
-            "Decoded audio cache",
+            tr("settings.cache.name"),
             "maxAudioCacheMB",
             { type: "slider", min: 0, max: 2048, step: 16 },
-            "Upper limit in megabytes for in-memory decoded audio buffers. 0 disables caching (minimal RAM, more decoding).",
+            tr("settings.cache.desc"),
           ),
           this.control(
-            "iPad/iPhone lock-screen compatibility mode",
+            tr("settings.ios.name"),
             "iosLockscreenCompatibilityMode",
             { type: "toggle" },
-            "This can help if sounds become silent after screen lock. Applies to newly started sounds.",
+            tr("settings.ios.desc"),
           ),
         ],
       },
       {
         type: "group",
-        heading: "Tags",
+        heading: tr("settings.tags"),
         items: [
           this.renderSetting(
-            "Manage tags",
-            "Create the tags that sort the sounds. A tag has no type and no volume.",
+            tr("settings.manageTags"),
+            tr("settings.manageTags.desc"),
             (setting) => {
               setting.addButton((button) =>
-                button.setButtonText("Manage tags").onClick(() => {
+                button.setButtonText(tr("settings.manageTags")).onClick(() => {
                   new TagsManagerModal(this.app, this.plugin).open();
                 }),
               );
             },
           ),
           this.renderSetting(
-            "Manage bands",
-            "Add bands to the three default ones (music, ambience, effect): each has a type and a volume.",
+            tr("settings.manageBands"),
+            tr("settings.manageBands.desc"),
             (setting) => {
               setting.addButton((button) =>
-                button.setButtonText("Manage bands").onClick(() => {
+                button.setButtonText(tr("settings.manageBands")).onClick(() => {
                   new BandsManagerModal(this.app, this.plugin).open();
                 }),
               );
             },
           ),
           this.renderSetting(
-            "Tag the sounds",
-            "Give each sound its tags and its band. You can also right click a sound in the sidebar.",
+            tr("settings.tagSounds"),
+            tr("settings.tagSounds.desc"),
             (setting) => {
               setting.addButton((button) =>
-                button.setButtonText("Tag the sounds").onClick(() => {
+                button.setButtonText(tr("settings.tagSounds")).onClick(() => {
                   new SoundTaggingModal(this.app, this.plugin).open();
                 }),
               );
             },
           ),
           this.control(
-            "Replace the other ambiences",
+            tr("settings.replaceAmbience.name"),
             "replaceAmbience",
             { type: "toggle" },
-            "Starting an ambience from the sidebar fades out the other ambiences. Music and effects are left alone.",
+            tr("settings.replaceAmbience.desc"),
           ),
         ],
       },
       {
         type: "group",
-        heading: "Appearance",
+        heading: tr("settings.appearance"),
         items: [
           this.control(
-            "Note button icon size (px)",
+            tr("settings.iconSize.name"),
             "noteIconSizePx",
             { type: "slider", min: 16, max: 128, step: 1 },
-            "Height of images used in note buttons.",
+            tr("settings.iconSize.desc"),
           ),
         ],
       },
       {
         type: "group",
-        heading: "Thumbnails",
+        heading: tr("settings.thumbnails"),
         items: [
           this.control(
-            "Use shared thumbnail folder",
+            tr("settings.thumbFolder.name"),
             "thumbnailFolderEnabled",
             { type: "toggle" },
-            "If enabled, the plugin looks for thumbnails in the shared folder instead of next to audio files.",
+            tr("settings.thumbFolder.desc"),
           ),
           this.validated(
             "thumbnailFolderPath",
@@ -491,16 +507,35 @@ export class SoundboardSettingTab extends PluginSettingTab {
 
   private helpSetting(): SettingDefinition {
     return this.renderSetting(
-      "Help",
-      "What each free field accepts, with an example.",
+      tr("settings.help"),
+      tr("settings.help.desc"),
       (setting) => {
         setting.addButton((button) =>
-          button.setButtonText("Open help").onClick(() => {
+          button.setButtonText(tr("settings.help.button")).onClick(() => {
             new HelpModal(this.app).open();
           }),
         );
       },
     );
+  }
+
+  /** The language names are written in their own language, so they are not translated. */
+  private addLanguageDropdown(setting: Setting): void {
+    setting.addDropdown((dd) => {
+      dd.addOption("system", "System / Système");
+      dd.addOption("en", "English");
+      dd.addOption("fr", "Français");
+      dd.setValue(this.plugin.settings.locale);
+      dd.onChange((value) => {
+        if (value !== "system" && value !== "en" && value !== "fr") return;
+        void this.plugin.changeLanguage(value).then(() => {
+          // Obsidian 1.13 reads the definitions again; older versions redraw the tab.
+          const declarative = this as unknown as { update?: () => void };
+          if (declarative.update) declarative.update();
+          else this.renderLegacySettings();
+        });
+      });
+    });
   }
 
   display(): void {
@@ -511,14 +546,22 @@ export class SoundboardSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
+    // Language
+    new Setting(containerEl).setName(tr("settings.language")).setHeading();
+    this.addLanguageDropdown(
+      new Setting(containerEl)
+        .setName(tr("settings.language.name"))
+        .setDesc(tr("settings.language.desc")),
+    );
+
     // Library
-    new Setting(containerEl).setName("Library").setHeading();
+    new Setting(containerEl).setName(tr("settings.library")).setHeading();
 
     new Setting(containerEl)
-      .setName("Help")
-      .setDesc("What each free field accepts, with an example.")
+      .setName(tr("settings.help"))
+      .setDesc(tr("settings.help.desc"))
       .addButton((b) =>
-        b.setButtonText("Open help").onClick(() => {
+        b.setButtonText(tr("settings.help.button")).onClick(() => {
           new HelpModal(this.app).open();
         }),
       );
@@ -535,13 +578,13 @@ export class SoundboardSettingTab extends PluginSettingTab {
     let externalReloadSetting: Setting | undefined;
 
     new Setting(containerEl)
-      .setName("Sound library location")
+      .setName(tr("settings.location.name"))
       .setDesc(
-        "Choose whether sounds are read from this vault or from a shared external folder. External folders are available on desktop only.",
+        tr("settings.location.desc"),
       )
       .addDropdown((dd) => {
-        dd.addOption("vault", "Inside this vault");
-        dd.addOption("external", "External folder (desktop only)");
+        dd.addOption("vault", tr("settings.location.vault"));
+        dd.addOption("external", tr("settings.location.external"));
         dd.setValue(this.plugin.settings.soundLibraryLocation);
         dd.setDisabled(!Platform.isDesktopApp);
         dd.onChange((v) => {
@@ -570,12 +613,12 @@ export class SoundboardSettingTab extends PluginSettingTab {
     );
 
     externalReloadSetting = new Setting(containerEl)
-      .setName("Load / reload external sound library")
+      .setName(tr("settings.external.name"))
       .setDesc(
-        "Loads the configured external folder once. Use this after changing the path or after adding files outside Obsidian.",
+        tr("settings.external.desc"),
       )
       .addButton((b) =>
-        b.setButtonText("Load external library").onClick(() => {
+        b.setButtonText(tr("settings.external.button")).onClick(() => {
           void this.plugin.reloadLibrary();
         }),
       );
@@ -588,9 +631,9 @@ export class SoundboardSettingTab extends PluginSettingTab {
     addField("rootFolder");
 
     new Setting(containerEl)
-      .setName("Include files directly in root")
+      .setName(tr("settings.rootFiles.name"))
       .setDesc(
-        "If enabled, files directly in the root folder are listed (otherwise only in subfolders).",
+        tr("settings.rootFiles.desc"),
       )
       .addToggle((tg) =>
         tg.setValue(this.plugin.settings.includeRootFiles).onChange((v) => {
@@ -604,16 +647,16 @@ export class SoundboardSettingTab extends PluginSettingTab {
     addField("extensions");
 
     // Playback
-    new Setting(containerEl).setName("Playback").setHeading();
+    new Setting(containerEl).setName(tr("settings.playback")).setHeading();
 
     addField("defaultFadeInMs");
     addField("defaultFadeOutMs");
     addField("stopAllFadeOutMs");
 
     new Setting(containerEl)
-      .setName("Allow retrigger overlap")
+      .setName(tr("settings.overlap.name"))
       .setDesc(
-        "Allow the same sound to play multiple times at once. Disable this to prevent stacking the same file by repeated clicks.",
+        tr("settings.overlap.desc"),
       )
       .addToggle((tg) =>
         tg.setValue(this.plugin.settings.allowOverlap).onChange((v) => {
@@ -623,9 +666,9 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Exclusive playback")
+      .setName(tr("settings.exclusive.name"))
       .setDesc(
-        "When starting a new sound or playlist, fade out all currently playing sounds first. Useful if you want only one track at a time.",
+        tr("settings.exclusive.desc"),
       )
       .addToggle((tg) =>
         tg.setValue(this.plugin.settings.exclusivePlayback).onChange((v) => {
@@ -634,7 +677,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
         }),
       );
 
-    new Setting(containerEl).setName("Master volume").addSlider((s) =>
+    new Setting(containerEl).setName(tr("settings.masterVolume")).addSlider((s) =>
       s
         .setLimits(0, 1, 0.01)
         .setValue(this.plugin.settings.masterVolume)
@@ -646,9 +689,9 @@ export class SoundboardSettingTab extends PluginSettingTab {
     );
 
     new Setting(containerEl)
-      .setName("Duck level")
+      .setName(tr("settings.duckLevel.name"))
       .setDesc(
-        "Share of the master volume kept while the duck button of the sidebar is on.",
+        tr("settings.duckLevel.desc"),
       )
       .addSlider((s) =>
         s
@@ -662,9 +705,9 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Threshold for faster large-file audio playback (mb)")
+      .setName(tr("settings.threshold.name"))
       .setDesc(
-        "Files larger than this threshold are played via the htmlaudioelement for faster startup without full decoding. Set to 0 to disable.",
+        tr("settings.threshold.descAlt"),
       )
       .addSlider((s) =>
         s
@@ -678,9 +721,9 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Decoded audio cache")
+      .setName(tr("settings.cache.name"))
       .setDesc(
-        "Upper limit in megabytes for in-memory decoded audio buffers. 0 Disables caching (minimal random access memory, more decoding).",
+        tr("settings.cache.descAlt"),
       )
       .addSlider((s) =>
         s
@@ -694,9 +737,9 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName("Ipad/iphone lock-screen compatibility mode")
+      .setName(tr("settings.ios.nameAlt"))
       .setDesc(
-        "This can help if sounds become silent after screen lock. Applies to newly started sounds.",
+        tr("settings.ios.desc"),
       )
       .addToggle((tg) =>
         tg
@@ -709,45 +752,45 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     // Tags
-    new Setting(containerEl).setName("Tags").setHeading();
+    new Setting(containerEl).setName(tr("settings.tags")).setHeading();
 
     new Setting(containerEl)
-      .setName("Manage tags")
+      .setName(tr("settings.manageTags"))
       .setDesc(
-        "Create the tags that sort the sounds. A tag has no type and no volume.",
+        tr("settings.manageTags.desc"),
       )
       .addButton((button) =>
-        button.setButtonText("Manage tags").onClick(() => {
+        button.setButtonText(tr("settings.manageTags")).onClick(() => {
           new TagsManagerModal(this.app, this.plugin).open();
         }),
       );
 
     new Setting(containerEl)
-      .setName("Manage bands")
+      .setName(tr("settings.manageBands"))
       .setDesc(
-        "Add bands to the three default ones (music, ambience, effect): each has a type and a volume.",
+        tr("settings.manageBands.desc"),
       )
       .addButton((button) =>
-        button.setButtonText("Manage bands").onClick(() => {
+        button.setButtonText(tr("settings.manageBands")).onClick(() => {
           new BandsManagerModal(this.app, this.plugin).open();
         }),
       );
 
     new Setting(containerEl)
-      .setName("Tag the sounds")
+      .setName(tr("settings.tagSounds"))
       .setDesc(
-        "Give each sound its tags and its band. You can also right click a sound in the sidebar.",
+        tr("settings.tagSounds.desc"),
       )
       .addButton((button) =>
-        button.setButtonText("Tag the sounds").onClick(() => {
+        button.setButtonText(tr("settings.tagSounds")).onClick(() => {
           new SoundTaggingModal(this.app, this.plugin).open();
         }),
       );
 
     new Setting(containerEl)
-      .setName("Replace the other ambiences")
+      .setName(tr("settings.replaceAmbience.name"))
       .setDesc(
-        "Starting an ambience from the sidebar fades out the other ambiences. Music and effects are left alone.",
+        tr("settings.replaceAmbience.desc"),
       )
       .addToggle((tg) =>
         tg.setValue(this.plugin.settings.replaceAmbience).onChange((v) => {
@@ -757,11 +800,11 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     // Appearance
-    new Setting(containerEl).setName("Appearance").setHeading();
+    new Setting(containerEl).setName(tr("settings.appearance")).setHeading();
 
     new Setting(containerEl)
-      .setName("Note button icon size (px)")
-      .setDesc("Height of images used in note buttons.")
+      .setName(tr("settings.iconSize.name"))
+      .setDesc(tr("settings.iconSize.desc"))
       .addSlider((s) =>
         s
           .setLimits(16, 128, 1)
@@ -774,7 +817,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     // Thumbnails
-    new Setting(containerEl).setName("Thumbnails").setHeading();
+    new Setting(containerEl).setName(tr("settings.thumbnails")).setHeading();
 
     const thumbFolderSetting = addField("thumbnailFolderPath");
 
@@ -783,9 +826,9 @@ export class SoundboardSettingTab extends PluginSettingTab {
     );
 
     new Setting(containerEl)
-      .setName("Use shared thumbnail folder")
+      .setName(tr("settings.thumbFolder.name"))
       .setDesc(
-        "If enabled, the plugin looks for thumbnails in the shared folder instead of next to audio files.",
+        tr("settings.thumbFolder.desc"),
       )
       .addToggle((tg) =>
         tg

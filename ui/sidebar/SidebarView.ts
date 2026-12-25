@@ -23,11 +23,11 @@ import { FolderList } from "./FolderList";
 import { Dock } from "./Dock";
 import { TagsModal } from "./TagsModal";
 import { TAG_TYPES, tagNamesOf } from "../../util/soundTags";
-import { DEFAULT_BAND_NAMES } from "../../util/bands";
 import { formatRemaining, remainingSeconds } from "../../util/remainingTime";
 import { Shortcuts, type ShortcutSection } from "./Shortcuts";
 import { SceneNameModal } from "./SceneNameModal";
 import { existingPaths, isFavorite } from "../../util/collections";
+import { bandName, tr } from "../../i18n";
 
 export const VIEW_TYPE_BSB_SOUNDBOARD = "bsb-soundboard-view";
 
@@ -78,7 +78,7 @@ export default class SidebarView extends ItemView {
   }
 
   getDisplayText(): string {
-    return "Soundboard";
+    return tr("sidebar.title");
   }
 
   getIcon(): string {
@@ -396,7 +396,7 @@ export default class SidebarView extends ItemView {
       forceOpen: searching,
       isDocked: (path) => this.controller.isGreyedOut(path),
       isFavorite: (path) => this.isFavoritePath(path),
-      emptyText: searching ? "No matching sound or folder." : "No sound found.",
+      emptyText: searching ? tr("sidebar.noMatch") : tr("sidebar.noSound"),
     });
     this.renderShortcuts();
   }
@@ -466,8 +466,8 @@ export default class SidebarView extends ItemView {
     const rows: MixRow[] = TAG_TYPES.map((type) => ({
       kind: "band" as const,
       id: type,
-      name: DEFAULT_BAND_NAMES[type],
-      title: `${DEFAULT_BAND_NAMES[type]} band`,
+      name: bandName(type),
+      title: tr("sidebar.bandTitle", { band: bandName(type) }),
       volume: volumes[type],
     }));
     for (const band of this.plugin.getUserBands()) {
@@ -475,7 +475,7 @@ export default class SidebarView extends ItemView {
         kind: "band",
         id: band.id,
         name: band.name,
-        title: `${band.name} (${band.type})`,
+        title: `${band.name} (${tr(`bandType.${band.type}`)})`,
         volume: band.volume,
       });
     }
@@ -484,7 +484,7 @@ export default class SidebarView extends ItemView {
         kind: "tag",
         id: tag.id,
         name: tag.name,
-        title: `${tag.name} (tag)`,
+        title: tr("sidebar.tagName", { name: tag.name }),
       });
     }
     return rows;
@@ -514,9 +514,9 @@ export default class SidebarView extends ItemView {
     const paths = this.controller.paths();
     if (paths.length === 0) return;
     new SceneNameModal(this.app, {
-      title: "Save the dock as a scene",
+      title: tr("dock.saveDock"),
       name: "",
-      submitLabel: "Save",
+      submitLabel: tr("common.save"),
       onSubmit: (name) => {
         const scene = this.plugin.saveScene(name, paths);
         if (!scene) return;
@@ -524,7 +524,7 @@ export default class SidebarView extends ItemView {
         this.sections = setFolderOpen(this.sections, "scenes", true);
         this.app.workspace.requestSaveLayout();
         this.renderShortcuts();
-        new Notice(`Scene saved: ${scene.name}`);
+        new Notice(tr("sidebar.sceneSaved", { name: scene.name }));
       },
     }).open();
   }
@@ -535,9 +535,9 @@ export default class SidebarView extends ItemView {
       .scenes.find((entry) => entry.id === id);
     if (!scene) return;
     new SceneNameModal(this.app, {
-      title: "Scene",
+      title: tr("page.scene"),
       name: scene.name,
-      submitLabel: "Rename",
+      submitLabel: tr("common.rename"),
       onSubmit: (name) => this.plugin.renameSceneById(id, name),
       onDelete: () => this.plugin.removeSceneById(id),
     }).open();

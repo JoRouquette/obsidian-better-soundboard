@@ -23,6 +23,7 @@ import {
 import { addIcon, addIconLabel, swapIcon } from "./icons";
 import IsolatedPlayer from "./IsolatedPlayer";
 import SceneSoundPicker from "./SceneSoundPicker";
+import { tr, trn } from "../../i18n";
 
 let nextPanel = 0;
 
@@ -106,20 +107,20 @@ export default class ScenePanel extends Component {
 
     const top = body.createDiv({ cls: "bsb-pg-scene-top" });
     const selectLabel = top.createEl("label", { cls: "bsb-pg-lib-field" });
-    selectLabel.createSpan({ text: "Scene" });
+    selectLabel.createSpan({ text: tr("page.scene") });
     const select = selectLabel.createEl("select");
     const nameLabel = top.createEl("label", { cls: "bsb-pg-lib-field" });
-    nameLabel.createSpan({ text: "Scene name" });
+    nameLabel.createSpan({ text: tr("scenes.name") });
     const name = nameLabel.createEl("input", {
       type: "text",
       attr: { maxlength: String(MAX_SCENE_NAME), autocomplete: "off" },
     });
     const del = top.createEl("button", { attr: { type: "button" } });
-    addIconLabel(del, "trash-2", "Delete scene");
+    addIconLabel(del, "trash-2", tr("scenes.delete"));
 
     const confirm = body.createDiv({
       cls: "bsb-pg-scene-confirm",
-      attr: { role: "group", "aria-label": "Confirm the deletion" },
+      attr: { role: "group", "aria-label": tr("scenes.confirmDeletion") },
     });
     const confirmText = confirm.createEl("p", {
       attr: { id: `${this.id}-confirm` },
@@ -129,11 +130,11 @@ export default class ScenePanel extends Component {
       cls: "mod-warning",
       attr: { type: "button", "aria-describedby": `${this.id}-confirm` },
     });
-    addIconLabel(confirmYes, "trash-2", "Confirm delete");
+    addIconLabel(confirmYes, "trash-2", tr("common.confirmDelete"));
     const confirmNo = confirmButtons.createEl("button", {
       attr: { type: "button" },
     });
-    addIconLabel(confirmNo, "x", "Cancel");
+    addIconLabel(confirmNo, "x", tr("common.cancel"));
     confirm.hidden = true;
 
     const notice = body.createEl("p", { cls: "bsb-pg-lib-hint" });
@@ -143,16 +144,16 @@ export default class ScenePanel extends Component {
     });
     const list = body.createEl("ol", {
       cls: "bsb-pg-scene-list",
-      attr: { "aria-label": "Sounds of the scene, in the order they start" },
+      attr: { "aria-label": tr("scenes.sounds") },
     });
     const add = body.createEl("button", {
       cls: "bsb-pg-scene-add",
       attr: { type: "button" },
     });
-    addIconLabel(add, "plus", "Add a sound");
+    addIconLabel(add, "plus", tr("scenes.addSound"));
     body.createEl("p", {
       cls: "bsb-pg-lib-hint",
-      text: "Listening here is a preview. You launch a scene from the sidebar.",
+      text: tr("scenes.previewHint"),
     });
 
     this.els = {
@@ -250,9 +251,7 @@ export default class ScenePanel extends Component {
       this.player.leave();
       els.body.hidden = true;
       els.empty.hidden = false;
-      els.empty.setText(
-        "No scene yet. Select a sound in the Library tab, then use Add to scene… and New scene.",
-      );
+      els.empty.setText(tr("scenes.empty"));
       this.restoreFocus();
       return;
     }
@@ -261,9 +260,7 @@ export default class ScenePanel extends Component {
     const scene = state.scene;
     if (state.fellBack) {
       if (this.shownId !== undefined && !this.deleting) {
-        this.announce(
-          `The scene you had open no longer exists. Showing ${scene.name}.`,
-        );
+        this.announce(tr("scenes.openGone", { name: scene.name }));
       }
       this.onSelect(scene.id);
     }
@@ -298,11 +295,7 @@ export default class ScenePanel extends Component {
     if (!els.confirm.hidden)
       els.confirmText.setText(this.confirmQuestion(scene));
     els.notice.hidden = ready;
-    els.notice.setText(
-      ready
-        ? ""
-        : "Library not loaded: the sounds cannot be checked, so adding, replacing, removing and listening are paused. Check the sound folder in the plugin settings.",
-    );
+    els.notice.setText(ready ? "" : tr("scenes.notLoaded"));
 
     const rows = sceneRows(
       scene,
@@ -349,7 +342,7 @@ export default class ScenePanel extends Component {
       if (row.missing) {
         li.createEl("p", {
           cls: "bsb-pg-scene-missing",
-          text: `This file is missing: ${row.path}. The sidebar skips it when it launches the scene. Replace it or remove it.`,
+          text: tr("scenes.missingFile", { path: row.path }),
         });
       }
       const buttons = li.createDiv({ cls: "bsb-pg-scene-buttons" });
@@ -357,18 +350,24 @@ export default class ScenePanel extends Component {
         const listen = this.rowButton(
           buttons,
           "listen",
-          "Listen",
-          `Listen to ${label}`,
+          tr("common.listen"),
+          tr("common.listenTo", { label }),
           false,
         );
         this.listenButtons.set(row.path, listen);
       }
-      this.rowButton(buttons, "up", "Up", `Move ${label} up`, index === 0);
+      this.rowButton(
+        buttons,
+        "up",
+        tr("common.up"),
+        tr("scenes.moveUp", { label }),
+        index === 0,
+      );
       this.rowButton(
         buttons,
         "down",
-        "Down",
-        `Move ${label} down`,
+        tr("common.down"),
+        tr("scenes.moveDown", { label }),
         index === rows.length - 1,
       );
       if (!ready) return;
@@ -376,8 +375,8 @@ export default class ScenePanel extends Component {
         this.rowButton(
           buttons,
           "replace",
-          "Replace",
-          `Replace ${label}`,
+          tr("common.replace"),
+          tr("scenes.replace", { label }),
           false,
         );
       }
@@ -385,14 +384,14 @@ export default class ScenePanel extends Component {
         this.rowButton(
           buttons,
           "remove",
-          "Remove",
-          `Remove ${label} from the scene`,
+          tr("common.remove"),
+          tr("scenes.removeFrom", { label }),
           false,
         );
       } else if (rows.length === 1) {
         buttons.createSpan({
           cls: "bsb-pg-lib-hint",
-          text: "Last sound: delete the scene to remove it.",
+          text: tr("scenes.lastSound"),
         });
       }
     });
@@ -473,7 +472,7 @@ export default class ScenePanel extends Component {
           neighbour === undefined
             ? { kind: "add" }
             : { kind: "row", path: neighbour, action: "listen" },
-          `${name} removed from ${scene.name}`,
+          tr("scenes.removed", { name, scene: scene.name }),
         );
         return;
       }
@@ -503,9 +502,7 @@ export default class ScenePanel extends Component {
     this.pendingFocus = focus;
     if (!this.plugin.updateScenePaths(scene.id, next)) {
       this.pendingFocus = undefined;
-      this.showError(
-        "The scene could not be changed. Open the tab again and retry.",
-      );
+      this.showError(tr("scenes.changeFailed"));
       return;
     }
     this.announce(message);
@@ -528,16 +525,14 @@ export default class ScenePanel extends Component {
     new SceneSoundPicker(this.plugin.app, this.plugin.getSceneSounds(), {
       placeholder:
         mode === "add"
-          ? `Add a sound to ${scene.name}`
-          : `Replace ${labelOf(oldPath)}`,
+          ? tr("scenes.addTo", { name: scene.name })
+          : tr("scenes.replaceTitle", { name: labelOf(oldPath) }),
       exclude: scene.paths,
       onPick: (picked) => {
         handled = true;
         const current = this.currentScene();
         if (!current || current.id !== scene.id) {
-          this.showError(
-            "The scene changed while the window was open. Try again.",
-          );
+          this.showError(tr("scenes.changedOpen"));
           this.pendingFocus = back;
           this.restoreFocus();
           return;
@@ -547,9 +542,7 @@ export default class ScenePanel extends Component {
           !this.plugin.sceneSoundExists(picked) ||
           (!added && !current.paths.includes(oldPath))
         ) {
-          this.showError(
-            "The scene or the library changed while the window was open. Nothing was changed.",
-          );
+          this.showError(tr("scenes.changedNothing"));
           this.pendingFocus = back;
           this.restoreFocus();
           return;
@@ -562,8 +555,11 @@ export default class ScenePanel extends Component {
             : replacePath(current.paths, oldPath, picked),
           { kind: "row", path: picked, action: "listen" },
           added
-            ? `${labelOf(picked)} added to ${current.name}`
-            : `${labelOf(oldPath)} replaced by ${labelOf(picked)}`,
+            ? tr("scenes.added", { name: labelOf(picked), scene: current.name })
+            : tr("scenes.replaced", {
+                old: labelOf(oldPath),
+                name: labelOf(picked),
+              }),
         );
         this.restoreFocus();
       },
@@ -577,7 +573,7 @@ export default class ScenePanel extends Component {
 
   private confirmQuestion(scene: Scene): string {
     const count = scene.paths.length;
-    return `Delete the scene “${scene.name}”? Its ${count} ${count === 1 ? "sound stays" : "sounds stay"} in your library. Its command only says the scene is gone until you restart Obsidian.`;
+    return trn("scenes.deleteQuestion", count, { name: scene.name });
   }
 
   private askDelete(): void {
@@ -623,7 +619,7 @@ export default class ScenePanel extends Component {
     this.deleting = true;
     this.plugin.removeSceneById(scene.id);
     this.deleting = false;
-    this.announce(`Scene “${scene.name}” deleted.`);
+    this.announce(tr("scenes.deleted", { name: scene.name }));
     this.restoreFocus();
   }
 
@@ -633,7 +629,7 @@ export default class ScenePanel extends Component {
     if (!els || !scene) return;
     const typed = els.name.value.trim();
     if (typed === "") {
-      this.showError("A scene needs a name.");
+      this.showError(tr("scenes.needsName"));
       els.name.value = scene.name;
       return;
     }
@@ -652,9 +648,7 @@ export default class ScenePanel extends Component {
     this.clearError();
     els.name.value = cleaned;
     this.plugin.renameSceneById(scene.id, cleaned);
-    this.announce(
-      `Scene renamed to ${cleaned}. Its Launch scene command shows the new name after the next start.`,
-    );
+    this.announce(tr("scenes.renamed", { name: cleaned }));
   }
   private restoreFocus(): void {
     const els = this.els;
@@ -758,10 +752,10 @@ export default class ScenePanel extends Component {
         state.status !== "idle" && state.path === path && isActive(state);
       const icon = button.querySelector<HTMLElement>(".bsb-pg-icon");
       if (icon) swapIcon(icon, active ? "square" : "play");
-      button.setAttr("title", active ? "Stop" : "Listen");
+      button.setAttr("title", active ? tr("common.stop") : tr("common.listen"));
       button.setAttr(
         "aria-label",
-        `${active ? "Stop" : "Listen to"} ${labelOf(path)}`,
+        `${active ? tr("common.stop") : tr("common.listenToShort")} ${labelOf(path)}`,
       );
     }
     const previous = this.lastListenStatus;
@@ -799,5 +793,7 @@ export default class ScenePanel extends Component {
 /** How a screen reader says a sound: the name, and the folder when it tells two sounds apart. */
 function labelOf(path: string): string {
   const folder = soundFolder(path);
-  return folder === "" ? soundName(path) : `${soundName(path)} in ${folder}`;
+  return folder === ""
+    ? soundName(path)
+    : tr("scenes.soundIn", { name: soundName(path), folder });
 }

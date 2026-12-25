@@ -3,6 +3,7 @@
  * exist), suggest the tags that fit what is typed, remove one. Pure functions: no DOM, no plugin.
  */
 
+import { tr, trn } from "../i18n";
 import { newTagId, type SoundTag } from "./soundTags";
 import { validateTagName } from "./usageSettings";
 
@@ -160,8 +161,8 @@ export function pickOnEnter(
 
 /** What the status line says about the list when it opens or changes. */
 export function describeSuggestions(count: number): string {
-  if (count === 0) return "No match";
-  return count === 1 ? "1 suggestion" : `${count} suggestions`;
+  if (count === 0) return tr("detail.noMatch");
+  return trn("detail.suggestions", count);
 }
 
 /** The two writes of the plugin that a tag change needs. */

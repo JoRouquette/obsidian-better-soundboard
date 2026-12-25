@@ -8,14 +8,12 @@ import {
   type UserBand,
 } from "../util/bands";
 import { TAG_TYPES, isTagType, type TagType } from "../util/soundTags";
-
-const NAME_REFUSED =
-  "That name is empty, already used, or reserved (Music, Ambience and Effect are the default bands).";
+import { tr } from "../i18n";
 
 const TYPE_LABELS: Record<TagType, string> = {
-  ambience: "Ambience",
-  music: "Music",
-  effect: "Effect",
+  get ambience() { return tr("type.ambience"); },
+  get music() { return tr("type.music"); },
+  get effect() { return tr("type.effect"); },
 };
 
 /**
@@ -39,7 +37,7 @@ export class BandsManagerModal extends Modal {
   }
 
   onOpen(): void {
-    this.setTitle("Bands");
+    this.setTitle(tr("bands.title"));
     this.render();
   }
 
@@ -59,26 +57,26 @@ export class BandsManagerModal extends Modal {
 
     contentEl.createEl("p", {
       cls: "setting-item-description",
-      text: "A band decides how its sounds behave (its type) and how loud they are (its volume). Every sound belongs to a default band (Music, Ambience or Effect) and can play with one of your bands instead. Deleting a band sends its sounds back to their default band.",
+      text: tr("bands.intro"),
     });
 
     for (const band of this.bands()) this.renderBand(band);
     if (this.bands().length === 0) {
       contentEl.createEl("p", {
         cls: "setting-item-description",
-        text: "No band of your own yet. Type a name below to add one.",
+        text: tr("bands.empty"),
       });
     }
 
-    const add = new Setting(contentEl).setName("New band");
+    const add = new Setting(contentEl).setName(tr("bands.new"));
     add.addText((text) => {
       text
-        .setPlaceholder("Name")
+        .setPlaceholder(tr("common.name"))
         .setValue(this.newName)
         .onChange((value) => {
           this.newName = value;
         });
-      text.inputEl.setAttr("aria-label", "Name of the new band");
+      text.inputEl.setAttr("aria-label", tr("bands.newName"));
       text.inputEl.addEventListener("keydown", (event) => {
         if (event.key === "Enter") this.addNewBand();
       });
@@ -92,11 +90,11 @@ export class BandsManagerModal extends Modal {
       dropdown.setValue(this.newType).onChange((value) => {
         if (isTagType(value)) this.newType = value;
       });
-      dropdown.selectEl.setAttr("aria-label", "Type of the new band");
+      dropdown.selectEl.setAttr("aria-label", tr("bands.newType"));
     });
     add.addButton((button) =>
       button
-        .setButtonText("Add")
+        .setButtonText(tr("common.add"))
         .setCta()
         .onClick(() => this.addNewBand()),
     );
@@ -106,7 +104,7 @@ export class BandsManagerModal extends Modal {
     const before = this.bands();
     const next = addBand(before, this.newName, this.newType);
     if (next.length === before.length) {
-      new Notice(NAME_REFUSED);
+      new Notice(tr("bands.nameRefused"));
       return;
     }
     this.plugin.setUserBands(next);
@@ -127,10 +125,10 @@ export class BandsManagerModal extends Modal {
           (candidate) => candidate.id === band.id,
         )?.name;
         if (renamed && renamed.name !== current) this.plugin.setUserBands(next);
-        else if (text.getValue().trim() !== current) new Notice(NAME_REFUSED);
+        else if (text.getValue().trim() !== current) new Notice(tr("bands.nameRefused"));
         text.setValue(renamed?.name ?? current ?? band.name);
       });
-      text.inputEl.setAttr("aria-label", `Name of the band ${band.name}`);
+      text.inputEl.setAttr("aria-label", tr("bands.nameOf", { name: band.name }));
     });
     setting.addDropdown((dropdown) => {
       for (const type of TAG_TYPES) dropdown.addOption(type, TYPE_LABELS[type]);
@@ -138,7 +136,7 @@ export class BandsManagerModal extends Modal {
         if (isTagType(value))
           this.plugin.setUserBands(setBandType(this.bands(), band.id, value));
       });
-      dropdown.selectEl.setAttr("aria-label", `Type of the band ${band.name}`);
+      dropdown.selectEl.setAttr("aria-label", tr("bands.typeOf", { name: band.name }));
     });
     setting.addSlider((slider) => {
       slider
@@ -147,13 +145,13 @@ export class BandsManagerModal extends Modal {
         .onChange((value) => {
           this.plugin.setBandVolumeFromSlider(band.id, value);
         });
-      slider.sliderEl.setAttr("aria-label", `Volume of ${band.name}`);
+      slider.sliderEl.setAttr("aria-label", tr("bands.volumeOf", { name: band.name }));
     });
     const armed = this.confirmDeleteId === band.id;
     setting.addExtraButton((button) => {
       const label = armed
-        ? `Click again to delete ${band.name}; its sounds go back to their default band`
-        : `Delete ${band.name}; its sounds go back to their default band`;
+        ? tr("bands.confirmDelete", { name: band.name })
+        : tr("bands.delete", { name: band.name });
       button.extraSettingsEl.setAttr("aria-label", label);
       return button
         .setIcon("trash")
@@ -171,7 +169,7 @@ export class BandsManagerModal extends Modal {
     });
     if (armed) {
       setting.settingEl.addClass("mod-warning");
-      setting.setDesc("Click the trash again to delete this band.");
+      setting.setDesc(tr("bands.confirmHint"));
     }
   }
 }

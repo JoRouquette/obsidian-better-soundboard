@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { clamp01 } from "./bands";
 
 /** The sliders of the page run from 0 to 100; the stored volume stays between 0 and 1, on a linear curve. */
@@ -31,7 +32,7 @@ export function percentToVolume(percent: number): number {
 /** What a slider says about its value: "Muted" at 0, "N %" otherwise. */
 export function volumeLabel(percent: number): string {
   const whole = clampPercent(percent);
-  return whole === VOLUME_MIN ? "Muted" : `${whole} %`;
+  return whole === VOLUME_MIN ? tr("volume.muted") : `${whole} %`;
 }
 
 const NUMBER_FIELD = /^([+-]?\d+(?:[.,]\d+)?)\s*%?$/;

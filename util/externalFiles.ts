@@ -1,4 +1,5 @@
 import { Platform, TFile } from "obsidian";
+import { tr } from "../i18n";
 
 export interface ExternalAudioFile {
   kind: "external";
@@ -62,7 +63,7 @@ function getNodeRequire(): NodeModuleLoader {
   ).require;
 
   if (typeof maybeRequire !== "function") {
-    throw new Error("Node.js APIs are unavailable in this Obsidian environment.");
+    throw new Error(tr("error.noNode"));
   }
 
   return maybeRequire as NodeModuleLoader;
@@ -102,7 +103,7 @@ export function resolveExternalChildPath(
     relative.startsWith("../") ||
     relative.startsWith("..\\")
   ) {
-    throw new Error("The playlist path must stay inside the sound library.");
+    throw new Error(tr("error.outsideLibrary"));
   }
 
   return result;
@@ -110,12 +111,12 @@ export function resolveExternalChildPath(
 
 export async function assertExternalDirectory(path: string): Promise<void> {
   if (!canUseExternalFiles()) {
-    throw new Error("External sound libraries are available on desktop only.");
+    throw new Error(tr("error.externalDesktop"));
   }
 
   const stat = await getFs().promises.stat(path);
   if (!stat.isDirectory()) {
-    throw new Error(`External sound-library path is not a folder: ${path}`);
+    throw new Error(tr("error.notFolder", { path }));
   }
 }
 

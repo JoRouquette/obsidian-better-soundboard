@@ -1,6 +1,7 @@
 import { App, FuzzySuggestModal } from "obsidian";
 import type BetterSoundboardPlugin from "../main";
 import type { LibraryFile } from "../util/externalFiles";
+import { tr } from "../i18n";
 
 export interface QuickPlayItem {
   file: LibraryFile;
@@ -20,7 +21,7 @@ export class QuickPlayModal extends FuzzySuggestModal<QuickPlayItem> {
     super(app);
     this.plugin = plugin;
     this.items = items;
-    this.setPlaceholder("Search sound to play…");
+    this.setPlaceholder(tr("quickPlay.placeholder"));
   }
 
   getItems(): QuickPlayItem[] {

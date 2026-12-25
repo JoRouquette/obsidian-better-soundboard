@@ -1,6 +1,7 @@
 import { setIcon } from "obsidian";
 import { treeFiles, type FolderNode, type TreeFile } from "../../util/libraryTree";
 import { isExpanded } from "../../util/folderExpansion";
+import { tr } from "../../i18n";
 
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_GUARD_MS = 800;
@@ -70,7 +71,7 @@ export class FolderList {
     summary.createSpan({ cls: "bsb-sb-folder-count", text: String(node.files.length) });
     const dice = summary.createEl("button", {
       cls: "bsb-sb-icon-btn bsb-sb-dice",
-      attr: { type: "button", "aria-label": `Play a random sound of ${node.name}` },
+      attr: { type: "button", "aria-label": tr("folder.random", { name: node.name }) },
     });
     setIcon(dice, "dices");
     dice.onclick = (event) => {
@@ -123,7 +124,7 @@ export class FolderList {
       const favorite = options.isFavorite(file.path);
       const star = row.createEl("button", {
         cls: favorite ? "bsb-sb-icon-btn bsb-sb-star is-active" : "bsb-sb-icon-btn bsb-sb-star",
-        attr: { type: "button", "aria-label": "Favorite", "aria-pressed": String(favorite) },
+        attr: { type: "button", "aria-label": tr("detail.favorite"), "aria-pressed": String(favorite) },
       });
       star.dataset.path = file.path;
       setIcon(star, "star");

@@ -42,6 +42,7 @@ const KNOWN_TOP_KEYS = new Set([
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 const ENUMS: Record<string, readonly string[]> = {
+  locale: ["system", "en", "fr"],
   soundLibraryLocation: ["vault", "external"],
   tileSizingMode: ["fixed-height", "aspect-ratio"],
   arrangementFirst: ["default", "sounds", "ambience", "playlists"],

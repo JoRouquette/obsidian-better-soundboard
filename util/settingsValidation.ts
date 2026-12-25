@@ -1,3 +1,5 @@
+import { tr } from "../i18n";
+
 /**
  * Rules of the free fields of the plugin settings: a fade in milliseconds, the list of audio
  * extensions, a folder of the vault, a folder outside the vault. One function per field, used by
@@ -50,18 +52,18 @@ export function validateFadeMs(raw: string): FieldCheck<number> {
   if (text === "") {
     return {
       ok: false,
-      message: "Type a number of milliseconds, for example 3000.",
+      message: tr("valid.fadeNumber"),
     };
   }
   if (!/^\d+$/.test(text)) {
     return {
       ok: false,
-      message: "Use digits only, for example 3000. No sign, no decimals.",
+      message: tr("valid.digits"),
     };
   }
   const value = Number(text);
   if (value > MAX_FADE_MS) {
-    return { ok: false, message: "At most 30 000 ms (30 seconds)." };
+    return { ok: false, message: tr("valid.fadeMax") };
   }
   return { ok: true, value };
 }
@@ -75,7 +77,7 @@ export function validateExtensions(raw: string): FieldCheck<string[]> {
     if (!/^[a-z0-9]{1,10}$/.test(extension)) {
       return {
         ok: false,
-        message: `“${part}” is not an extension. Use letters and digits, for example mp3.`,
+        message: tr("valid.badExtension", { part }),
       };
     }
     if (!out.includes(extension)) out.push(extension);
@@ -83,7 +85,7 @@ export function validateExtensions(raw: string): FieldCheck<string[]> {
   if (out.length === 0) {
     return {
       ok: false,
-      message: "Type at least one extension, for example mp3, ogg.",
+      message: tr("valid.oneExtension"),
     };
   }
   return { ok: true, value: out };
@@ -121,7 +123,7 @@ export function validateVaultFolder(
   if (text === "") {
     return allowEmpty
       ? { ok: true, value: "" }
-      : { ok: false, message: "Type a folder path, for example Soundbar." };
+      : { ok: false, message: tr("valid.folderPath") };
   }
   if (
     /^[A-Za-z]:/.test(text) ||
@@ -131,17 +133,17 @@ export function validateVaultFolder(
     return {
       ok: false,
       message:
-        "Use a path inside the vault, without a drive or a leading slash.",
+        tr("valid.insideVault"),
     };
   }
   const path = normalizeVaultPath(text);
   if (path.split("/").some((segment) => segment === "..")) {
-    return { ok: false, message: "A folder path cannot contain “..”." };
+    return { ok: false, message: tr("valid.dots") };
   }
   if (!exists(path)) {
     return {
       ok: false,
-      message: `There is no folder “${path}” in this vault.`,
+      message: tr("valid.noFolder", { path }),
     };
   }
   return { ok: true, value: path };
@@ -152,21 +154,21 @@ export function validateExternalPath(raw: string): FieldCheck<string> {
   const text = raw.trim();
   if (text === "") return { ok: true, value: "" };
   if ([...text].some((char) => char.charCodeAt(0) < 32)) {
-    return { ok: false, message: "This path contains a control character." };
+    return { ok: false, message: tr("valid.control") };
   }
   if (/^([A-Za-z]:[\\/]*|\/+)$/.test(text)) {
     return {
       ok: false,
-      message: "Choose a folder, not a whole drive or the root of the disk.",
+      message: tr("valid.wholeDrive"),
     };
   }
   if (text.split(/[\\/]+/).some((segment) => segment === "..")) {
-    return { ok: false, message: "A folder path cannot contain “..”." };
+    return { ok: false, message: tr("valid.dots") };
   }
   if (!/^([A-Za-z]:[\\/]|\\\\|\/)/.test(text)) {
     return {
       ok: false,
-      message: "Use an absolute path, for example D:\\TTRPG Audio.",
+      message: tr("valid.absolute"),
     };
   }
   return { ok: true, value: text };

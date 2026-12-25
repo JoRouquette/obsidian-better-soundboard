@@ -1,3 +1,5 @@
+import { tr } from "../i18n";
+
 export const JSON_PLAYLIST_FORMAT = "bsb-playlist";
 export const JSON_PLAYLIST_VERSION = 1;
 export const JSON_PLAYLIST_SUFFIX = ".playlist.json";
@@ -33,7 +35,7 @@ export function toJsonPlaylistFileName(name: string): string {
     .replace(/[. ]+$/g, "");
 
   if (!safeName) {
-    throw new Error("A playlist name is required.");
+    throw new Error(tr("json.nameRequired"));
   }
 
   return `${safeName}${JSON_PLAYLIST_SUFFIX}`;
@@ -47,11 +49,11 @@ export function normalizeJsonPlaylistTrackPath(path: string): string {
   const normalized = path.trim().replace(/\\/g, "/").replace(/^\/+/, "");
 
   if (!normalized) {
-    throw new Error("Playlist tracks must not use an empty path.");
+    throw new Error(tr("json.emptyPath"));
   }
 
   if (normalized.split("/").includes("..")) {
-    throw new Error(`Playlist track path must not contain "..": ${path}`);
+    throw new Error(tr("json.trackDots", { path }));
   }
 
   return normalized;
@@ -61,11 +63,11 @@ export function normalizeJsonPlaylistCoverPath(path: string): string {
   const normalized = path.trim().replace(/\\/g, "/").replace(/^\/+/, "");
 
   if (!normalized) {
-    throw new Error("Playlist cover path must not be empty.");
+    throw new Error(tr("json.emptyCover"));
   }
 
   if (normalized.split("/").includes("..")) {
-    throw new Error(`Playlist cover path must not contain "..": ${path}`);
+    throw new Error(tr("json.coverDots", { path }));
   }
 
   return normalized;
@@ -80,39 +82,39 @@ export function parseJsonPlaylistDocument(
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error(`Invalid JSON in ${sourceLabel}.`);
+    throw new Error(tr("json.invalid", { source: sourceLabel }));
   }
 
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new Error(`${sourceLabel} must contain a JSON object.`);
+    throw new Error(tr("json.notObject", { source: sourceLabel }));
   }
 
   const value = raw as Record<string, unknown>;
 
   if (value.format !== JSON_PLAYLIST_FORMAT) {
     throw new Error(
-      `${sourceLabel} does not use the "${JSON_PLAYLIST_FORMAT}" format.`,
+      tr("json.wrongFormat", { source: sourceLabel, format: JSON_PLAYLIST_FORMAT }),
     );
   }
 
   if (value.version !== JSON_PLAYLIST_VERSION) {
     throw new Error(
-      `${sourceLabel} uses unsupported playlist version "${String(value.version)}".`,
+      tr("json.wrongVersion", { source: sourceLabel, version: String(value.version) }),
     );
   }
 
   if (typeof value.name !== "string" || !value.name.trim()) {
-    throw new Error(`${sourceLabel} needs a non-empty "name".`);
+    throw new Error(tr("json.needsName", { source: sourceLabel }));
   }
 
   if (!Array.isArray(value.tracks)) {
-    throw new Error(`${sourceLabel} needs a "tracks" array.`);
+    throw new Error(tr("json.needsTracks", { source: sourceLabel }));
   }
 
   const tracks = value.tracks.map((track, index) => {
     if (typeof track !== "string") {
       throw new Error(
-        `${sourceLabel}: track ${index + 1} must be a string path.`,
+        tr("json.trackString", { source: sourceLabel, index: index + 1 }),
       );
     }
 
@@ -122,7 +124,7 @@ export function parseJsonPlaylistDocument(
   let cover: string | undefined;
   if (value.cover != null) {
     if (typeof value.cover !== "string") {
-      throw new Error(`${sourceLabel}: "cover" must be a string path.`);
+      throw new Error(tr("json.coverString", { source: sourceLabel }));
     }
 
     cover = normalizeJsonPlaylistCoverPath(value.cover);
@@ -145,7 +147,7 @@ export function createJsonPlaylistDocument(
   const trimmedName = name.trim();
 
   if (!trimmedName) {
-    throw new Error("A playlist name is required.");
+    throw new Error(tr("json.nameRequired"));
   }
 
   const cover = coverPath?.trim()

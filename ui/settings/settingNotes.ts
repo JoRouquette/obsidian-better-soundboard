@@ -1,4 +1,5 @@
 import type { CheckedKey } from "../../util/settingsValidation";
+import { tr } from "../../i18n";
 
 /** What a field says about itself: one place, read by both renderings of the settings and by the help. */
 export interface FieldNote {
@@ -13,57 +14,57 @@ export interface FieldNote {
 
 export const FIELD_NOTES: Record<CheckedKey, FieldNote> = {
   externalSoundFolderPath: {
-    name: "External sound folder",
-    desc: "Absolute desktop path to the shared audio library. The library reloads when you leave the field; use the reload audio list command after changing files outside Obsidian.",
+    get name() { return tr("note.externalFolder.name"); },
+    get desc() { return tr("note.externalFolder.desc"); },
     example: "D:\\TTRPG Audio",
-    rule: "An absolute path: a drive letter, a network share or a path from the root. The folder must be readable.",
+    get rule() { return tr("note.externalFolder.rule"); },
   },
   rootFolder: {
-    name: "Root folder",
-    desc: "Only subfolders under this folder are listed as options.",
+    get name() { return tr("note.rootFolder.name"); },
+    get desc() { return tr("note.rootFolder.desc"); },
     example: "Soundbar",
-    rule: "A folder that exists in this vault. Empty is allowed: the old list of folders takes over.",
+    get rule() { return tr("note.rootFolder.rule"); },
   },
   folders: {
-    name: "Folders (legacy, comma separated)",
-    desc: "Used only when the root folder is empty.",
+    get name() { return tr("note.folders.name"); },
+    get desc() { return tr("note.folders.desc"); },
     example: "TTRPG Sounds, Ambience",
-    rule: "Folder names separated by commas. Empty is allowed.",
+    get rule() { return tr("note.folders.rule"); },
   },
   extensions: {
-    name: "Allowed extensions",
-    desc: "The kinds of audio files the library lists.",
+    get name() { return tr("note.extensions.name"); },
+    get desc() { return tr("note.extensions.desc"); },
     example: "mp3, ogg, wav, m4a, flac",
-    rule: "Letters and digits, without a dot, in lower case. At least one. Separate them with commas or spaces.",
+    get rule() { return tr("note.extensions.rule"); },
   },
   defaultFadeInMs: {
-    name: "Fade in (ms)",
-    desc: "How long a sound takes to reach its volume when it starts.",
+    get name() { return tr("note.fadeIn.name"); },
+    get desc() { return tr("note.fadeIn.desc"); },
     example: "3000",
-    rule: "A whole number of milliseconds from 0 to 30 000. 0 means no fade.",
+    get rule() { return tr("note.fade.rule"); },
   },
   defaultFadeOutMs: {
-    name: "Fade out (ms)",
-    desc: "How long a sound takes to fade when you stop it.",
+    get name() { return tr("note.fadeOut.name"); },
+    get desc() { return tr("note.fadeOut.desc"); },
     example: "3000",
-    rule: "A whole number of milliseconds from 0 to 30 000. 0 means no fade.",
+    get rule() { return tr("note.fade.rule"); },
   },
   stopAllFadeOutMs: {
-    name: "Stop all fade out (ms)",
-    desc: "Fade out of the Stop all button, kept short so that it cuts the sounds quickly.",
+    get name() { return tr("note.stopAll.name"); },
+    get desc() { return tr("note.stopAll.desc"); },
     example: "400",
-    rule: "A whole number of milliseconds from 0 to 30 000. 0 means no fade.",
+    get rule() { return tr("note.fade.rule"); },
   },
   thumbnailFolderPath: {
-    name: "Thumbnail folder path",
-    desc: "Vault path to the folder containing thumbnails. When enabled, thumbnails are looked up only in this folder (by matching base filename).",
+    get name() { return tr("note.thumbPath.name"); },
+    get desc() { return tr("note.thumbPath.desc"); },
     example: "Soundbar/_thumbnails",
-    rule: "A folder that exists in this vault. Checked only while the shared thumbnail folder is on.",
+    get rule() { return tr("note.thumbPath.rule"); },
   },
 };
 
 /** The text under a field: its sentence and its example. */
 export function fieldDescription(key: CheckedKey): string {
   const note = FIELD_NOTES[key];
-  return `${note.desc} Example: ${note.example}.`;
+  return tr("note.descWithExample", { desc: note.desc, example: note.example });
 }

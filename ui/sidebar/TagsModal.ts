@@ -1,8 +1,8 @@
 import { Modal, Setting, type App } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
 import { isFavorite } from "../../util/collections";
-import { DEFAULT_BAND_NAMES } from "../../util/bands";
 import { TAG_TYPES, isTagType, toggleTagId } from "../../util/soundTags";
+import { bandName, tr } from "../../i18n";
 
 const NO_OVERWRITE = "";
 
@@ -19,7 +19,7 @@ export class TagsModal extends Modal {
   }
 
   onOpen(): void {
-    this.setTitle(`${this.soundName}: band and tags`);
+    this.setTitle(tr("tagsModal.title", { name: this.soundName }));
     this.render();
   }
 
@@ -32,7 +32,7 @@ export class TagsModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
 
-    new Setting(contentEl).setName("Favorite").addToggle((toggle) =>
+    new Setting(contentEl).setName(tr("detail.favorite")).addToggle((toggle) =>
       toggle
         .setValue(isFavorite(this.plugin.getCollections().favorites, this.path))
         .onChange((value) => {
@@ -54,25 +54,25 @@ export class TagsModal extends Modal {
     const { contentEl } = this;
     contentEl.createEl("p", {
       cls: "setting-item-description",
-      text: "The band sets the loop, the ambience replacement and the volume of the sound.",
+      text: tr("tagsModal.bandHint"),
     });
     const current = this.plugin.getBandsForPath(this.path);
     const userBands = this.plugin.getUserBands();
     const active = this.plugin.getActiveBandForPath(this.path);
     const activeName =
       userBands.find((band) => band.id === active.id)?.name ??
-      (isTagType(active.id) ? DEFAULT_BAND_NAMES[active.id] : active.id);
+      (isTagType(active.id) ? bandName(active.id) : active.id);
     contentEl.createEl("p", {
       cls: "setting-item-description",
-      text: `Active band: ${activeName}.`,
+      text: tr("tagsModal.active", { name: activeName }),
     });
 
     new Setting(contentEl)
-      .setName("Default band")
-      .setDesc("A sound with no band of its own plays as an effect.")
+      .setName(tr("band.default"))
+      .setDesc(tr("tagsModal.defaultHint"))
       .addDropdown((dropdown) => {
         for (const type of TAG_TYPES)
-          dropdown.addOption(type, DEFAULT_BAND_NAMES[type]);
+          dropdown.addOption(type, bandName(type));
         dropdown.setValue(current.band ?? "effect").onChange((value) => {
           if (!isTagType(value)) return;
           const now = this.plugin.getBandsForPath(this.path);
@@ -84,19 +84,19 @@ export class TagsModal extends Modal {
     if (userBands.length === 0) {
       contentEl.createEl("p", {
         cls: "setting-item-description",
-        text: "Add your own bands in the plugin settings, with Manage bands.",
+        text: tr("tagsModal.addBands"),
       });
       return;
     }
     new Setting(contentEl)
-      .setName("Overwrite band")
+      .setName(tr("band.overwrite"))
       .setDesc(
-        "Plays with this band instead of the default one, including its volume.",
+        tr("tagsModal.overwriteHint"),
       )
       .addDropdown((dropdown) => {
-        dropdown.addOption(NO_OVERWRITE, "None");
+        dropdown.addOption(NO_OVERWRITE, tr("common.none"));
         for (const band of userBands)
-          dropdown.addOption(band.id, `${band.name} (${band.type})`);
+          dropdown.addOption(band.id, `${band.name} (${tr(`bandType.${band.type}`)})`);
         dropdown
           .setValue(current.overwrite ?? NO_OVERWRITE)
           .onChange((value) => {
@@ -116,7 +116,7 @@ export class TagsModal extends Modal {
     const tags = this.plugin.getSoundTags();
     if (tags.length === 0) {
       contentEl.createEl("p", {
-        text: "No tag yet. Create tags in the plugin settings, in the Tags section.",
+        text: tr("tagsModal.noTag"),
       });
       return;
     }

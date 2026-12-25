@@ -1,5 +1,6 @@
 import { isActive, type PlaybackState } from "./isolatedPlayback";
 import { countNoteLinks, rewriteNoteLinks } from "./noteLinks";
+import { tr } from "../i18n";
 
 /**
  * Rules for renaming a sound file from the page. Pure: no DOM, no Obsidian,
@@ -61,8 +62,6 @@ function hasInvisibleCharacter(text: string): boolean {
 }
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
-export const FORBIDDEN_MESSAGE =
-  'These characters are not allowed: / \\ : * ? " < > |';
 
 function refuse(reason: NameRefusal, message: string): NameVerdict {
   return { kind: "refused", reason, message };
@@ -88,7 +87,7 @@ export function validateSoundName(
   ctx: NameContext,
 ): NameVerdict {
   const typed = input.normalize("NFC").trim();
-  if (typed === "") return refuse("empty", "The name is empty.");
+  if (typed === "") return refuse("empty", tr("rename.empty"));
 
   const extension = extensionOf(ctx.currentName);
   const currentStem = stemOf(ctx.currentName).normalize("NFC");
@@ -97,25 +96,25 @@ export function validateSoundName(
   if (hasInvisibleCharacter(typed)) {
     return refuse(
       "invisible-characters",
-      "The name contains an invisible character, a tab or a no-break space.",
+      tr("rename.invisible"),
     );
   }
   if (typed.startsWith(".")) {
     return refuse(
       "leading-dot",
-      "A name cannot start with a dot (hidden file).",
+      tr("rename.dotStart"),
     );
   }
   if (FORBIDDEN.test(typed))
-    return refuse("forbidden-characters", FORBIDDEN_MESSAGE);
+    return refuse("forbidden-characters", tr("rename.forbidden"));
   if (LINK_BREAKERS.test(typed)) {
     return refuse(
       "link-characters",
-      "The characters # ^ [ ] break Obsidian links.",
+      tr("rename.obsidianChars"),
     );
   }
   if (typed.endsWith(".")) {
-    return refuse("trailing-dot", "A name cannot end with a dot.");
+    return refuse("trailing-dot", tr("rename.dotEnd"));
   }
 
   const typedExtension = extensionOf(typed).toLowerCase();
@@ -123,18 +122,18 @@ export function validateSoundName(
     ext.replace(/^\./, "").toLowerCase(),
   );
   if (typed.includes(".") && known.includes(typedExtension)) {
-    return refuse("audio-extension", "The extension cannot be changed here.");
+    return refuse("audio-extension", tr("rename.extension"));
   }
 
   if (RESERVED.test(typed.split(".")[0].trim())) {
-    return refuse("reserved-name", "This name is reserved by Windows.");
+    return refuse("reserved-name", tr("rename.reserved"));
   }
 
   const newName = extension === "" ? typed : `${typed}.${extension}`;
   if (newName.length > MAX_NAME_LENGTH) {
     return refuse(
       "too-long",
-      `The full name is longer than ${MAX_NAME_LENGTH} characters.`,
+      tr("rename.nameTooLong", { max: MAX_NAME_LENGTH }),
     );
   }
 
@@ -143,7 +142,7 @@ export function validateSoundName(
   if (newPath.length > MAX_PATH_LENGTH) {
     return refuse(
       "path-too-long",
-      `The full path would be longer than ${MAX_PATH_LENGTH} characters.`,
+      tr("rename.pathTooLong", { max: MAX_PATH_LENGTH }),
     );
   }
 
@@ -153,7 +152,7 @@ export function validateSoundName(
       name.normalize("NFC") !== ctx.currentName.normalize("NFC") &&
       name.normalize("NFC").toLowerCase() === wanted,
   );
-  if (taken) return refuse("duplicate", "A file already has this name.");
+  if (taken) return refuse("duplicate", tr("rename.taken"));
 
   return { kind: "ok", newName, newPath };
 }
@@ -209,7 +208,9 @@ export type RenameOutcome =
       persistFailed: boolean;
     };
 
-export const BUSY_MESSAGE = "Stop this sound first.";
+export function busyMessage(): string {
+  return tr("rename.busy");
+}
 
 function describe(error: unknown): string {
   return error instanceof Error && error.message !== ""

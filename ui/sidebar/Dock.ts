@@ -1,6 +1,7 @@
 import { setIcon } from "obsidian";
 import { SliderRegistry } from "../../util/sliderRegistry";
 import { loopAppliesNow, toggleAction, type DockEntry } from "../../util/dockState";
+import { tr } from "../../i18n";
 
 export interface DockHandlers {
   onToggle(path: string): void;
@@ -38,18 +39,18 @@ export class Dock {
     if (entries.length === 0) return;
 
     const header = this.host.createDiv({ cls: "bsb-sb-dock-header" });
-    header.createSpan({ cls: "bsb-sb-label", text: "Playing" });
+    header.createSpan({ cls: "bsb-sb-label", text: tr("dock.playing") });
     const actions = header.createDiv({ cls: "bsb-sb-dock-actions" });
     const scene = actions.createEl("button", {
       cls: "bsb-sb-btn bsb-sb-dock-scene",
-      text: "Save as scene",
-      attr: { type: "button", "aria-label": "Save the dock as a scene" },
+      text: tr("dock.saveAsScene"),
+      attr: { type: "button", "aria-label": tr("dock.saveDock") },
     });
     scene.onclick = () => this.handlers.onSaveScene();
     const clear = actions.createEl("button", {
       cls: "bsb-sb-btn bsb-sb-dock-clear",
-      text: "Clear",
-      attr: { type: "button", "aria-label": "Clear the dock" },
+      text: tr("dock.clearButton"),
+      attr: { type: "button", "aria-label": tr("dock.clear") },
     });
     clear.disabled = this.locked;
     clear.onclick = () => this.handlers.onClear();
@@ -91,13 +92,13 @@ export class Dock {
       title.createSpan({
         cls: "bsb-sb-dock-count",
         text: `×${entry.instances}`,
-        attr: { title: `Plays ${entry.instances} times at once` },
+        attr: { title: tr("dock.instances", { count: entry.instances }) },
       });
     }
 
     const remaining = title.createSpan({
       cls: "bsb-sb-dock-remaining",
-      attr: { title: "Time left" },
+      attr: { title: tr("dock.timeLeft") },
     });
     remaining.dataset.path = entry.path;
 
@@ -108,7 +109,7 @@ export class Dock {
       cls: "bsb-sb-icon-btn",
       attr: {
         type: "button",
-        "aria-label": action === "pause" ? "Pause" : action === "resume" ? "Resume" : "Play again",
+        "aria-label": action === "pause" ? tr("common.pause") : action === "resume" ? tr("common.resume") : tr("dock.playAgain"),
       },
     });
     setIcon(play, action === "pause" ? "pause" : "play");
@@ -119,8 +120,8 @@ export class Dock {
       attr: {
         type: "button",
         "aria-label": loopAppliesNow(entry)
-          ? "Loop"
-          : "Loop, applies when the sound plays again",
+          ? tr("dock.loop")
+          : tr("dock.loopNext"),
         "aria-pressed": String(entry.loop),
       },
     });
@@ -132,7 +133,7 @@ export class Dock {
     volume.max = "1";
     volume.step = "0.01";
     volume.value = String(entry.volume);
-    volume.setAttr("aria-label", "Volume");
+    volume.setAttr("aria-label", tr("dock.volume"));
     this.sliders.register(entry.path, volume);
     const release = () => {
       this.adjusting = false;
@@ -148,7 +149,7 @@ export class Dock {
 
     const close = controls.createEl("button", {
       cls: "bsb-sb-icon-btn",
-      attr: { type: "button", "aria-label": "Close" },
+      attr: { type: "button", "aria-label": tr("common.close") },
     });
     setIcon(close, "x");
     close.disabled = this.locked;

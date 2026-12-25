@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setLocale } from "../i18n";
 import {
   addTagAndAssign,
   applyTagResult,
@@ -16,6 +17,9 @@ import {
   type AddTagSuccess,
 } from "../util/tagField";
 import { MAX_NAME_LENGTH, type SoundTag } from "../util/soundTags";
+
+beforeEach(() => setLocale("en"));
+afterEach(() => setLocale("en"));
 
 const TAGS: SoundTag[] = [
   { id: "tag-1", name: "Rain" },
@@ -477,6 +481,13 @@ describe("pickOnEnter", () => {
 describe("describeSuggestions", () => {
   it("says no match, one suggestion, or the count", () => {
     expect(describeSuggestions(0)).toBe("No match");
+    expect(describeSuggestions(1)).toBe("1 suggestion");
+    expect(describeSuggestions(3)).toBe("3 suggestions");
+  });
+
+  it("speaks French: no match, then a suggestion count that agrees", () => {
+    setLocale("fr");
+    expect(describeSuggestions(0)).toBe("Aucune correspondance");
     expect(describeSuggestions(1)).toBe("1 suggestion");
     expect(describeSuggestions(3)).toBe("3 suggestions");
   });

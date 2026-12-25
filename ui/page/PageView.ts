@@ -12,13 +12,14 @@ import {
   tabForKey,
   type PageTab,
 } from "../../util/pageTabs";
+import { tr } from "../../i18n";
 
 export const VIEW_TYPE_BSB_PAGE = "bsb-page-view";
 
 const TAB_LABELS: Record<PageTab, string> = {
-  library: "Library",
-  scene: "Scene",
-  settings: "Usage settings",
+  get library() { return tr("settings.library"); },
+  get scene() { return tr("page.scene"); },
+  get settings() { return tr("page.usage"); },
 };
 
 const TAB_ICONS: Record<PageTab, string> = {
@@ -57,7 +58,7 @@ export default class PageView extends ItemView {
   }
 
   getDisplayText(): string {
-    return "Soundboard setup";
+    return tr("page.title");
   }
 
   getIcon(): string {
@@ -128,14 +129,14 @@ export default class PageView extends ItemView {
     if (!Platform.isDesktop) {
       contentEl.createEl("p", {
         cls: "bsb-pg-mobile",
-        text: "The setup page is for the desktop app. Use the sidebar on this device.",
+        text: tr("page.desktopOnly"),
       });
       return;
     }
 
     const tabList = contentEl.createDiv({
       cls: "bsb-pg-tabs",
-      attr: { role: "tablist", "aria-label": "Sections of the setup page" },
+      attr: { role: "tablist", "aria-label": tr("page.sections") },
     });
     for (const tab of PAGE_TABS) {
       const button = tabList.createEl("button", {

@@ -13,6 +13,7 @@ import {
   normalizeJsonPlaylistTrackPath,
   parseJsonPlaylistDocument,
 } from "./jsonPlaylists";
+import { tr } from "../i18n";
 
 export const IMG_EXTS = ["png", "jpg", "jpeg", "webp", "gif"];
 const AMBIENCE_FOLDER_NAME = "ambience";
@@ -419,7 +420,7 @@ async function buildLibraryFromExternalRoot(
   includeRootFiles: boolean,
 ): Promise<LibraryModel> {
   if (!externalRootFolder.trim()) {
-    throw new Error("No external sound folder has been configured.");
+    throw new Error(tr("error.noExternal"));
   }
 
   const root = resolveExternalPath(externalRootFolder);

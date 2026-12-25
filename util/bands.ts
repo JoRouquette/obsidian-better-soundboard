@@ -13,6 +13,7 @@ import {
   isTagType,
   type TagType,
 } from "./soundTags";
+import { reservedBandType } from "../i18n";
 
 /** Volume of each default band, 0 to 1. */
 export type BandVolumes = Record<TagType, number>;
@@ -135,7 +136,7 @@ export function addBand(
   type: TagType = UNTAGGED_TYPE,
 ): UserBand[] {
   const clean = cleanName(name);
-  if (!clean || nameTaken(bands, clean)) return [...bands];
+  if (!clean || reservedBandType(clean) || nameTaken(bands, clean)) return [...bands];
   return [...bands, { id: newBandId(bands), name: clean, type, volume: 1 }];
 }
 
@@ -145,7 +146,10 @@ export function renameBand(
   name: string,
 ): UserBand[] {
   const clean = cleanName(name);
-  if (!clean || nameTaken(bands, clean, id)) return [...bands];
+  const own = bands.find((band) => band.id === id);
+  const keeps = own?.name.toLowerCase() === clean.toLowerCase();
+  if (!clean || (!keeps && (reservedBandType(clean) || nameTaken(bands, clean, id))))
+    return [...bands];
   return bands.map((band) =>
     band.id === id ? { ...band, name: clean } : band,
   );

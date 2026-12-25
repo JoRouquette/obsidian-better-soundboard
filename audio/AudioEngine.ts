@@ -5,6 +5,7 @@ import {
   LibraryFile,
   readLibraryFileBinary,
 } from "../util/externalFiles";
+import { tr } from "../i18n";
 
 export interface PlayOptions {
   volume?: number;
@@ -219,7 +220,7 @@ export class AudioEngine {
       const Ctx = (window.AudioContext ?? w.webkitAudioContext) as
         | typeof AudioContext
         | undefined;
-      if (!Ctx) throw new Error("Web Audio API not available");
+      if (!Ctx) throw new Error(tr("error.noWebAudio"));
       this.ctx = new Ctx();
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.masterVolume;

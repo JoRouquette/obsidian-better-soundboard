@@ -7,8 +7,8 @@ import {
   type TreeFile,
 } from "../util/libraryTree";
 import { cleanSoundTagIds } from "../util/soundTags";
-import { DEFAULT_BAND_NAMES } from "../util/bands";
 import { TagsModal } from "./sidebar/TagsModal";
+import { bandName, tr, trn } from "../i18n";
 
 const MAX_ROWS = 100;
 
@@ -25,12 +25,12 @@ export class SoundTaggingModal extends Modal {
   }
 
   onOpen(): void {
-    this.setTitle("Tag the sounds");
+    this.setTitle(tr("settings.tagSounds"));
     const { contentEl } = this;
     contentEl.empty();
 
-    new Setting(contentEl).setName("Search").addSearch((search) =>
-      search.setPlaceholder("Sound or folder").onChange((value) => {
+    new Setting(contentEl).setName(tr("common.search")).addSearch((search) =>
+      search.setPlaceholder(tr("tagging.searchPlaceholder")).onChange((value) => {
         this.query = value;
         this.renderList();
       }),
@@ -53,7 +53,7 @@ export class SoundTaggingModal extends Modal {
     if (files.length === 0) {
       host.createEl("p", {
         cls: "setting-item-description",
-        text: "No matching sound.",
+        text: tr("tagging.noMatch"),
       });
       return;
     }
@@ -61,7 +61,7 @@ export class SoundTaggingModal extends Modal {
     if (files.length > MAX_ROWS) {
       host.createEl("p", {
         cls: "setting-item-description",
-        text: `${files.length - MAX_ROWS} more sounds: refine the search.`,
+        text: trn("tagging.more", files.length - MAX_ROWS),
       });
     }
   }
@@ -73,19 +73,19 @@ export class SoundTaggingModal extends Modal {
       (id) => tags.find((tag) => tag.id === id)?.name ?? id,
     );
     const band = this.plugin.getActiveBandForPath(file.path);
-    const bandName =
+    const activeName =
       this.plugin.getUserBands().find((candidate) => candidate.id === band.id)
-        ?.name ?? DEFAULT_BAND_NAMES[band.type];
+        ?.name ?? bandName(band.type);
     const display = file.name.replace(/\.[^./]+$/, "");
     new Setting(host)
       .setName(display)
       .setDesc(
         names.length > 0
-          ? `${bandName} band. Tags: ${names.join(", ")}`
-          : `${bandName} band. No tag`,
+          ? tr("tagging.bandWithTags", { band: activeName, tags: names.join(", ") })
+          : tr("tagging.bandNoTag", { band: activeName }),
       )
       .addButton((button) =>
-        button.setButtonText("Tags").onClick(() => {
+        button.setButtonText(tr("settings.tags")).onClick(() => {
           new TagsModal(this.app, this.plugin, file.path, display, () =>
             this.renderList(),
           ).open();

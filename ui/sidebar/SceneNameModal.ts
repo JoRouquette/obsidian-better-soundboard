@@ -1,5 +1,6 @@
 import { Modal, Setting, type App } from "obsidian";
 import { MAX_SCENE_NAME } from "../../util/collections";
+import { tr } from "../../i18n";
 
 export interface SceneNameOptions {
   title: string;
@@ -26,7 +27,7 @@ export class SceneNameModal extends Modal {
     this.setTitle(this.options.title);
     const { contentEl } = this;
 
-    new Setting(contentEl).setName("Name").addText((text) => {
+    new Setting(contentEl).setName(tr("common.name")).addText((text) => {
       text.setValue(this.name).onChange((value) => {
         this.name = value;
       });
@@ -48,10 +49,10 @@ export class SceneNameModal extends Modal {
     if (onDelete) {
       let armed = false;
       actions.addButton((button) =>
-        button.setButtonText("Delete scene").onClick(() => {
+        button.setButtonText(tr("scenes.delete")).onClick(() => {
           if (!armed) {
             armed = true;
-            button.setButtonText("Click again to delete");
+            button.setButtonText(tr("common.clickAgainDelete"));
             button.buttonEl.addClass("mod-warning");
             return;
           }

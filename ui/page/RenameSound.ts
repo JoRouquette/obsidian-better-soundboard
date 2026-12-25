@@ -2,12 +2,13 @@ import { Component } from "obsidian";
 import type BetterSoundboardPlugin from "../../main";
 import type { TreeFile } from "../../util/libraryTree";
 import {
-  BUSY_MESSAGE,
+  busyMessage,
   validateSoundName,
   type NameContext,
   type NoteHit,
 } from "../../util/renameSound";
 import type IsolatedPlayer from "./IsolatedPlayer";
+import { tr, trn } from "../../i18n";
 
 let nextRename = 0;
 
@@ -19,10 +20,6 @@ export interface RenameHooks {
 }
 
 type Step = "closed" | "editing" | "working" | "confirm" | "done";
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
 
 /**
  * The rename panel of the page. It asks for the new name, checks it with the
@@ -82,7 +79,7 @@ export default class RenameSound extends Component {
     const form = root.createEl("form", { cls: "bsb-pg-rename-form" });
     this.form = form;
     const field = form.createEl("label", { cls: "bsb-pg-lib-field" });
-    field.createSpan({ text: "New name" });
+    field.createSpan({ text: tr("rename.newName") });
     const row = field.createDiv({ cls: "bsb-pg-rename-row" });
     this.input = row.createEl("input", {
       type: "text",
@@ -98,11 +95,11 @@ export default class RenameSound extends Component {
     });
     const buttons = form.createDiv({ cls: "bsb-pg-rename-buttons" });
     this.submit = buttons.createEl("button", {
-      text: "Rename",
+      text: tr("common.rename"),
       attr: { type: "submit" },
     });
     this.cancel = buttons.createEl("button", {
-      text: "Cancel",
+      text: tr("common.cancel"),
       attr: { type: "button" },
     });
 
@@ -127,14 +124,14 @@ export default class RenameSound extends Component {
       attr: { type: "button" },
     });
     this.keep = confirmButtons.createEl("button", {
-      text: "Keep notes as they are",
+      text: tr("rename.keepNotes"),
       attr: { type: "button" },
     });
     this.update.setAttr("aria-describedby", `${this.id}-confirm`);
     this.keep.setAttr("aria-describedby", `${this.id}-confirm`);
     this.dismiss = root.createEl("button", {
       cls: "bsb-pg-rename-dismiss",
-      text: "Dismiss",
+      text: tr("common.dismiss"),
       attr: { type: "button" },
     });
 
@@ -169,8 +166,8 @@ export default class RenameSound extends Component {
     if (blocker !== null || !context) {
       this.file = file;
       this.currentPath = file.path;
-      this.lines = [blocker ?? "This sound cannot be renamed here."];
-      this.heading?.setText(`Rename ${file.name}`);
+      this.lines = [blocker ?? tr("rename.cannot")];
+      this.heading?.setText(tr("rename.label", { name: file.name }));
       this.show("done");
       return;
     }
@@ -179,7 +176,7 @@ export default class RenameSound extends Component {
     this.currentPath = file.path;
     this.hits = [];
     this.lines = [];
-    this.heading?.setText(`Rename ${file.name}`);
+    this.heading?.setText(tr("rename.label", { name: file.name }));
     const dot = file.name.lastIndexOf(".");
     this.extension?.setText(dot >= 0 ? file.name.slice(dot) : "");
     if (this.input) {
@@ -260,7 +257,7 @@ export default class RenameSound extends Component {
     }
     this.setError("");
     this.show("working");
-    this.setStatus(["Renaming\u2026"]);
+    this.setStatus([tr("rename.renaming")]);
     const oldPath = file.path;
     let outcome: Awaited<ReturnType<typeof this.plugin.renameSoundFile>>;
     try {
@@ -281,22 +278,22 @@ export default class RenameSound extends Component {
       this.setStatus([]);
       this.setError(
         outcome.status === "busy"
-          ? BUSY_MESSAGE
-          : `Could not rename: ${outcome.message}`,
+          ? busyMessage()
+          : tr("rename.failed", { message: outcome.message }),
       );
       input.focus();
       return;
     }
     this.currentPath = outcome.newPath;
-    this.lines = [`Renamed to ${verdict.newName}.`];
+    this.lines = [tr("rename.done", { name: verdict.newName })];
     if (outcome.persistFailed) {
       this.lines.push(
-        "The sound was renamed, but its settings could not be saved. They are saved again with the next change.",
+        tr("rename.settingsNotSaved"),
       );
     }
     if (outcome.playlists.length > 0) {
       this.lines.push(
-        `These JSON playlists still name the old file and must be edited by hand: ${outcome.playlists.join(", ")}.`,
+        tr("rename.playlistsToEdit", { list: outcome.playlists.join(", ") }),
       );
     }
     this.hooks.renamed(oldPath, outcome.newPath);
@@ -304,31 +301,31 @@ export default class RenameSound extends Component {
   }
 
   private async searchNotes(oldPath: string): Promise<void> {
-    this.setStatus(["Searching notes\u2026"]);
+    this.setStatus([tr("rename.searching")]);
     try {
       const found = await this.plugin.findNotesLinkingSound(oldPath);
       if (!this.alive) return;
       this.hits = found.hits;
       if (found.unreadable > 0) {
         this.lines.push(
-          `${plural(found.unreadable, "note", "notes")} could not be read, their buttons were not checked.`,
+          trn("rename.unreadable", found.unreadable, { notes: trn("count.note", found.unreadable) }),
         );
       }
     } catch {
       if (!this.alive) return;
       this.hits = [];
-      this.lines.push("The notes could not be searched.");
+      this.lines.push(tr("rename.searchFailed"));
     }
     if (this.hits.length === 0) {
       this.finish();
       return;
     }
     const buttons = this.hits.reduce((sum, hit) => sum + hit.count, 0);
-    const notes = plural(this.hits.length, "note", "notes");
+    const notes = trn("count.note", this.hits.length);
     this.confirmText?.setText(
-      `${plural(buttons, "button", "buttons")} in ${notes} still point to the old name.`,
+      trn("rename.stillPoint", buttons, { buttons: trn("count.button", buttons), notes }),
     );
-    this.update?.setText(`Update ${notes}`);
+    this.update?.setText(tr("rename.updateNotes", { notes }));
     this.show("confirm");
     this.setStatus(this.lines);
     this.update?.focus();
@@ -338,17 +335,20 @@ export default class RenameSound extends Component {
     if (this.step !== "confirm") return;
     const oldPath = this.file?.path ?? "";
     this.show("working");
-    this.setStatus(["Updating notes\u2026"]);
+    this.setStatus([tr("rename.updating")]);
     const result = await this.plugin.updateSoundNoteLinks(
       this.hits,
       oldPath,
       this.currentPath,
     );
     if (!this.alive) return;
-    this.lines.push(`${plural(result.updated, "note", "notes")} updated.`);
+    this.lines.push(trn("rename.updated", result.updated));
     if (result.failed.length > 0) {
       this.lines.push(
-        `${plural(result.failed.length, "note", "notes")} could not be updated: ${result.failed.join(", ")}.`,
+        tr("rename.notUpdated", {
+          notes: trn("count.note", result.failed.length),
+          list: result.failed.join(", "),
+        }),
       );
     }
     this.finish();
@@ -356,7 +356,7 @@ export default class RenameSound extends Component {
 
   private keepNotes(): void {
     if (this.step !== "confirm") return;
-    this.lines.push("The notes were not changed.");
+    this.lines.push(tr("rename.notesUnchanged"));
     this.finish();
   }
 

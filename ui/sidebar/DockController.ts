@@ -18,6 +18,7 @@ import { singleFadeOutMs } from "../../util/fades";
 import { nextRandom } from "../../util/randomPick";
 import { ambiencesToLeave } from "../../util/soundTags";
 import type { PluginPort } from "./ports";
+import { tr } from "../../i18n";
 
 /** What the plugin gives the controller: the library it knows and the way to tell the user. */
 export interface DockHost {
@@ -187,7 +188,7 @@ export class DockController {
     // Unknown to this view (root file, JSON playlist track, library not loaded): the caller plays it.
     if (!file) return false;
     if (this.isGreyedOut(path)) {
-      this.host.notify(`Better Soundboard: ${file.basename} is already in the dock, use its row.`);
+      this.host.notify(tr("dock.alreadyThere", { name: file.basename }));
       return true;
     }
     await this.pickPath(path);
@@ -210,8 +211,8 @@ export class DockController {
     if (!pick) {
       this.host.notify(
         inLibrary.length > 0
-          ? "Better Soundboard: everything here is already in the dock."
-          : "Better Soundboard: no sound to play here.",
+          ? tr("dock.allThere")
+          : tr("dock.nothing"),
       );
       return;
     }
@@ -238,16 +239,16 @@ export class DockController {
   async launchScene(scene: Scene, run: Run): Promise<void> {
     const plugin = this.host.plugin;
     if (!this.host.hasLibrary()) {
-      this.host.notify("Better Soundboard: the library is still loading, try again in a moment.");
+      this.host.notify(tr("dock.loading"));
       return;
     }
     const paths = scene.paths.filter((path) => this.host.file(path) !== undefined);
     if (paths.length === 0) {
-      this.host.notify(`Scene ${scene.name}: none of its sounds is in the library.`);
+      this.host.notify(tr("dock.sceneEmpty", { name: scene.name }));
       return;
     }
     const missing = scene.paths.length - paths.length;
-    if (missing > 0) this.host.notify(`Scene ${scene.name}: ${missing} sound(s) not found, skipped.`);
+    if (missing > 0) this.host.notify(tr("dock.sceneMissing", { name: scene.name, count: missing }));
 
     // With exclusive playback the scene cuts the other sounds once, then its own sounds start together.
     // The lock keeps every playing sound: nothing is cut implicitly.
@@ -268,7 +269,7 @@ export class DockController {
     }
     const paused = paths.filter((path) => this.dock.some((e) => e.path === path && e.state === "paused"));
     if (paused.length > 0) {
-      this.host.notify(`Scene ${scene.name}: ${paused.length} sound(s) stay paused, resume them with Pause.`);
+      this.host.notify(tr("dock.scenePaused", { name: scene.name, count: paused.length }));
     }
     await Promise.allSettled(paths.map((path) => this.playForScene(path)));
   }
@@ -408,7 +409,7 @@ export class DockController {
       return true;
     } catch (err) {
       console.error("Better Soundboard: could not play", file.path, err);
-      this.host.notify(`Could not play ${file.basename}.`);
+      this.host.notify(tr("dock.playFailed", { name: file.basename }));
       return false;
     } finally {
       if (guarded) this.starting.delete(file.path);

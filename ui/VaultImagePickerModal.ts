@@ -1,5 +1,6 @@
 import { App, FuzzySuggestModal, TFile } from "obsidian";
 import { IMG_EXTS } from "../util/fileDiscovery";
+import { tr } from "../i18n";
 
 export class VaultImagePickerModal extends FuzzySuggestModal<TFile> {
   private readonly items: TFile[];
@@ -20,7 +21,7 @@ export class VaultImagePickerModal extends FuzzySuggestModal<TFile> {
       )
       .sort((a, b) => a.path.localeCompare(b.path));
 
-    this.setPlaceholder("Search vault image…");
+    this.setPlaceholder(tr("picker.searchImage"));
   }
 
   getItems(): TFile[] {
