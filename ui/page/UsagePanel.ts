@@ -5,6 +5,8 @@ import {
   MAX_NAME_LENGTH,
   TAG_TYPES,
   addTag,
+  foldTags,
+  unfoldTo,
   isTagType,
   moveTag,
   orderTags,
@@ -14,6 +16,9 @@ import {
   tagPath,
   type TagType,
 } from "../../util/soundTags";
+import { DEFAULT_TAG_LISTS } from "../../i18n/defaultTagLists";
+import { listName } from "../../util/defaultTagLists";
+import { createTwisty } from "../tagTwisty";
 import {
   deleteQuestion,
   validateBandName,
@@ -22,7 +27,7 @@ import {
 } from "../../util/usageSettings";
 import { addHeading, addHelp, addIconLabel } from "./icons";
 import VolumeSlider from "./VolumeSlider";
-import { bandName, tr, trn } from "../../i18n";
+import { bandName, getLocale, tr, trn } from "../../i18n";
 
 let nextPanel = 0;
 
@@ -101,6 +106,9 @@ export default class UsagePanel extends Component {
   /** The sliders on screen, by band id or default band type. */
   private readonly sliders = new Map<string, VolumeSlider>();
   private shownCount: number | undefined;
+  /** The tag branches the user opened or closed. */
+  private readonly unfolded = new Map<string, boolean>();
+  private readonly listBoxes = new Map<string, HTMLInputElement>();
   private defaultsError: HTMLElement | undefined;
   private readonly uid = `bsb-pg-usage-${nextPanel++}`;
 
@@ -129,6 +137,7 @@ export default class UsagePanel extends Component {
   /** Draws again what the plugin owns, without touching a list that has not changed. */
   refresh(): void {
     if (this.busy || !this.sections) return;
+    this.syncListBoxes();
     for (const kind of ["tag", "band"] as const) {
       const signature = this.makeSignature(kind);
       if (signature === this.signatures[kind]) continue;
@@ -168,6 +177,7 @@ export default class UsagePanel extends Component {
       cls: "bsb-pg-scene-error",
       attr: { role: "alert", id: `${this.uid}-err-${kind}` },
     });
+    if (kind === "tag") this.buildDefaultLists(wrap);
     const empty = wrap.createEl("p", {
       cls: "bsb-pg-lib-hint",
       text: kind === "tag" ? tr("tags.empty") : tr("bands.empty"),
@@ -266,6 +276,47 @@ export default class UsagePanel extends Component {
       if (target?.matches(NAME_FIELD)) this.draft[kind] = target.value;
     });
     return { error, list, empty, input, type, parent };
+  }
+
+  private buildDefaultLists(wrap: HTMLElement): void {
+    const group = wrap.createEl("fieldset", { cls: "bsb-tag-lists" });
+    group.createEl("legend", { text: tr("lists.title") });
+    const hint = group.createEl("p", {
+      cls: "bsb-pg-lib-hint",
+      text: tr("lists.hint"),
+      attr: { id: `${this.uid}-lists` },
+    });
+    group.setAttr("aria-describedby", hint.id);
+    this.listBoxes.clear();
+    for (const list of DEFAULT_TAG_LISTS) {
+      const name = listName(list.name, getLocale());
+      const label = group.createEl("label", { cls: "bsb-pg-lib-tag" });
+      const box = label.createEl("input", { type: "checkbox" });
+      label.createSpan({ text: name });
+      this.listBoxes.set(list.id, box);
+      this.registerDomEvent(box, "change", () =>
+        this.toggleList(list.id, name, box.checked),
+      );
+    }
+    this.syncListBoxes();
+  }
+
+  private syncListBoxes(): void {
+    const active = this.plugin.getActiveTagLists();
+    for (const [id, box] of this.listBoxes) box.checked = active.includes(id);
+  }
+
+  private toggleList(id: string, name: string, on: boolean): void {
+    if (this.blocked("tag")) {
+      this.syncListBoxes();
+      return;
+    }
+    this.clearError("tag");
+    this.confirming.tag = undefined;
+    this.editing.tag = undefined;
+    this.change(() => this.plugin.setTagList(id, on));
+    this.renderList("tag");
+    this.announce(tr(on ? "lists.added" : "lists.removed", { name }));
   }
 
   private buildDefaultBands(root: HTMLElement): void {
@@ -392,14 +443,32 @@ export default class UsagePanel extends Component {
       section.parent.value = chosen;
       if (section.parent.selectedIndex < 0) section.parent.value = "";
     }
+    const tags = this.plugin.getSoundTags();
+    const tree = tags.some((tag) => tag.parentId);
+    const folded =
+      kind === "tag"
+        ? new Map(foldTags(tags, this.unfolded).map((row) => [row.tag.id, row]))
+        : undefined;
     section.list.empty();
     section.empty.hidden = items.length > 0;
     section.list.hidden = items.length === 0;
     for (const item of items) {
+      const fold = folded?.get(item.id);
+      if (folded && !fold) continue;
       const row = section.list.createEl("li", {
         cls: "bsb-pg-usage-row",
         attr: { "data-id": item.id, "data-depth": String(item.depth ?? 0) },
       });
+      if (fold && tree) {
+        const twisty = createTwisty(row, fold, item.name, () => {
+          this.unfolded.set(item.id, !fold.open);
+          this.renderList(kind);
+          this.dropHiddenState(kind);
+          this.focusKey(`tag:${item.id}:twisty`);
+        });
+        twisty.setAttribute("data-key", `tag:${item.id}:twisty`);
+        twisty.setAttribute("data-depth", String(item.depth ?? 0));
+      }
       if (this.confirming[kind] === item.id)
         this.renderConfirm(row, kind, item);
       else if (this.editing[kind] === item.id) this.renderEdit(row, kind, item);
@@ -626,6 +695,11 @@ export default class UsagePanel extends Component {
     }
     this.change(() => {
       if (kind === "tag") {
+        unfoldTo(
+          this.plugin.getSoundTags(),
+          this.unfolded,
+          section.parent?.value || undefined,
+        );
         this.plugin.setSoundTags(
           addTag(
             this.plugin.getSoundTags(),
@@ -741,9 +815,7 @@ export default class UsagePanel extends Component {
       this.focusKey(`${kind}:${item.id}:confirm`);
       return;
     }
-    const position = this.items(kind).findIndex(
-      (candidate) => candidate.id === item.id,
-    );
+    const position = this.shownIds(kind).indexOf(item.id);
     this.change(() => {
       if (kind === "tag") {
         this.plugin.setSoundTags(
@@ -762,12 +834,30 @@ export default class UsagePanel extends Component {
         name: item.name,
       }),
     );
-    const left = this.items(kind);
+    const left = this.shownIds(kind);
     const next = left[Math.min(position, left.length - 1)];
-    if (!next || !this.focusKey(`${kind}:${next.id}:delete`)) {
+    if (!next || !this.focusKey(`${kind}:${next}:delete`)) {
       this.sections?.[kind].input.focus();
     }
   }
+  /** A row that folds away must not stay armed or in edit. */
+  private dropHiddenState(kind: Kind): void {
+    const shown = this.shownIds(kind);
+    for (const state of [this.confirming, this.editing]) {
+      const id = state[kind];
+      if (id === undefined || shown.includes(id)) continue;
+      state[kind] = undefined;
+      this.clearError(kind);
+    }
+  }
+
+  /** The rows on screen: a folded branch hides some of the items. */
+  private shownIds(kind: Kind): string[] {
+    const rows =
+      this.sections?.[kind].list.querySelectorAll<HTMLElement>("li[data-id]");
+    return Array.from(rows ?? [], (row) => row.getAttribute("data-id") ?? "");
+  }
+
   /** The delete question; a tag with children also says where they go. */
   private question(kind: Kind, item: Item, count: number): string {
     const base = deleteQuestion(kind, item.name, count);
@@ -803,6 +893,7 @@ export default class UsagePanel extends Component {
       return;
     }
     this.clearError("tag");
+    unfoldTo(tags, this.unfolded, value || undefined);
     this.change(() =>
       this.plugin.setSoundTags(moveTag(tags, id, value || undefined)),
     );

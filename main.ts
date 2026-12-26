@@ -109,6 +109,7 @@ import {
   type SoundTag,
   type TagType,
 } from "./util/soundTags";
+import { switchDefaultList } from "./util/defaultTagLists";
 import {
   activeBand,
   categoryOf,
@@ -119,7 +120,7 @@ import {
   type BandVolumes,
   type UserBand,
 } from "./util/bands";
-import { setLocale, tr, type LocaleSetting, trn } from "./i18n";
+import { getLocale, setLocale, tr, type LocaleSetting, trn } from "./i18n";
 
 interface SoundPrefs {
   loop?: boolean;
@@ -1705,6 +1706,26 @@ export default class BetterSoundboardPlugin extends Plugin {
   /** Sort tags created in the settings. */
   getSoundTags(): readonly SoundTag[] {
     return this.settings.soundTags;
+  }
+
+  /** Ids of the default tag lists turned on. */
+  getActiveTagLists(): readonly string[] {
+    return this.settings.activeTagLists;
+  }
+
+  /** Adds the tags of a default list, or removes those that serve nothing. */
+  setTagList(listId: string, on: boolean): void {
+    const others = this.settings.activeTagLists.filter((id) => id !== listId);
+    this.settings.activeTagLists = on ? [...others, listId] : others;
+    this.setSoundTags(
+      switchDefaultList(
+        this.getSoundTags(),
+        listId,
+        on,
+        getLocale(),
+        this.soundPrefs,
+      ),
+    );
   }
 
   /** Volume of each default band. */

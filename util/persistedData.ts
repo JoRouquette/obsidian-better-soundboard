@@ -28,7 +28,7 @@ import {
  * 5: a tag can be under another one (parentId).
  * A file written by an older version is copied to data.json.v<version>.bak once, before it is rewritten.
  */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /** Settings dropped by schema 4: mergeWithDefaults keeps unknown keys, so they are removed on purpose. */
 const SETTINGS_DROPPED_IN_4 = new Set([

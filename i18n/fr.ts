@@ -266,6 +266,13 @@ export const fr: Record<TranslationKey, string> = {
   "tagging.more.other": "{count} sons de plus : affinez la recherche.",
   "tagging.bandWithTags": "Bande {band}. Tags : {tags}",
   "tagging.bandNoTag": "Bande {band}. Aucun tag",
+  "tags.children": "Sous-tags de {name}",
+  "lists.title": "Listes par défaut",
+  "lists.hint":
+    "Une liste ajoute ses tags. La désactiver retire ceux qu'elle a créés et qu'aucun son ne porte, même renommés ou déplacés.",
+  "lists.added": "Liste « {name} » ajoutée.",
+  "lists.removed":
+    "Liste « {name} » désactivée. Les tags utilisés sont conservés.",
   "tags.parent": "Sous",
   "tags.newParent": "Parent du nouveau tag",
   "tags.noParent": "Premier niveau",

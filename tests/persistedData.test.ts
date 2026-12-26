@@ -506,7 +506,7 @@ describe("schema 4: the tile and style settings are dropped", () => {
   }
 
   it("moves to the current schema", () => {
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(SCHEMA_VERSION).toBe(6);
   });
 
   it("drops the four keys of a schema 3 file and keeps the other settings", () => {
@@ -601,7 +601,7 @@ describe("schema 4: the tile and style settings are dropped", () => {
 
   it("keeps the four keys of a file from a newer schema and asks for a backup", () => {
     const raw = {
-      schemaVersion: 6,
+      schemaVersion: 7,
       settings: { ...DEFAULTS, ...REMOVED_VALUES },
       soundPrefs: {},
       playlistPrefs: {},
@@ -612,9 +612,9 @@ describe("schema 4: the tile and style settings are dropped", () => {
     for (const key of REMOVED_KEYS) {
       expect(loaded.settings, key).toHaveProperty(key);
     }
-    expect(loaded.schemaVersion).toBe(6);
+    expect(loaded.schemaVersion).toBe(7);
     expect(needsBackup(raw)).toBe(true);
-    expect(backupFileName(raw)).toBe("data.json.v6.bak");
+    expect(backupFileName(raw)).toBe("data.json.v7.bak");
   });
 
   it("leaves a clean current file unchanged and without backup", () => {

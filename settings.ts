@@ -53,6 +53,8 @@ export interface SoundboardSettings {
   mediaElementThresholdMB: number; // 0 disables MediaElement playback
   /** Sort tags created by the user: they find sounds and never change how they play. */
   soundTags: SoundTag[];
+  /** Ids of the default tag lists turned on. */
+  activeTagLists: string[];
   /** Volume of each default band (music, ambience, effect). */
   bandVolumes: BandVolumes;
   /** Bands added by the user: each one has a type and a volume. */
@@ -98,6 +100,7 @@ export const DEFAULT_SETTINGS: SoundboardSettings = {
   duckLevel: 0.3,
   mediaElementThresholdMB: 25,
   soundTags: [],
+  activeTagLists: [],
   bandVolumes: { ...DEFAULT_BAND_VOLUMES },
   userBands: [],
   replaceAmbience: true,
