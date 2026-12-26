@@ -1,3 +1,9 @@
+## [4.6.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.5.0...4.6.0) (2026-12-26)
+
+### Features
+
+* **tags:** add default tag lists and collapsible tag branches ([5bda4d4](https://github.com/JoRouquette/obsidian-better-soundboard/commit/5bda4d49b4ca693f87ffbcad03c2e7868656ff21))
+
 ## [4.5.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.4.0...4.5.0) (2026-12-25)
 
 ### Features
