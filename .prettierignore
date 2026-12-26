@@ -1,0 +1,7 @@
+# Generated files
+main.js
+pnpm-lock.yaml
+CHANGELOG.md
+coverage/
+reports/
+.stryker-tmp/

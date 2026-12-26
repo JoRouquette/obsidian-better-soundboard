@@ -15,6 +15,7 @@ The project uses pnpm (version pinned by `packageManager` in `package.json`) and
 ```bash
 corepack pnpm install
 corepack pnpm run dev      # watch build
+corepack pnpm run format   # prettier (also run on staged files at commit)
 corepack pnpm run lint     # eslint
 corepack pnpm run check    # tsc --noEmit
 corepack pnpm run test     # vitest
