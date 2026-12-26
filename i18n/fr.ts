@@ -9,7 +9,7 @@ export const fr: Record<TranslationKey, string> = {
   "command.openSetup": "Ouvrir la page de configuration",
   "command.stopAll": "Arrêter tous les sons",
   "notice.lockStopAll":
-    "Better Soundboard : le verrou est activé, Tout arrêter est désactivé.",
+    "Better Soundboard\u00a0: le verrou est activé, Tout arrêter est désactivé.",
   "command.toggleDuck": "Activer ou désactiver l'atténuation du volume",
   "command.toggleLock":
     "Activer ou désactiver le verrou des boutons de la barre latérale",
@@ -17,8 +17,9 @@ export const fr: Record<TranslationKey, string> = {
   "notice.noSceneYet":
     "Aucune scène pour l'instant. Enregistrez le dock comme scène depuis la barre latérale.",
   "command.preload": "Précharger les tampons audio",
-  "notice.preloaded.one": "Better Soundboard : {count} fichier préchargé.",
-  "notice.preloaded.other": "Better Soundboard : {count} fichiers préchargés.",
+  "notice.preloaded.one": "Better Soundboard\u00a0: {count} fichier préchargé.",
+  "notice.preloaded.other":
+    "Better Soundboard\u00a0: {count} fichiers préchargés.",
   "command.clearCache": "Vider le cache audio décodé (libérer la RAM)",
   "notice.cacheCleared": "Cache audio décodé vidé.",
   "command.reload": "Recharger la liste audio",
@@ -40,19 +41,20 @@ export const fr: Record<TranslationKey, string> = {
   "controls.openSettings": "Ouvrir les réglages du soundboard",
   "controls.management": "Gestion",
   "controls.openSettingsDesc": "Ouvre les réglages de Better Soundboard.",
-  "error.unknownControl": "Action Soundboard Controls inconnue : {actionId}",
+  "error.unknownControl":
+    "Action Soundboard Controls inconnue\u00a0: {actionId}",
   "notice.externalDesktopOnly":
     "Les dossiers de sons externes ne sont disponibles que sur ordinateur.",
   "error.loadLibrary":
     "Impossible de charger la bibliothèque de sons. {message}",
   "notice.ambienceMigrated":
-    "Better Soundboard : {count} son(s) d'un dossier Ambience appartiennent maintenant à la bande Ambiance.",
+    "Better Soundboard\u00a0: {count} son(s) d'un dossier Ambience appartiennent maintenant à la bande Ambiance.",
   "notice.folderRenamed":
-    "Better Soundboard : le dossier « {folder} » a été renommé. Mettez à jour les chemins de dossiers dans les réglages du plugin.",
+    "Better Soundboard\u00a0: le dossier «\u00a0{folder}\u00a0» a été renommé. Mettez à jour les chemins de dossiers dans les réglages du plugin.",
   "notice.backupFailed":
-    "Better Soundboard : impossible de copier data.json avant sa mise à jour. Vos réglages ne sont pas enregistrés pendant cette session.",
+    "Better Soundboard\u00a0: impossible de copier data.json avant sa mise à jour. Vos réglages ne sont pas enregistrés pendant cette session.",
   "notice.writeBlocked":
-    "Better Soundboard : vos modifications ne sont pas enregistrées pendant cette session, data.json n'a pas pu être copié au préalable.",
+    "Better Soundboard\u00a0: vos modifications ne sont pas enregistrées pendant cette session, data.json n'a pas pu être copié au préalable.",
   "rename.vaultOnly":
     "Le renommage n'est possible que si le dossier de sons est dans le coffre.",
   "rename.notInVault":
@@ -62,8 +64,8 @@ export const fr: Record<TranslationKey, string> = {
   "playlist.needsRoot":
     "Les playlists JSON demandent un dossier racine configuré pour les bibliothèques du coffre.",
   "playlist.outsideRoot":
-    "Le fichier audio est hors de la racine de la bibliothèque de sons : {path}",
-  "playlist.jsonNotFound": "Playlist JSON introuvable : {path}",
+    "Le fichier audio est hors de la racine de la bibliothèque de sons\u00a0: {path}",
+  "playlist.jsonNotFound": "Playlist JSON introuvable\u00a0: {path}",
   "playlist.chooseCategory": "Choisissez une catégorie cible pour la playlist.",
   "playlist.enterName": "Saisissez un nom de playlist.",
   "playlist.addTrack": "Ajoutez au moins une piste à la playlist.",
@@ -71,22 +73,23 @@ export const fr: Record<TranslationKey, string> = {
   "playlist.jsonOnly":
     "Seules les playlists JSON peuvent être modifiées dans cet éditeur.",
   "playlist.fileExists":
-    "Un fichier nommé « {fileName} » existe déjà dans cette catégorie.",
+    "Un fichier nommé «\u00a0{fileName}\u00a0» existe déjà dans cette catégorie.",
   "notice.writeBlockedShort":
-    "Vos modifications ne sont pas enregistrées pendant cette session : data.json n'a pas pu être copié au préalable.",
-  "notice.sceneGone": "Better Soundboard : cette scène n'existe plus.",
-  "command.launchNamedScene": "Lancer la scène : {name}",
+    "Vos modifications ne sont pas enregistrées pendant cette session\u00a0: data.json n'a pas pu être copié au préalable.",
+  "notice.sceneGone": "Better Soundboard\u00a0: cette scène n'existe plus.",
+  "command.launchNamedScene": "Lancer la scène\u00a0: {name}",
   "error.metadata": "Impossible de charger les métadonnées audio",
   "label.rootFolder": "(racine)",
   "notice.alreadyPlaying":
-    "Better Soundboard : {name} est déjà en cours de lecture.",
+    "Better Soundboard\u00a0: {name} est déjà en cours de lecture.",
   "notice.playlistNotFound":
-    "Better Soundboard : playlist introuvable : {path}",
+    "Better Soundboard\u00a0: playlist introuvable\u00a0: {path}",
   "notice.rangeNoTracks":
     "La plage de la playlist ne correspond à aucune piste.",
   "notice.openNoteToInsert":
     "Ouvrez une note en mode édition avant d'insérer un bouton de soundboard.",
-  "notice.fileNotFound": "Better Soundboard : fichier introuvable : {path}",
+  "notice.fileNotFound":
+    "Better Soundboard\u00a0: fichier introuvable\u00a0: {path}",
   "notice.noEditorInsert": "Aucun éditeur actif où insérer le bouton.",
   "notice.noEditorView": "Aucun éditeur trouvé pour la vue courante.",
   "notice.playlistEmpty": "La playlist n'a aucune piste.",
@@ -131,7 +134,7 @@ export const fr: Record<TranslationKey, string> = {
     "Créez les tags qui trient les sons. Un tag n'a ni type ni volume.",
   "settings.manageBands": "Gérer les bandes",
   "settings.manageBands.desc":
-    "Ajoutez des bandes aux trois bandes par défaut (musique, ambiance, effet) : chacune a un type et un volume.",
+    "Ajoutez des bandes aux trois bandes par défaut (musique, ambiance, effet)\u00a0: chacune a un type et un volume.",
   "settings.tagSounds": "Taguer les sons",
   "settings.tagSounds.desc":
     "Donnez à chaque son ses tags et sa bande. Vous pouvez aussi faire un clic droit sur un son dans la barre latérale.",
@@ -177,9 +180,9 @@ export const fr: Record<TranslationKey, string> = {
   "bands.typeOf": "Type de la bande {name}",
   "bands.volumeOf": "Volume de {name}",
   "bands.confirmDelete":
-    "Cliquez à nouveau pour supprimer {name} ; ses sons reviennent à leur bande par défaut",
+    "Cliquez à nouveau pour supprimer {name}\u202f; ses sons reviennent à leur bande par défaut",
   "bands.delete":
-    "Supprimer {name} ; ses sons reviennent à leur bande par défaut",
+    "Supprimer {name}\u202f; ses sons reviennent à leur bande par défaut",
   "bands.confirmHint":
     "Cliquez à nouveau sur la corbeille pour supprimer cette bande.",
   "editor.title": "Éditeur de playlist JSON",
@@ -203,7 +206,8 @@ export const fr: Record<TranslationKey, string> = {
   "editor.save": "Enregistrer la playlist",
   "editor.noCover": "Aucune image de couverture choisie",
   "editor.playlistGone": "La playlist sélectionnée n'existe plus.",
-  "editor.loadFailed": "Impossible de charger la playlist JSON : {message}",
+  "editor.loadFailed":
+    "Impossible de charger la playlist JSON\u00a0: {message}",
   "editor.noFiles": "Aucun fichier audio dans cette catégorie.",
   "editor.addTrack": "Ajouter la piste à la playlist",
   "editor.preview": "Écouter la piste",
@@ -211,14 +215,16 @@ export const fr: Record<TranslationKey, string> = {
   "editor.trackCount.one": "{count} piste",
   "editor.trackCount.other": "{count} pistes",
   "editor.addFromSource": "Ajoutez des pistes depuis la liste source.",
-  "editor.missing": "Manquant : {path}",
+  "editor.missing": "Manquant\u00a0: {path}",
   "common.moveUp": "Monter",
   "common.moveDown": "Descendre",
   "editor.removeTrack": "Retirer la piste",
   "editor.saved": "Playlist JSON enregistrée.",
-  "editor.saveFailed": "Impossible d'enregistrer la playlist JSON : {message}",
+  "editor.saveFailed":
+    "Impossible d'enregistrer la playlist JSON\u00a0: {message}",
   "editor.deleted": "Playlist JSON supprimée.",
-  "editor.deleteFailed": "Impossible de supprimer la playlist JSON : {message}",
+  "editor.deleteFailed":
+    "Impossible de supprimer la playlist JSON\u00a0: {message}",
   "designer.title": "Insérer un bouton de soundboard",
   "designer.noCategories":
     "Aucune catégorie de la bibliothèque de sons n'est encore disponible.",
@@ -247,7 +253,7 @@ export const fr: Record<TranslationKey, string> = {
   "designer.playlistOption.one": "{name} ({count} piste)",
   "designer.playlistOption.other": "{name} ({count} pistes)",
   "designer.noPlayable": "Cette playlist n'a aucune piste lisible.",
-  "designer.includeTrack": "Inclure la piste {index} : {name}",
+  "designer.includeTrack": "Inclure la piste {index}\u00a0: {name}",
   "designer.noImage": "Aucune image choisie",
   "designer.chooseFirst": "Choisissez d'abord un son ou une playlist.",
   "designer.enterLabel": "Saisissez un libellé de bouton.",
@@ -262,41 +268,41 @@ export const fr: Record<TranslationKey, string> = {
   "common.search": "Rechercher",
   "tagging.searchPlaceholder": "Son ou dossier",
   "tagging.noMatch": "Aucun son ne correspond.",
-  "tagging.more.one": "{count} son de plus : affinez la recherche.",
-  "tagging.more.other": "{count} sons de plus : affinez la recherche.",
-  "tagging.bandWithTags": "Bande {band}. Tags : {tags}",
+  "tagging.more.one": "{count} son de plus\u00a0: affinez la recherche.",
+  "tagging.more.other": "{count} sons de plus\u00a0: affinez la recherche.",
+  "tagging.bandWithTags": "Bande {band}. Tags\u00a0: {tags}",
   "tagging.bandNoTag": "Bande {band}. Aucun tag",
   "tags.children": "Sous-tags de {name}",
   "lists.title": "Listes par défaut",
   "lists.hint":
     "Une liste ajoute ses tags. La désactiver retire ceux qu'elle a créés et qu'aucun son ne porte, même renommés ou déplacés.",
-  "lists.added": "Liste « {name} » ajoutée.",
+  "lists.added": "Liste «\u00a0{name}\u00a0» ajoutée.",
   "lists.removed":
-    "Liste « {name} » désactivée. Les tags utilisés sont conservés.",
+    "Liste «\u00a0{name}\u00a0» désactivée. Les tags utilisés sont conservés.",
   "tags.parent": "Sous",
   "tags.newParent": "Parent du nouveau tag",
   "tags.noParent": "Premier niveau",
   "tags.parentOf": "Parent du tag {name}",
-  "usage.tagMoved": "Tag « {name} » déplacé.",
+  "usage.tagMoved": "Tag «\u00a0{name}\u00a0» déplacé.",
   "usage.deleteTagChildren.one": "Son sous-tag ({count}) remonte d'un niveau.",
   "usage.deleteTagChildren.other":
     "Ses {count} sous-tags remontent d'un niveau.",
   "tags.nameRefused": "Ce nom est vide ou déjà utilisé par un autre tag.",
   "tags.intro":
-    "Un tag trie les sons : la recherche trouve un son par ses tags et la bande Mix propose un dé par tag. Il ne change ni la façon dont un son joue ni son volume ; ce sont les bandes qui le font.",
+    "Un tag trie les sons\u00a0: la recherche trouve un son par ses tags et la bande Mix propose un dé par tag. Il ne change ni la façon dont un son joue ni son volume\u202f; ce sont les bandes qui le font.",
   "tags.empty":
     "Aucun tag pour l'instant. Saisissez un nom ci-dessous pour en ajouter un.",
   "tags.new": "Nouveau tag",
   "tags.newName": "Nom du nouveau tag",
   "tags.nameOf": "Nom du tag {name}",
   "tags.confirmDelete":
-    "Cliquez à nouveau pour supprimer {name} ; ses sons le perdent",
-  "tags.delete": "Supprimer {name} ; ses sons le perdent",
+    "Cliquez à nouveau pour supprimer {name}\u202f; ses sons le perdent",
+  "tags.delete": "Supprimer {name}\u202f; ses sons le perdent",
   "tags.confirmHint":
     "Cliquez de nouveau sur la corbeille pour supprimer ce tag. Ses sous-tags remontent d'un niveau.",
   "picker.searchImage": "Chercher une image du coffre…",
   "player.error":
-    "Ce son n'a pas pu être lu : le fichier est absent ou son format n'est pas pris en charge. Vérifiez qu'il est toujours dans la bibliothèque.",
+    "Ce son n'a pas pu être lu\u00a0: le fichier est absent ou son format n'est pas pris en charge. Vérifiez qu'il est toujours dans la bibliothèque.",
   "library.allSounds": "Tous les sons",
   "library.favorites": "Favoris",
   "library.recent": "Récents",
@@ -308,7 +314,7 @@ export const fr: Record<TranslationKey, string> = {
   "library.details": "Détails du son",
   "library.selectHint": "Sélectionnez un son pour voir ses détails.",
   "library.emptyExternal":
-    "Aucun son trouvé. Le dossier de sons externe est illisible ou ne contient aucun son : vérifiez son chemin dans les réglages du plugin.",
+    "Aucun son trouvé. Le dossier de sons externe est illisible ou ne contient aucun son\u00a0: vérifiez son chemin dans les réglages du plugin.",
   "library.emptyVault":
     "Aucun son trouvé. Vérifiez le dossier de sons dans les réglages du plugin.",
   "library.noMatch":
@@ -330,12 +336,12 @@ export const fr: Record<TranslationKey, string> = {
   "rename.cannot": "Ce son ne peut pas être renommé ici.",
   "rename.label": "Renommer {name}",
   "rename.renaming": "Renommage…",
-  "rename.failed": "Impossible de renommer : {message}",
+  "rename.failed": "Impossible de renommer\u00a0: {message}",
   "rename.done": "Renommé en {name}.",
   "rename.settingsNotSaved":
     "Le son est renommé, mais ses réglages n'ont pas pu être enregistrés. Ils le seront à la prochaine modification.",
   "rename.playlistsToEdit":
-    "Ces playlists JSON citent encore l'ancien fichier et doivent être modifiées à la main : {list}.",
+    "Ces playlists JSON citent encore l'ancien fichier et doivent être modifiées à la main\u00a0: {list}.",
   "rename.searching": "Recherche dans les notes…",
   "rename.searchFailed": "Impossible de chercher dans les notes.",
   "rename.updating": "Mise à jour des notes…",
@@ -352,9 +358,9 @@ export const fr: Record<TranslationKey, string> = {
     "Aucune scène pour l'instant. Sélectionnez un son dans l'onglet Bibliothèque, puis Ajouter à une scène… et Nouvelle scène.",
   "scenes.openGone": "La scène ouverte n'existe plus. Affichage de {name}.",
   "scenes.notLoaded":
-    "Bibliothèque non chargée : les sons ne peuvent pas être vérifiés, l'ajout, le remplacement, le retrait et l'écoute sont suspendus. Vérifiez le dossier de sons dans les réglages du plugin.",
+    "Bibliothèque non chargée\u00a0: les sons ne peuvent pas être vérifiés, l'ajout, le remplacement, le retrait et l'écoute sont suspendus. Vérifiez le dossier de sons dans les réglages du plugin.",
   "scenes.missingFile":
-    "Ce fichier est absent : {path}. La barre latérale l'ignore quand elle lance la scène. Remplacez-le ou retirez-le.",
+    "Ce fichier est absent\u00a0: {path}. La barre latérale l'ignore quand elle lance la scène. Remplacez-le ou retirez-le.",
   "common.listen": "Écouter",
   "common.listenTo": "Écouter {label}",
   "common.up": "Monter",
@@ -365,7 +371,7 @@ export const fr: Record<TranslationKey, string> = {
   "scenes.replace": "Remplacer {label}",
   "common.remove": "Retirer",
   "scenes.removeFrom": "Retirer {label} de la scène",
-  "scenes.lastSound": "Dernier son : supprimez la scène pour le retirer.",
+  "scenes.lastSound": "Dernier son\u00a0: supprimez la scène pour le retirer.",
   "scenes.removed": "{name} retiré de {scene}",
   "scenes.changeFailed":
     "La scène n'a pas pu être modifiée. Rouvrez l'onglet et réessayez.",
@@ -377,7 +383,7 @@ export const fr: Record<TranslationKey, string> = {
     "La scène ou la bibliothèque a changé pendant que la fenêtre était ouverte. Rien n'a été modifié.",
   "scenes.added": "{name} ajouté à {scene}",
   "scenes.replaced": "{old} remplacé par {name}",
-  "scenes.deleted": "Scène « {name} » supprimée.",
+  "scenes.deleted": "Scène «\u00a0{name}\u00a0» supprimée.",
   "scenes.needsName": "Une scène doit avoir un nom.",
   "scenes.renamed":
     "Scène renommée en {name}. Sa commande de lancement affiche le nouveau nom après le prochain démarrage.",
@@ -389,20 +395,20 @@ export const fr: Record<TranslationKey, string> = {
   "picker.choose": "pour choisir",
   "picker.close": "pour fermer",
   "picker.capped":
-    "{count} premiers sons sur {total} affichés : affinez la recherche.",
+    "{count} premiers sons sur {total} affichés\u00a0: affinez la recherche.",
   "detail.favorite": "Favori",
   "detail.addToScene": "Ajouter à une scène…",
   "detail.volume": "Volume d'écoute",
   "detail.previewOnly":
-    "Aperçu seulement : le bouton Tout arrêter de la barre latérale ne l'arrête pas.",
+    "Aperçu seulement\u00a0: le bouton Tout arrêter de la barre latérale ne l'arrête pas.",
   "band.default": "Bande par défaut",
   "band.overwrite": "Bande de remplacement",
   "detail.listenTo": "Écouter {name}",
   "detail.addToSceneNamed": "Ajouter à une scène… ({name})",
   "detail.cannotJoin":
-    "Ce son ne peut pas rejoindre une scène : une scène ne contient que des sons d'un dossier de la bibliothèque.",
+    "Ce son ne peut pas rejoindre une scène\u00a0: une scène ne contient que des sons d'un dossier de la bibliothèque.",
   "detail.notLoaded":
-    "Bibliothèque non chargée : les scènes ne sont pas encore modifiables.",
+    "Bibliothèque non chargée\u00a0: les scènes ne sont pas encore modifiables.",
   "detail.newScene": "Nouvelle scène",
   "detail.sceneGone": "Cette scène n'existe plus.",
   "detail.added": "{name} ajouté à {scene}.",
@@ -425,7 +431,7 @@ export const fr: Record<TranslationKey, string> = {
   "usage.addBand": "Ajouter la bande",
   "usage.defaultBands": "Bandes par défaut",
   "usage.defaultBandsHint":
-    "Musique, Ambiance et Effet existent toujours. Elles ne peuvent être ni renommées ni supprimées ; vous réglez le volume de chacune.",
+    "Musique, Ambiance et Effet existent toujours. Elles ne peuvent être ni renommées ni supprimées\u202f; vous réglez le volume de chacune.",
   "usage.volumeOfBand": "Volume de la bande {name}",
   "usage.typeOfBand": "Type de la bande {name}",
   "usage.delete": "Supprimer {name}",
@@ -435,25 +441,25 @@ export const fr: Record<TranslationKey, string> = {
   "common.confirmDeleteShort": "Confirmer",
   "usage.confirmDelete": "Confirmer la suppression de {name}",
   "usage.cancelDeleting": "Annuler la suppression de {name}",
-  "usage.renamed": "« {old} » renommé en « {name} ».",
+  "usage.renamed": "«\u00a0{old}\u00a0» renommé en «\u00a0{name}\u00a0».",
   "usage.countChanged": "Le nombre de sons a changé. {question}",
-  "usage.typeChanged": "Le type de « {name} » est maintenant {type}.",
+  "usage.typeChanged": "Le type de «\u00a0{name}\u00a0» est maintenant {type}.",
   "help.title": "Aide des réglages",
   "help.intro":
-    "Un champ est vérifié quand vous le quittez ou appuyez sur Entrée. Une valeur refusée n'est pas enregistrée : elle reste dans le champ pour que vous la corrigiez, et la raison s'affiche sous le champ. Échap rétablit la valeur enregistrée. Le bouton Restaurer de chaque champ remet la valeur de départ du plugin.",
+    "Un champ est vérifié quand vous le quittez ou appuyez sur Entrée. Une valeur refusée n'est pas enregistrée\u00a0: elle reste dans le champ pour que vous la corrigiez, et la raison s'affiche sous le champ. Échap rétablit la valeur enregistrée. Le bouton Restaurer de chaque champ remet la valeur de départ du plugin.",
   "help.contents": "Sommaire de l'aide",
-  "help.rule": "Règle : {rule}",
-  "help.example": "Exemple : ",
+  "help.rule": "Règle\u00a0: {rule}",
+  "help.example": "Exemple\u00a0: ",
   "note.externalFolder.name": "Dossier de sons externe",
   "note.externalFolder.desc":
-    "Chemin absolu, sur ordinateur, de la bibliothèque audio partagée. La bibliothèque se recharge quand vous quittez le champ ; utilisez la commande de rechargement de la liste audio après avoir modifié des fichiers hors d'Obsidian.",
+    "Chemin absolu, sur ordinateur, de la bibliothèque audio partagée. La bibliothèque se recharge quand vous quittez le champ\u202f; utilisez la commande de rechargement de la liste audio après avoir modifié des fichiers hors d'Obsidian.",
   "note.externalFolder.rule":
-    "Un chemin absolu : lettre de lecteur, partage réseau ou chemin depuis la racine. Le dossier doit être lisible.",
+    "Un chemin absolu\u00a0: lettre de lecteur, partage réseau ou chemin depuis la racine. Le dossier doit être lisible.",
   "note.rootFolder.name": "Dossier racine",
   "note.rootFolder.desc":
     "Seuls les sous-dossiers de ce dossier sont proposés.",
   "note.rootFolder.rule":
-    "Un dossier qui existe dans ce coffre. Vide autorisé : l'ancienne liste de dossiers prend le relais.",
+    "Un dossier qui existe dans ce coffre. Vide autorisé\u00a0: l'ancienne liste de dossiers prend le relais.",
   "note.folders.name": "Dossiers (ancien réglage, séparés par des virgules)",
   "note.folders.desc": "Utilisé seulement si le dossier racine est vide.",
   "note.folders.rule":
@@ -478,7 +484,7 @@ export const fr: Record<TranslationKey, string> = {
     "Chemin, dans le coffre, du dossier des vignettes. Si activé, les vignettes sont cherchées uniquement dans ce dossier (par nom de fichier).",
   "note.thumbPath.rule":
     "Un dossier qui existe dans ce coffre. Vérifié seulement quand le dossier de vignettes partagé est actif.",
-  "note.descWithExample": "{desc} Exemple : {example}.",
+  "note.descWithExample": "{desc} Exemple\u00a0: {example}.",
   "field.unreadable":
     "Ce dossier est illisible. Vérifiez qu'il existe et que vous pouvez l'ouvrir.",
   "field.savedRefused": "La valeur enregistrée n'est pas acceptée. {message}",
@@ -500,19 +506,19 @@ export const fr: Record<TranslationKey, string> = {
   "dock.volume": "Volume",
   "common.close": "Fermer",
   "dock.alreadyThere":
-    "Better Soundboard : {name} est déjà dans le dock, utilisez sa ligne.",
-  "dock.allThere": "Better Soundboard : tout est déjà dans le dock.",
-  "dock.nothing": "Better Soundboard : aucun son à jouer ici.",
+    "Better Soundboard\u00a0: {name} est déjà dans le dock, utilisez sa ligne.",
+  "dock.allThere": "Better Soundboard\u00a0: tout est déjà dans le dock.",
+  "dock.nothing": "Better Soundboard\u00a0: aucun son à jouer ici.",
   "dock.loading":
-    "Better Soundboard : la bibliothèque est encore en chargement, réessayez dans un instant.",
+    "Better Soundboard\u00a0: la bibliothèque est encore en chargement, réessayez dans un instant.",
   "dock.sceneEmpty":
-    "Scène {name} : aucun de ses sons n'est dans la bibliothèque.",
+    "Scène {name}\u00a0: aucun de ses sons n'est dans la bibliothèque.",
   "dock.sceneMissing":
-    "Scène {name} : {count} son(s) introuvable(s), ignoré(s).",
+    "Scène {name}\u00a0: {count} son(s) introuvable(s), ignoré(s).",
   "dock.scenePaused":
-    "Scène {name} : {count} son(s) restent en pause, reprenez-les avec Pause.",
+    "Scène {name}\u00a0: {count} son(s) restent en pause, reprenez-les avec Pause.",
   "dock.playFailed": "Impossible de lire {name}.",
-  "folder.random": "Jouer au hasard un son de « {name} »",
+  "folder.random": "Jouer au hasard un son de «\u00a0{name}\u00a0»",
   "common.clickAgainDelete": "Cliquez à nouveau pour supprimer",
   "scenes.title": "Scènes",
   "scenes.launch": "Lancer {name}",
@@ -525,11 +531,11 @@ export const fr: Record<TranslationKey, string> = {
   "sidebar.noScene": "Aucune scène. Enregistrez les sons en cours comme scène.",
   "sidebar.bandTitle": "Bande {band}",
   "sidebar.tagName": "{name} (tag)",
-  "sidebar.sceneSaved": "Scène enregistrée : {name}",
-  "tagsModal.title": "{name} : bande et tags",
+  "sidebar.sceneSaved": "Scène enregistrée\u00a0: {name}",
+  "tagsModal.title": "{name}\u00a0: bande et tags",
   "tagsModal.bandHint":
     "La bande fixe la boucle, le remplacement d'ambiance et le volume du son.",
-  "tagsModal.active": "Bande active : {name}.",
+  "tagsModal.active": "Bande active\u00a0: {name}.",
   "tagsModal.defaultHint": "Un son sans bande propre joue comme un effet.",
   "tagsModal.addBands":
     "Ajoutez vos propres bandes dans les réglages du plugin, avec Gérer les bandes.",
@@ -545,15 +551,15 @@ export const fr: Record<TranslationKey, string> = {
   "top.folders": "Dossiers",
   "top.searchLabel": "Chercher des sons et des dossiers",
   "top.openSetup": "Ouvrir la page de configuration",
-  "top.random": "Jouer au hasard un son de « {name} »",
+  "top.random": "Jouer au hasard un son de «\u00a0{name}\u00a0»",
   "top.resumeAll": "Tout reprendre",
   "top.pauseAll": "Tout mettre en pause",
   "top.pauseAllHint":
     "Tout mettre en pause. Cliquez deux fois pour couper d'un coup.",
-  "top.duckOn": "Atténuation active : volume baissé",
-  "top.duckOff": "Atténuer : baisser le volume un moment",
+  "top.duckOn": "Atténuation active\u00a0: volume baissé",
+  "top.duckOff": "Atténuer\u00a0: baisser le volume un moment",
   "top.locked":
-    "Verrouillé : Tout arrêter, Vider et Fermer sont désactivés, et aucun son n'est coupé par la lecture exclusive ou le remplacement d'ambiance",
+    "Verrouillé\u00a0: Tout arrêter, Vider et Fermer sont désactivés, et aucun son n'est coupé par la lecture exclusive ou le remplacement d'ambiance",
   "top.lock":
     "Verrouiller Tout arrêter, Vider et Fermer, et conserver tous les sons en cours",
   "top.sortAsc": "Trier par nom, ordre croissant",
@@ -566,27 +572,30 @@ export const fr: Record<TranslationKey, string> = {
   "error.externalDesktop":
     "Les bibliothèques de sons externes sont disponibles sur ordinateur uniquement.",
   "error.notFolder":
-    "Le chemin de la bibliothèque de sons externe n'est pas un dossier : {path}",
+    "Le chemin de la bibliothèque de sons externe n'est pas un dossier\u00a0: {path}",
   "error.noExternal": "Aucun dossier de sons externe n'est configuré.",
   "json.nameRequired": "Un nom de playlist est obligatoire.",
   "json.emptyPath":
     "Les pistes d'une playlist ne doivent pas avoir un chemin vide.",
   "json.trackDots":
-    "Le chemin d'une piste ne doit pas contenir « .. » : {path}",
+    "Le chemin d'une piste ne doit pas contenir «\u00a0..\u00a0»\u00a0: {path}",
   "json.emptyCover": "Le chemin de la couverture ne doit pas être vide.",
   "json.coverDots":
-    "Le chemin de la couverture ne doit pas contenir « .. » : {path}",
+    "Le chemin de la couverture ne doit pas contenir «\u00a0..\u00a0»\u00a0: {path}",
   "json.invalid": "JSON invalide dans {source}.",
   "json.notObject": "{source} doit contenir un objet JSON.",
-  "json.wrongFormat": "{source} n'utilise pas le format « {format} ».",
+  "json.wrongFormat":
+    "{source} n'utilise pas le format «\u00a0{format}\u00a0».",
   "json.wrongVersion":
-    "{source} utilise une version de playlist non prise en charge « {version} ».",
-  "json.needsName": "{source} doit avoir un « name » non vide.",
-  "json.needsTracks": "{source} doit avoir un tableau « tracks ».",
+    "{source} utilise une version de playlist non prise en charge «\u00a0{version}\u00a0».",
+  "json.needsName": "{source} doit avoir un «\u00a0name\u00a0» non vide.",
+  "json.needsTracks": "{source} doit avoir un tableau «\u00a0tracks\u00a0».",
   "json.trackString":
-    "{source} : la piste {index} doit être un chemin en texte.",
-  "json.coverString": "{source} : « cover » doit être un chemin en texte.",
-  "rename.forbidden": 'Ces caractères sont interdits : / \\ : * ? " < > |',
+    "{source}\u00a0: la piste {index} doit être un chemin en texte.",
+  "json.coverString":
+    "{source}\u00a0: «\u00a0cover\u00a0» doit être un chemin en texte.",
+  "rename.forbidden":
+    'Ces caractères sont interdits\u00a0: / \\ : * ? " < > |',
   "rename.empty": "Le nom est vide.",
   "rename.invisible":
     "Le nom contient un caractère invisible, une tabulation ou une espace insécable.",
@@ -606,31 +615,33 @@ export const fr: Record<TranslationKey, string> = {
     "Utilisez uniquement des chiffres, par exemple 3000. Sans signe ni décimales.",
   "valid.fadeMax": "30 000 ms au maximum (30 secondes).",
   "valid.badExtension":
-    "« {part} » n'est pas une extension. Utilisez des lettres et des chiffres, par exemple mp3.",
+    "«\u00a0{part}\u00a0» n'est pas une extension. Utilisez des lettres et des chiffres, par exemple mp3.",
   "valid.oneExtension":
     "Saisissez au moins une extension, par exemple mp3, ogg.",
   "valid.folderPath": "Saisissez un chemin de dossier, par exemple Soundbar.",
   "valid.insideVault":
     "Utilisez un chemin dans le coffre, sans lecteur ni barre oblique initiale.",
-  "valid.dots": "Un chemin de dossier ne peut pas contenir « .. ».",
-  "valid.noFolder": "Il n'y a pas de dossier « {path} » dans ce coffre.",
+  "valid.dots": "Un chemin de dossier ne peut pas contenir «\u00a0..\u00a0».",
+  "valid.noFolder":
+    "Il n'y a pas de dossier «\u00a0{path}\u00a0» dans ce coffre.",
   "valid.control": "Ce chemin contient un caractère de contrôle.",
   "valid.wholeDrive":
     "Choisissez un dossier, pas un lecteur entier ni la racine du disque.",
   "valid.absolute": "Utilisez un chemin absolu, par exemple D:\\TTRPG Audio.",
   "band.overwriteGone":
-    "Cette bande de remplacement n'existe plus : la bande par défaut s'applique.",
+    "Cette bande de remplacement n'existe plus\u00a0: la bande par défaut s'applique.",
   "band.replaces":
     "La bande {name} remplace la bande par défaut pour le comportement et le volume de ce son.",
   "usage.typeName": "Saisissez un nom.",
   "usage.nameTooLong": "Un nom a {max} caractères au maximum.",
-  "usage.tagExists": "Un tag nommé « {name} » existe déjà.",
-  "usage.defaultBandName": "« {name} » est le nom d'une bande par défaut.",
-  "usage.bandExists": "Une bande nommée « {name} » existe déjà.",
+  "usage.tagExists": "Un tag nommé «\u00a0{name}\u00a0» existe déjà.",
+  "usage.defaultBandName":
+    "«\u00a0{name}\u00a0» est le nom d'une bande par défaut.",
+  "usage.bandExists": "Une bande nommée «\u00a0{name}\u00a0» existe déjà.",
   "usage.deleteTagUnused":
-    "Supprimer le tag « {name} » ? Aucun son ne l'utilise.",
+    "Supprimer le tag «\u00a0{name}\u00a0»\u202f? Aucun son ne l'utilise.",
   "usage.deleteBandUnused":
-    "Supprimer la bande « {name} » ? Aucun son ne l'utilise.",
+    "Supprimer la bande «\u00a0{name}\u00a0»\u202f? Aucun son ne l'utilise.",
   "error.noWebAudio": "L'API Web Audio n'est pas disponible",
   "count.sound.one": "{count} son",
   "count.sound.other": "{count} sons",
@@ -639,9 +650,9 @@ export const fr: Record<TranslationKey, string> = {
   "count.button.one": "{count} bouton",
   "count.button.other": "{count} boutons",
   "rename.unreadable.one":
-    "Impossible de lire {notes} : ses boutons n’ont pas été vérifiés.",
+    "Impossible de lire {notes}\u00a0: ses boutons n’ont pas été vérifiés.",
   "rename.unreadable.other":
-    "Impossible de lire {notes} : leurs boutons n’ont pas été vérifiés.",
+    "Impossible de lire {notes}\u00a0: leurs boutons n’ont pas été vérifiés.",
   "rename.stillPoint.one":
     "{buttons} dans {notes} pointe encore vers l’ancien nom.",
   "rename.stillPoint.other":
@@ -649,25 +660,25 @@ export const fr: Record<TranslationKey, string> = {
   "rename.updateNotes": "Mettre à jour {notes}",
   "rename.updated.one": "{count} note mise à jour.",
   "rename.updated.other": "{count} notes mises à jour.",
-  "rename.notUpdated": "Impossible de mettre à jour {notes} : {list}.",
+  "rename.notUpdated": "Impossible de mettre à jour {notes}\u00a0: {list}.",
   "library.capped":
-    "{sounds}. {max} premières lignes sur {total} affichées : affinez la recherche.",
+    "{sounds}. {max} premières lignes sur {total} affichées\u00a0: affinez la recherche.",
   "scenes.deleteQuestion.one":
-    "Supprimer la scène « {name} » ? Elle contient {count} son, qui reste dans votre bibliothèque. Sa commande indique seulement que la scène n’existe plus jusqu’au redémarrage d’Obsidian.",
+    "Supprimer la scène «\u00a0{name}\u00a0»\u202f? Elle contient {count} son, qui reste dans votre bibliothèque. Sa commande indique seulement que la scène n’existe plus jusqu’au redémarrage d’Obsidian.",
   "scenes.deleteQuestion.other":
-    "Supprimer la scène « {name} » ? Ses {count} sons restent dans votre bibliothèque. Sa commande indique seulement que la scène n’existe plus jusqu’au redémarrage d’Obsidian.",
+    "Supprimer la scène «\u00a0{name}\u00a0»\u202f? Ses {count} sons restent dans votre bibliothèque. Sa commande indique seulement que la scène n’existe plus jusqu’au redémarrage d’Obsidian.",
   "usage.deleteTagUsed.one":
-    "Supprimer le tag « {name} » ? {count} son le perd. Les sons restent dans votre bibliothèque.",
+    "Supprimer le tag «\u00a0{name}\u00a0»\u202f? {count} son le perd. Les sons restent dans votre bibliothèque.",
   "usage.deleteTagUsed.other":
-    "Supprimer le tag « {name} » ? {count} sons le perdent. Les sons restent dans votre bibliothèque.",
+    "Supprimer le tag «\u00a0{name}\u00a0»\u202f? {count} sons le perdent. Les sons restent dans votre bibliothèque.",
   "usage.deleteBandUsed.one":
-    "Supprimer la bande « {name} » ? {count} son revient à sa bande par défaut.",
+    "Supprimer la bande «\u00a0{name}\u00a0»\u202f? {count} son revient à sa bande par défaut.",
   "usage.deleteBandUsed.other":
-    "Supprimer la bande « {name} » ? {count} sons reviennent à leur bande par défaut.",
-  "usage.tagAdded": "Tag « {name} » ajouté.",
-  "usage.bandAdded": "Bande « {name} » ajoutée.",
-  "usage.tagDeleted": "Tag « {name} » supprimé.",
-  "usage.bandDeleted": "Bande « {name} » supprimée.",
+    "Supprimer la bande «\u00a0{name}\u00a0»\u202f? {count} sons reviennent à leur bande par défaut.",
+  "usage.tagAdded": "Tag «\u00a0{name}\u00a0» ajouté.",
+  "usage.bandAdded": "Bande «\u00a0{name}\u00a0» ajoutée.",
+  "usage.tagDeleted": "Tag «\u00a0{name}\u00a0» supprimé.",
+  "usage.bandDeleted": "Bande «\u00a0{name}\u00a0» supprimée.",
   "usage.newTagName": "Nouveau nom du tag {name}",
   "usage.newBandName": "Nouveau nom de la bande {name}",
   "field.restore": "Rétablir la valeur par défaut de {name} ({value})",
@@ -677,36 +688,36 @@ export const fr: Record<TranslationKey, string> = {
   "settings.language.desc":
     "Système suit la langue d’Obsidian. Les noms des commandes et l’icône du ruban changent après le rechargement du plugin.",
   "library.noTagsYet":
-    "Aucun tag pour l'instant : ajoutez-en depuis les détails d'un son.",
+    "Aucun tag pour l'instant\u00a0: ajoutez-en depuis les détails d'un son.",
   "library.nowLoading": "Chargement de {name}…",
   "library.nowPlaying": "Lecture de {name}",
   "library.nowError": "Impossible de lire {name}. {message}",
-  "library.rowTags.one": "Tag : {names}",
-  "library.rowTags.other": "Tags : {names}",
+  "library.rowTags.one": "Tag\u00a0: {names}",
+  "library.rowTags.other": "Tags\u00a0: {names}",
   "library.filterTagsNone": "{title} (aucun)",
   "library.filterTagsSelected.one": "{title} ({count} sélectionné)",
   "library.filterTagsSelected.other": "{title} ({count} sélectionnés)",
-  "detail.previewNote": "Aperçu local : il n'affecte pas la scène.",
+  "detail.previewNote": "Aperçu local\u00a0: il n'affecte pas la scène.",
   "detail.previewKeys": "Entrée lance la lecture, Échap l'arrête.",
   "detail.tagsOfSound": "Tags de ce son",
   "detail.addTag": "Ajouter un tag",
   "detail.tagSuggestions": "Suggestions de tags",
   "detail.removeTag": "Retirer le tag {name}",
-  "detail.createTag": "Créer le tag « {name} »",
+  "detail.createTag": "Créer le tag «\u00a0{name}\u00a0»",
   "detail.noMatch": "Aucune correspondance",
   "detail.suggestions.one": "{count} suggestion",
   "detail.suggestions.other": "{count} suggestions",
   "detail.backspaceAgain":
     "Appuyez de nouveau sur Retour arrière pour retirer {name}",
   "detail.tagNotSaved":
-    "Le tag « {name} » n'a pas pu être enregistré. Rien n'a été modifié.",
-  "detail.tagAlready": "Ce son a déjà le tag « {name} ».",
-  "detail.tagAdded": "Tag « {name} » ajouté.",
+    "Le tag «\u00a0{name}\u00a0» n'a pas pu être enregistré. Rien n'a été modifié.",
+  "detail.tagAlready": "Ce son a déjà le tag «\u00a0{name}\u00a0».",
+  "detail.tagAdded": "Tag «\u00a0{name}\u00a0» ajouté.",
   "detail.tagRemoved": "Tag retiré.",
-  "detail.tagRemovedNamed": "Tag « {name} » retiré.",
+  "detail.tagRemovedNamed": "Tag «\u00a0{name}\u00a0» retiré.",
   "volume.muted": "Muet",
   "volume.inPercent": "{label}, en pourcentage",
-  "volume.status": "{label} : {value}",
+  "volume.status": "{label}\u00a0: {value}",
   "usage.aboutTags": "À propos des tags",
   "usage.aboutBands": "À propos des bandes",
   "usage.aboutDefaultBands": "À propos des bandes par défaut",

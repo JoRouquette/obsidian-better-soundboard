@@ -203,8 +203,8 @@ describe("in French", () => {
   beforeEach(() => setLocale("fr"));
 
   it("says the tags of a row with a space before the colon", () => {
-    expect(describeRowTags(["Forêt"])).toBe("Tag : Forêt");
-    expect(describeRowTags(["Forêt", "Combat"])).toBe("Tags : Forêt; Combat");
+    expect(describeRowTags(["Forêt"])).toBe("Tag\u00a0: Forêt");
+    expect(describeRowTags(["Forêt", "Combat"])).toBe("Tags\u00a0: Forêt; Combat");
     expect(describeRowTags([])).toBe("");
   });
 
