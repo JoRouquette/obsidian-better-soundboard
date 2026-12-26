@@ -17,6 +17,8 @@ export interface SoundTag {
   name: string;
   /** The tag this one is under; a tag without it is at the top level. */
   parentId?: string;
+  /** The default list that created the tag. */
+  list?: string;
 }
 
 /** Levels of the tag tree, the top one included. */
@@ -65,7 +67,10 @@ export function sanitizeTags(raw: unknown): SoundTag[] {
     ids.add(id);
     const parentId =
       typeof item.parentId === "string" ? item.parentId.trim() : "";
-    out.push(parentId ? { id, name, parentId } : { id, name });
+    const tag: SoundTag = { id, name };
+    if (parentId) tag.parentId = parentId;
+    if (typeof item.list === "string" && item.list) tag.list = item.list;
+    out.push(tag);
   }
   return repairTree(out);
 }
@@ -163,15 +168,62 @@ export function parentChoices(
   id?: string,
 ): SoundTag[] {
   const height = id === undefined ? 1 : branchHeight(tags, id);
+  // The tree order gives the lineage of each candidate without reading it again.
+  const lineage: string[] = [];
   return orderTags(tags)
-    .map((entry) => entry.tag)
-    .filter((candidate) => {
-      const lineage = tagLineage(tags, candidate.id);
+    .filter(({ tag, depth }) => {
+      lineage.length = depth;
+      lineage.push(tag.id);
       return (
-        !lineage.some((tag) => tag.id === id) &&
+        !(id !== undefined && lineage.includes(id)) &&
         lineage.length + height <= MAX_TAG_DEPTH
       );
-    });
+    })
+    .map((entry) => entry.tag);
+}
+
+// ===== Folding =====
+
+export interface TagRow {
+  tag: SoundTag;
+  depth: number;
+  hasChildren: boolean;
+  open: boolean;
+}
+
+/**
+ * The rows a folded tree shows. A branch is closed unless the user opened it or
+ * it holds a checked tag; the choice of the user wins.
+ */
+export function foldTags(
+  tags: readonly SoundTag[],
+  chosen: ReadonlyMap<string, boolean>,
+  checked: readonly string[] = [],
+): TagRow[] {
+  const holding = new Set<string>();
+  for (const id of checked)
+    for (const tag of tagLineage(tags, id).slice(0, -1)) holding.add(tag.id);
+  const parents = new Set(tags.map((tag) => tag.parentId));
+  const out: TagRow[] = [];
+  let hiddenBelow = Infinity;
+  for (const { tag, depth } of orderTags(tags)) {
+    if (depth > hiddenBelow) continue;
+    const hasChildren = parents.has(tag.id);
+    const open = hasChildren && (chosen.get(tag.id) ?? holding.has(tag.id));
+    hiddenBelow = hasChildren && !open ? depth : Infinity;
+    out.push({ tag, depth, hasChildren, open });
+  }
+  return out;
+}
+
+/** Opens the tag and every branch above it. */
+export function unfoldTo(
+  tags: readonly SoundTag[],
+  chosen: Map<string, boolean>,
+  id: string | undefined,
+): void {
+  if (id === undefined) return;
+  for (const tag of tagLineage(tags, id)) chosen.set(tag.id, true);
 }
 
 /** Puts the tag under another one, or at the top. A move the tree refuses changes nothing. */
@@ -187,9 +239,16 @@ export function moveTag(
     return [...tags];
   return tags.map((tag) => {
     if (tag.id !== id) return tag;
-    const top = { id: tag.id, name: tag.name };
-    return parentId === undefined ? top : { ...top, parentId };
+    return under(tag, parentId);
   });
+}
+
+/** The tag under another parent, or at the top, with everything else it carries. */
+function under(tag: SoundTag, parentId: string | undefined): SoundTag {
+  const moved: SoundTag = { ...tag };
+  if (parentId === undefined) delete moved.parentId;
+  else moved.parentId = parentId;
+  return moved;
 }
 
 export function newTagId(tags: readonly SoundTag[]): string {
@@ -229,9 +288,7 @@ export function removeTag(tags: readonly SoundTag[], id: string): SoundTag[] {
   return tags
     .filter((tag) => tag.id !== id)
     .map((tag) => {
-      if (tag.parentId !== id) return tag;
-      const top = { id: tag.id, name: tag.name };
-      return parentId === undefined ? top : { ...top, parentId };
+      return tag.parentId === id ? under(tag, parentId) : tag;
     });
 }
 

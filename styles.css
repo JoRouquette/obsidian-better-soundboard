@@ -2083,15 +2083,17 @@ input[aria-invalid="true"] {
 }
 
 /* Tag tree: each level is indented. */
-.bsb-pg-lib-tag[data-depth="1"],
-.bsb-pg-usage-row[data-depth="1"] > .bsb-pg-usage-name,
-.bsb-tag-row:not(.bsb-tag-manage)[data-depth="1"] > .setting-item-info {
+.bsb-tag-branch[data-depth="1"],
+.bsb-pg-usage-row[data-depth="1"] > .bsb-pg-usage-name:first-child,
+.bsb-tag-row:not(.bsb-tag-manage)[data-depth="1"]
+  > .setting-item-info:first-child {
   padding-inline-start: var(--size-4-4);
 }
 
-.bsb-pg-lib-tag[data-depth="2"],
-.bsb-pg-usage-row[data-depth="2"] > .bsb-pg-usage-name,
-.bsb-tag-row:not(.bsb-tag-manage)[data-depth="2"] > .setting-item-info {
+.bsb-tag-branch[data-depth="2"],
+.bsb-pg-usage-row[data-depth="2"] > .bsb-pg-usage-name:first-child,
+.bsb-tag-row:not(.bsb-tag-manage)[data-depth="2"]
+  > .setting-item-info:first-child {
   padding-inline-start: var(--size-4-8);
 }
 
@@ -2136,6 +2138,57 @@ input[aria-invalid="true"] {
 }
 
 /* A tree reads as a column, not as a wrapped line. */
-.bsb-pg-lib-tagsbody:has(> [data-depth="1"]) {
+.bsb-pg-lib-tagsbody.bsb-tag-tree {
   flex-direction: column;
+}
+
+/* A branch button, and the blank that keeps the tags without one aligned. */
+.bsb-tag-branch {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+}
+
+.bsb-tag-twisty {
+  display: inline-flex;
+  flex: 0 0 var(--size-4-6);
+  justify-content: center;
+  width: var(--size-4-6);
+  min-height: var(--size-4-6);
+  padding: 0;
+}
+
+.bsb-tag-row > .bsb-tag-twisty {
+  margin-inline-end: var(--size-4-2);
+}
+
+/* In these two lists the button follows the indent of its tag. */
+.bsb-pg-usage-row > .bsb-tag-twisty[data-depth="1"],
+.bsb-tag-row > .bsb-tag-twisty[data-depth="1"] {
+  margin-inline-start: var(--size-4-4);
+}
+
+.bsb-pg-usage-row > .bsb-tag-twisty[data-depth="2"],
+.bsb-tag-row > .bsb-tag-twisty[data-depth="2"] {
+  margin-inline-start: var(--size-4-8);
+}
+
+.is-mobile .bsb-tag-twisty {
+  flex-basis: var(--size-4-12);
+  width: var(--size-4-12);
+  min-height: var(--size-4-12);
+}
+
+.bsb-tag-lists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2) var(--size-4-4);
+  margin: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.bsb-tag-lists > p {
+  flex-basis: 100%;
+  margin: 0;
 }

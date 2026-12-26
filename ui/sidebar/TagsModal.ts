@@ -4,16 +4,21 @@ import { isFavorite } from "../../util/collections";
 import {
   TAG_TYPES,
   isTagType,
-  orderTags,
+  foldTags,
+  tagLineage,
   tagPath,
   toggleTagId,
 } from "../../util/soundTags";
 import { bandName, tr } from "../../i18n";
+import { createTwisty } from "../tagTwisty";
 
 const NO_OVERWRITE = "";
 
 /** Sets the sort tags, the default band and the overwrite of one sound. */
 export class TagsModal extends Modal {
+  /** The tag branches the user opened or closed. */
+  private readonly unfolded = new Map<string, boolean>();
+
   constructor(
     app: App,
     private readonly plugin: BetterSoundboardPlugin,
@@ -128,8 +133,22 @@ export class TagsModal extends Modal {
     }
 
     const ids = this.plugin.getTagIdsForPath(this.path);
-    for (const { tag, depth } of orderTags(tags)) {
+    const tree = tags.some((tag) => tag.parentId);
+    for (const fold of foldTags(tags, this.unfolded, ids)) {
+      const { tag, depth } = fold;
       const row = new Setting(contentEl).setName(tag.name);
+      if (tree) {
+        const twisty = createTwisty(row.settingEl, fold, tag.name, () => {
+          this.unfolded.set(tag.id, !fold.open);
+          this.render();
+          this.contentEl
+            .querySelector<HTMLElement>(`[data-fold-id="${CSS.escape(tag.id)}"]`)
+            ?.focus();
+        });
+        twisty.setAttribute("data-fold-id", tag.id);
+        twisty.setAttribute("data-depth", String(depth));
+        row.settingEl.prepend(twisty);
+      }
       row.settingEl.addClass("bsb-tag-row");
       row.settingEl.setAttr("data-depth", String(depth));
       row.addToggle((toggle) => {
@@ -144,6 +163,8 @@ export class TagsModal extends Modal {
           )
             return;
           const now = this.plugin.getTagIdsForPath(this.path);
+          for (const above of tagLineage(tags, tag.id).slice(0, -1))
+            this.unfolded.set(above.id, true);
           this.plugin.setTagIdsForPath(this.path, toggleTagId(now, tag.id));
         });
       });

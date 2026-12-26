@@ -49,6 +49,7 @@ const INVENTORY: Record<keyof SoundboardSettings, Scope> = {
   duckLevel: { scope: "hors-lot", reason: BOUNDED },
   mediaElementThresholdMB: { scope: "hors-lot", reason: BOUNDED },
   soundTags: { scope: "interne", reason: STORED },
+  activeTagLists: { scope: "interne", reason: STORED },
   bandVolumes: { scope: "interne", reason: STORED },
   userBands: { scope: "interne", reason: STORED },
   replaceAmbience: { scope: "hors-lot", reason: TOGGLE },
@@ -119,9 +120,10 @@ const LOT_KEYS: CheckedKey[] = [
 
 describe("settings inventory", () => {
   it("keeps every key of the saved settings (none added or renamed)", () => {
-    // "locale" came later, with the translation of the interface.
+    // "locale" came later, with the translation of the interface, and
+    // "activeTagLists" with the default tag lists.
     expect(Object.keys(DEFAULT_SETTINGS).sort()).toEqual(
-      [...SAVED_KEYS, "locale"].sort(),
+      [...SAVED_KEYS, "activeTagLists", "locale"].sort(),
     );
   });
 

@@ -21,7 +21,8 @@ import {
   tagFilterSummary,
 } from "../../util/tagPills";
 import {
-  orderTags,
+  foldTags,
+  tagLineage,
   tagNamesOf,
   tagPath,
   withAncestorIds,
@@ -32,6 +33,7 @@ import type IsolatedPlayer from "./IsolatedPlayer";
 import RenameSound from "./RenameSound";
 import SoundDetail from "./SoundDetail";
 import { tr, trn } from "../../i18n";
+import { createTwisty } from "../tagTwisty";
 
 const MODE_LABELS: Record<LibraryMode, string> = {
   get all() {
@@ -105,6 +107,8 @@ export default class LibraryPanel extends Component {
     soundCount: 0,
   };
   private tagSignature: string | undefined;
+  /** The tag branches the user opened or closed. */
+  private readonly unfolded = new Map<string, boolean>();
   private rendering = false;
   private soundDetail: SoundDetail | undefined;
   private renamePanel: RenameSound | undefined;
@@ -249,6 +253,9 @@ export default class LibraryPanel extends Component {
       const input = event.target as HTMLInputElement | null;
       const id = input?.dataset.tagId;
       if (!input || !id) return;
+      // The branch of a tag that is unchecked stays open under the pointer.
+      for (const tag of tagLineage(this.plugin.getSoundTags(), id).slice(0, -1))
+        this.unfolded.set(tag.id, true);
       this.tagIds = input.checked
         ? [...this.tagIds.filter((tagId) => tagId !== id), id]
         : this.tagIds.filter((tagId) => tagId !== id);
@@ -529,11 +536,17 @@ export default class LibraryPanel extends Component {
     const tags = this.plugin.getSoundTags();
     const signature = tags
       .map((tag) => `${tag.id}:${tag.name}:${tag.parentId ?? ""}`)
+      .concat([...this.unfolded].map(([id, open]) => `${id}=${open}`))
       .join("|");
     this.tagIds = this.tagIds.filter((id) => tags.some((tag) => tag.id === id));
     this.renderTagSummary();
     if (signature === this.tagSignature) return;
     this.tagSignature = signature;
+    // A redraw keeps the keyboard on the box or the branch button that had it.
+    const active = els.tags.doc.activeElement;
+    const held = ["data-tag-id", "data-fold-id"]
+      .map((name) => ({ name, id: active?.getAttribute(name) }))
+      .find((entry) => entry.id && els.tags.contains(active));
     els.tags.empty();
     // The filter stays on screen without a tag: it says where tags come from.
     if (tags.length === 0) {
@@ -542,9 +555,21 @@ export default class LibraryPanel extends Component {
         text: tr("library.noTagsYet"),
       });
     }
-    for (const { tag, depth } of orderTags(tags)) {
-      const label = els.tags.createEl("label", { cls: "bsb-pg-lib-tag" });
-      label.setAttr("data-depth", String(depth));
+    const tree = tags.some((tag) => tag.parentId);
+    els.tags.toggleClass("bsb-tag-tree", tree);
+    for (const row of foldTags(tags, this.unfolded, this.tagIds)) {
+      const { tag, depth } = row;
+      let host: HTMLElement = els.tags;
+      if (tree) {
+        host = els.tags.createDiv({ cls: "bsb-tag-branch" });
+        host.setAttr("data-depth", String(depth));
+        const twisty = createTwisty(host, row, tag.name, () => {
+          this.unfolded.set(tag.id, !row.open);
+          this.renderTagFilter();
+        });
+        twisty.setAttribute("data-fold-id", tag.id);
+      }
+      const label = host.createEl("label", { cls: "bsb-pg-lib-tag" });
       label.setAttr("title", tagPath(tags, tag.id));
       const box = label.createEl("input", {
         type: "checkbox",
@@ -554,6 +579,11 @@ export default class LibraryPanel extends Component {
       // The indent is only visual: a screen reader hears the path instead.
       if (depth > 0) box.setAttr("aria-label", tagPath(tags, tag.id));
       label.createSpan({ text: tag.name });
+    }
+    if (held?.id) {
+      els.tags
+        .querySelector<HTMLElement>(`[${held.name}="${CSS.escape(held.id)}"]`)
+        ?.focus();
     }
   }
 
