@@ -26,13 +26,26 @@ import { addIconLabel } from './icons';
 import type IsolatedPlayer from './IsolatedPlayer';
 import VolumeSlider from './VolumeSlider';
 import { SceneNameModal } from '../sidebar/SceneNameModal';
-import { tr } from '../../i18n';
+import { formatBitrate, formatDay, formatSize } from '../../util/soundInfo';
+import { getLocale, tr } from '../../i18n';
 
 let nextDetail = 0;
+
+const INFO_FIELDS = [
+  'duration',
+  'format',
+  'size',
+  'bitrate',
+  'modified',
+  'scenes',
+  'playlists',
+] as const;
+type InfoField = (typeof INFO_FIELDS)[number];
 
 interface DetailElements {
   name: HTMLElement;
   path: HTMLElement;
+  info: Record<InfoField, HTMLElement>;
   favorite: HTMLButtonElement;
   rename: HTMLButtonElement;
   renameHint: HTMLElement;
@@ -61,6 +74,8 @@ interface DetailElements {
  */
 export default class SoundDetail extends Component {
   private file: TreeFile | undefined;
+  /** The file whose duration was asked for, so it is asked once. */
+  private measured = '';
   private pillSignature = '';
   private optionSignature = '';
   private bandSignature = '';
@@ -88,6 +103,13 @@ export default class SoundDetail extends Component {
     const host = this.host;
     const name = host.createEl('h3', { cls: 'bsb-pg-lib-name' });
     const path = host.createEl('p', { cls: 'bsb-pg-lib-path' });
+
+    const infoList = host.createEl('dl', { cls: 'bsb-pg-lib-info' });
+    const info = {} as Record<InfoField, HTMLElement>;
+    for (const field of INFO_FIELDS) {
+      infoList.createEl('dt', { text: tr(`info.${field}`) });
+      info[field] = infoList.createEl('dd');
+    }
 
     const listenBox = host.createDiv({ cls: 'bsb-pg-lib-listen' });
     const listenRow = listenBox.createDiv({ cls: 'bsb-pg-lib-listenrow' });
@@ -206,6 +228,7 @@ export default class SoundDetail extends Component {
     this.els = {
       name,
       path,
+      info,
       favorite,
       rename,
       renameHint,
@@ -294,6 +317,7 @@ export default class SoundDetail extends Component {
     if (!els || !file) return;
     els.name.setText(file.name);
     els.path.setText(file.path);
+    this.renderInfo(file.path);
     const favorite = this.plugin.getCollections().favorites.includes(file.path);
     els.favorite.setAttr('aria-pressed', String(favorite));
     els.favorite.toggleClass('is-active', favorite);
@@ -314,6 +338,42 @@ export default class SoundDetail extends Component {
     this.renderTags(file.path);
     this.renderBands(file.path);
     this.renderListening(this.player.getState());
+  }
+
+  /** What the file says about itself, and where the sound is used. */
+  private renderInfo(path: string): void {
+    const els = this.els;
+    if (!els) return;
+    const locale = getLocale();
+    const unknown = tr('info.unknown');
+    const sound = this.plugin.getLibraryFile(path);
+    const names = (list: readonly string[]) =>
+      list.length > 0 ? list.join(', ') : tr('info.none');
+    els.info.format.setText(sound?.extension.toUpperCase() || unknown);
+    els.info.size.setText(formatSize(sound?.stat.size ?? 0, locale) || unknown);
+    els.info.modified.setText(formatDay(sound?.stat.mtime ?? 0, locale) || unknown);
+    els.info.scenes.setText(
+      names(
+        this.plugin
+          .getCollections()
+          .scenes.filter((scene) => scene.paths.includes(path))
+          .map((scene) => scene.name),
+      ),
+    );
+    els.info.playlists.setText(names(this.plugin.playlistsCitingPath(path)));
+
+    const measured = sound ? `${path}|${sound.stat.mtime}|${sound.stat.size}` : '';
+    if (measured === this.measured) return;
+    this.measured = measured;
+    els.info.duration.setText(unknown);
+    els.info.bitrate.setText(unknown);
+    if (!sound) return;
+    this.plugin.requestDuration(sound, (seconds, text) => {
+      // Another sound may be on screen by the time the file is read.
+      if (this.measured !== measured) return;
+      els.info.duration.setText(text || unknown);
+      els.info.bitrate.setText(formatBitrate(sound.stat.size, seconds, locale) || unknown);
+    });
   }
 
   private openSceneMenu(): void {

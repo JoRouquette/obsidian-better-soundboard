@@ -1395,6 +1395,23 @@
   overflow-wrap: anywhere;
 }
 
+.bsb-pg-lib-info {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--size-4-1) var(--size-4-3);
+  margin: 0 0 var(--size-4-3);
+  font-size: var(--font-ui-smaller);
+}
+
+.bsb-pg-lib-info dt {
+  color: var(--text-muted);
+}
+
+.bsb-pg-lib-info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .bsb-pg-lib-favorite {
   min-height: var(--bsb-pg-row-height);
 }

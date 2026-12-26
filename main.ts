@@ -546,6 +546,7 @@ export default class BetterSoundboardPlugin extends Plugin {
         const ext = file.extension.toLowerCase();
         if (this.settings.extensions?.some((e) => e.toLowerCase().replace(/^\./, '') === ext)) {
           this.refreshViews();
+          this.refreshPageViews();
         }
       }
     };
@@ -1334,7 +1335,7 @@ export default class BetterSoundboardPlugin extends Plugin {
   }
 
   /** Names of the JSON playlists whose tracks include the sound. */
-  private playlistsCitingPath(path: string): string[] {
+  playlistsCitingPath(path: string): string[] {
     const names: string[] = [];
     for (const content of Object.values(this.library.byFolder)) {
       for (const playlist of content.playlists) {
@@ -1779,6 +1780,11 @@ export default class BetterSoundboardPlugin extends Plugin {
     return this.libraryFiles.has(path);
   }
 
+  /** A sound of the library, with what its file says about itself. */
+  getLibraryFile(path: string): LibraryFile | undefined {
+    return this.libraryFiles.get(path);
+  }
+
   /** The sounds a scene can hold: the ones the sidebar can start. */
   getSceneSounds(): LibraryFile[] {
     return [...this.libraryFiles.values()];
@@ -1921,22 +1927,20 @@ export default class BetterSoundboardPlugin extends Plugin {
   // ===== Duration metadata (simple view) =====
 
   /**
-   * Request a formatted duration string for a file, using a persistent cache
-   * and a small queue of HTMLAudio metadata loaders.
+   * The duration of a file, in seconds and as text, from a persistent cache or
+   * a small queue of HTMLAudio metadata loaders. 0 and an empty text when the
+   * file cannot be read.
    */
-  requestDurationFormatted(file: LibraryFile, cb: (text: string) => void) {
-    const seconds = this.getCachedDurationSeconds(file);
-    if (seconds != null) {
-      cb(this.formatDuration(seconds));
+  requestDuration(file: LibraryFile, cb: (seconds: number, text: string) => void) {
+    const done = (seconds: number) => cb(seconds, this.formatDuration(seconds));
+    const cached = this.getCachedDurationSeconds(file);
+    if (cached != null) {
+      done(cached);
       return;
     }
 
     const path = file.path;
     let job = this.pendingDuration.get(path);
-    const wrapped = (secs: number) => {
-      cb(this.formatDuration(secs));
-    };
-
     if (!job) {
       job = {
         file,
@@ -1945,7 +1949,7 @@ export default class BetterSoundboardPlugin extends Plugin {
       };
       this.pendingDuration.set(path, job);
     }
-    job.callbacks.add(wrapped);
+    job.callbacks.add(done);
 
     this.startNextDurationJobs();
   }
@@ -1976,9 +1980,11 @@ export default class BetterSoundboardPlugin extends Plugin {
       job.loading = true;
       this.currentDurationLoads++;
 
+      // A vault file replaced during the read is updated in place: keep what was measured.
+      const before = job.file.stat ? { ...job.file.stat } : undefined;
       void this.loadDurationWithHtmlAudio(job.file)
         .then((seconds) => {
-          const stat = job.file.stat;
+          const stat = before;
           if (stat) {
             this.durations[path] = {
               seconds,
