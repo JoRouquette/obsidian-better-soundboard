@@ -1,3 +1,17 @@
+## [4.7.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.6.1...4.7.0) (2026-12-26)
+
+### Features
+
+* **page:** delete the file of a sound ([e7996f6](https://github.com/JoRouquette/obsidian-better-soundboard/commit/e7996f67460b4c9fa9ed88e2b2a374342d360dbf))
+* **page:** show the duration and file details of a sound ([07f85b9](https://github.com/JoRouquette/obsidian-better-soundboard/commit/07f85b9deabee75cd6241950a2d814aef739cf60))
+* **scenes:** create a scene with no sound and name it ([b492735](https://github.com/JoRouquette/obsidian-better-soundboard/commit/b492735b5ee14207464789b7c52f221bf5e3e613))
+
+### Bug Fixes
+
+* **page:** keep the content from showing above the tab bar ([ec9efae](https://github.com/JoRouquette/obsidian-better-soundboard/commit/ec9efae2883bab8f7b3154823a0fd770fe6d5e6b))
+* **page:** keep the last controls above the bar at the bottom ([09370a5](https://github.com/JoRouquette/obsidian-better-soundboard/commit/09370a512f5c7202a87e498b7d7974b06f3232a6))
+* **page:** play sounds from the page again ([9fe5564](https://github.com/JoRouquette/obsidian-better-soundboard/commit/9fe556476cf8db7db232c7892fb3e822d34b989e))
+
 ## [4.6.1](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.6.0...4.6.1) (2026-12-26)
 
 ### Bug Fixes
