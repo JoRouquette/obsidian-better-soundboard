@@ -1,3 +1,9 @@
+## [4.6.1](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.6.0...4.6.1) (2026-12-26)
+
+### Bug Fixes
+
+* **i18n:** keep French punctuation on the same line ([a053a56](https://github.com/JoRouquette/obsidian-better-soundboard/commit/a053a56334a0501610293f7d1762eff68eac9d6d))
+
 ## [4.6.0](https://github.com/JoRouquette/obsidian-better-soundboard/compare/4.5.0...4.6.0) (2026-12-26)
 
 ### Features
