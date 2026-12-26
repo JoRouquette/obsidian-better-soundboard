@@ -1,10 +1,10 @@
-import { App, Modal, Notice, setIcon } from "obsidian";
-import type BetterSoundboardPlugin from "../main";
-import type { LibraryFile } from "../util/externalFiles";
-import type { PlaylistInfo } from "../util/fileDiscovery";
-import { singleFadeOutMs } from "../util/fades";
-import { VaultImagePickerModal } from "./VaultImagePickerModal";
-import { tr, trn } from "../i18n";
+import { App, Modal, Notice, setIcon } from 'obsidian';
+import type BetterSoundboardPlugin from '../main';
+import type { LibraryFile } from '../util/externalFiles';
+import type { PlaylistInfo } from '../util/fileDiscovery';
+import { singleFadeOutMs } from '../util/fades';
+import { VaultImagePickerModal } from './VaultImagePickerModal';
+import { tr, trn } from '../i18n';
 
 interface PlaylistEditorTrack {
   storedPath: string;
@@ -24,7 +24,7 @@ export class JsonPlaylistEditorModal extends Modal {
   private targetFolderSelect!: HTMLSelectElement;
   private sourceFolderSelect!: HTMLSelectElement;
   private existingPlaylistSelect!: HTMLSelectElement;
-	private coverPathInput!: HTMLInputElement;
+  private coverPathInput!: HTMLInputElement;
 
   private sourceListEl!: HTMLElement;
   private selectedListEl!: HTMLElement;
@@ -32,29 +32,25 @@ export class JsonPlaylistEditorModal extends Modal {
   private deleteButton?: HTMLButtonElement;
 
   private selectedTracks: PlaylistEditorTrack[] = [];
-	private coverPath = "";
+  private coverPath = '';
 
-  constructor(
-    app: App,
-    plugin: BetterSoundboardPlugin,
-    existingPlaylistPath?: string,
-  ) {
+  constructor(app: App, plugin: BetterSoundboardPlugin, existingPlaylistPath?: string) {
     super(app);
     this.plugin = plugin;
     this.loadedPlaylistPath = existingPlaylistPath;
-    this.titleEl.setText(tr("editor.title"));
+    this.titleEl.setText(tr('editor.title'));
   }
 
   async onOpen(): Promise<void> {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.addClass("bsb-playlist-editor");
+    contentEl.addClass('bsb-playlist-editor');
 
     const folders = this.plugin.library.topFolders;
 
     if (!folders.length) {
-      contentEl.createEl("p", {
-        text: tr("editor.noFolders"),
+      contentEl.createEl('p', {
+        text: tr('editor.noFolders'),
       });
       return;
     }
@@ -70,62 +66,58 @@ export class JsonPlaylistEditorModal extends Modal {
   }
 
   onClose(): void {
-    this.contentEl.removeClass("bsb-playlist-editor");
+    this.contentEl.removeClass('bsb-playlist-editor');
   }
 
   private renderForm(folders: string[]) {
     const { contentEl } = this;
 
     const metadata = contentEl.createDiv({
-      cls: "bsb-playlist-editor-meta",
+      cls: 'bsb-playlist-editor-meta',
     });
 
     const nameRow = metadata.createDiv({
-      cls: "bsb-playlist-editor-field",
+      cls: 'bsb-playlist-editor-field',
     });
-    nameRow.createSpan({ text: tr("editor.name") });
-    this.nameInput = nameRow.createEl("input", {
-      type: "text",
-      placeholder: tr("editor.namePlaceholder"),
+    nameRow.createSpan({ text: tr('editor.name') });
+    this.nameInput = nameRow.createEl('input', {
+      type: 'text',
+      placeholder: tr('editor.namePlaceholder'),
     });
 
     const targetRow = metadata.createDiv({
-      cls: "bsb-playlist-editor-field",
+      cls: 'bsb-playlist-editor-field',
     });
-    targetRow.createSpan({ text: tr("editor.saveIn") });
-    this.targetFolderSelect = this.createFolderSelect(
-      targetRow,
-      folders,
-      tr("editor.saveIn"),
-    );
+    targetRow.createSpan({ text: tr('editor.saveIn') });
+    this.targetFolderSelect = this.createFolderSelect(targetRow, folders, tr('editor.saveIn'));
 
     const existingRow = metadata.createDiv({
-      cls: "bsb-playlist-editor-field",
+      cls: 'bsb-playlist-editor-field',
     });
-    existingRow.createSpan({ text: tr("editor.load") });
-    this.existingPlaylistSelect = existingRow.createEl("select");
-    this.existingPlaylistSelect.createEl("option", {
-      value: "",
-      text: tr("editor.createNew"),
+    existingRow.createSpan({ text: tr('editor.load') });
+    this.existingPlaylistSelect = existingRow.createEl('select');
+    this.existingPlaylistSelect.createEl('option', {
+      value: '',
+      text: tr('editor.createNew'),
     });
 
     for (const playlist of this.getJsonPlaylists()) {
-      this.existingPlaylistSelect.createEl("option", {
+      this.existingPlaylistSelect.createEl('option', {
         value: playlist.path,
         text: `${this.getFolderLabel(playlist.parent)} — ${playlist.name}`,
       });
     }
 
-    this.existingPlaylistSelect.value = this.loadedPlaylistPath ?? "";
+    this.existingPlaylistSelect.value = this.loadedPlaylistPath ?? '';
     this.existingPlaylistSelect.onchange = () => {
       const path = this.existingPlaylistSelect.value || undefined;
 
       if (!path) {
         this.loadedPlaylistPath = undefined;
         this.selectedTracks = [];
-				this.coverPath = "";
-        this.nameInput.value = "";
-				this.updateCoverPathInput();
+        this.coverPath = '';
+        this.nameInput.value = '';
+        this.updateCoverPathInput();
         if (this.deleteButton) {
           this.deleteButton.disabled = true;
         }
@@ -137,39 +129,39 @@ export class JsonPlaylistEditorModal extends Modal {
     };
 
     const sourceRow = metadata.createDiv({
-      cls: "bsb-playlist-editor-field",
+      cls: 'bsb-playlist-editor-field',
     });
-    sourceRow.createSpan({ text: tr("editor.sourceCategory") });
+    sourceRow.createSpan({ text: tr('editor.sourceCategory') });
     this.sourceFolderSelect = this.createFolderSelect(
       sourceRow,
       folders,
-      tr("editor.sourceCategory"),
+      tr('editor.sourceCategory'),
     );
     this.sourceFolderSelect.onchange = () => {
       this.renderSourceTracks();
     };
-		
+
     const coverRow = metadata.createDiv({
-      cls: "bsb-playlist-editor-field bsb-playlist-editor-cover-field",
+      cls: 'bsb-playlist-editor-field bsb-playlist-editor-cover-field',
     });
-    coverRow.createSpan({ text: tr("editor.cover") });
+    coverRow.createSpan({ text: tr('editor.cover') });
 
     const coverControls = coverRow.createDiv({
-      cls: "bsb-playlist-editor-cover-controls",
+      cls: 'bsb-playlist-editor-cover-controls',
     });
 
-    this.coverPathInput = coverControls.createEl("input", {
-      type: "text",
+    this.coverPathInput = coverControls.createEl('input', {
+      type: 'text',
       attr: {
-        readonly: "true",
-        "aria-label": tr("editor.selectedCover"),
+        readonly: 'true',
+        'aria-label': tr('editor.selectedCover'),
       },
     });
     this.updateCoverPathInput();
 
-    const chooseCoverButton = coverControls.createEl("button", {
-      text: tr("common.chooseVaultImage"),
-      attr: { type: "button" },
+    const chooseCoverButton = coverControls.createEl('button', {
+      text: tr('common.chooseVaultImage'),
+      attr: { type: 'button' },
     });
     chooseCoverButton.onclick = () => {
       new VaultImagePickerModal(this.app, (file) => {
@@ -178,62 +170,62 @@ export class JsonPlaylistEditorModal extends Modal {
       }).open();
     };
 
-    const clearCoverButton = coverControls.createEl("button", {
-      text: tr("common.clear"),
-      attr: { type: "button" },
+    const clearCoverButton = coverControls.createEl('button', {
+      text: tr('common.clear'),
+      attr: { type: 'button' },
     });
     clearCoverButton.onclick = () => {
-      this.coverPath = "";
+      this.coverPath = '';
       this.updateCoverPathInput();
     };
 
     const columns = contentEl.createDiv({
-      cls: "bsb-playlist-editor-columns",
+      cls: 'bsb-playlist-editor-columns',
     });
 
     const sourceColumn = columns.createDiv({
-      cls: "bsb-playlist-editor-column",
+      cls: 'bsb-playlist-editor-column',
     });
-    sourceColumn.createEl("h3", { text: tr("editor.available") });
+    sourceColumn.createEl('h3', { text: tr('editor.available') });
     this.sourceListEl = sourceColumn.createDiv({
-      cls: "bsb-playlist-editor-list",
+      cls: 'bsb-playlist-editor-list',
     });
 
     const selectedColumn = columns.createDiv({
-      cls: "bsb-playlist-editor-column",
+      cls: 'bsb-playlist-editor-column',
     });
     const selectedHeading = selectedColumn.createDiv({
-      cls: "bsb-playlist-editor-selected-heading",
+      cls: 'bsb-playlist-editor-selected-heading',
     });
-    selectedHeading.createEl("h3", { text: tr("editor.tracks") });
+    selectedHeading.createEl('h3', { text: tr('editor.tracks') });
     this.selectedCountEl = selectedHeading.createSpan();
     this.selectedListEl = selectedColumn.createDiv({
-      cls: "bsb-playlist-editor-list",
+      cls: 'bsb-playlist-editor-list',
     });
 
     const actions = contentEl.createDiv({
-      cls: "bsb-playlist-editor-actions",
+      cls: 'bsb-playlist-editor-actions',
     });
 
-    this.deleteButton = actions.createEl("button", {
-      text: tr("common.delete"),
-      attr: { type: "button" },
+    this.deleteButton = actions.createEl('button', {
+      text: tr('common.delete'),
+      attr: { type: 'button' },
     });
     this.deleteButton.disabled = !this.loadedPlaylistPath;
     this.deleteButton.onclick = () => {
       void this.deleteLoadedPlaylist();
     };
 
-    const cancelButton = actions.createEl("button", {
-      text: tr("common.cancel"),
-      attr: { type: "button" },
+    const cancelButton = actions.createEl('button', {
+      text: tr('common.cancel'),
+      attr: { type: 'button' },
     });
     cancelButton.onclick = () => this.close();
 
-    const saveButton = actions.createEl("button", {
-      cls: "mod-cta",
-      text: tr("editor.save"),
-      attr: { type: "button" },
+    const saveButton = actions.createEl('button', {
+      cls: 'mod-cta',
+      text: tr('editor.save'),
+      attr: { type: 'button' },
     });
     saveButton.onclick = () => {
       void this.savePlaylist();
@@ -243,17 +235,17 @@ export class JsonPlaylistEditorModal extends Modal {
   private createFolderSelect(
     parent: HTMLElement,
     folders: string[],
-		label: string,
+    label: string,
   ): HTMLSelectElement {
-    const select = parent.createEl("select", {
-      cls: "dropdown",
+    const select = parent.createEl('select', {
+      cls: 'dropdown',
       attr: {
-        "aria-label": label,
+        'aria-label': label,
       },
     });
 
     for (const folder of folders) {
-      select.createEl("option", {
+      select.createEl('option', {
         value: folder,
         text: this.getFolderLabel(folder),
       });
@@ -261,12 +253,12 @@ export class JsonPlaylistEditorModal extends Modal {
 
     return select;
   }
-	
+
   private updateCoverPathInput() {
     if (!this.coverPathInput) return;
 
     this.coverPathInput.value = this.coverPath;
-    this.coverPathInput.placeholder = tr("editor.noCover");
+    this.coverPathInput.placeholder = tr('editor.noCover');
     this.coverPathInput.title = this.coverPath;
   }
 
@@ -287,9 +279,7 @@ export class JsonPlaylistEditorModal extends Modal {
       const content = this.plugin.library.byFolder[folder];
       if (!content) continue;
 
-      playlists.push(
-        ...content.playlists.filter((playlist) => playlist.kind === "json"),
-      );
+      playlists.push(...content.playlists.filter((playlist) => playlist.kind === 'json'));
     }
 
     return playlists.sort((a, b) => {
@@ -304,14 +294,14 @@ export class JsonPlaylistEditorModal extends Modal {
       const playlist = this.plugin.findPlaylistByPath(path);
 
       if (!playlist) {
-        throw new Error(tr("editor.playlistGone"));
+        throw new Error(tr('editor.playlistGone'));
       }
 
       this.loadedPlaylistPath = path;
       this.nameInput.value = document.name;
       this.targetFolderSelect.value = playlist.parent;
       this.sourceFolderSelect.value = playlist.parent;
-      this.coverPath = document.cover ?? "";
+      this.coverPath = document.cover ?? '';
       this.updateCoverPathInput();
       this.selectedTracks = document.tracks.map((storedPath) => ({
         storedPath,
@@ -327,7 +317,7 @@ export class JsonPlaylistEditorModal extends Modal {
       this.renderSelectedTracks();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      new Notice(tr("editor.loadFailed", { message }));
+      new Notice(tr('editor.loadFailed', { message }));
     }
   }
 
@@ -342,17 +332,13 @@ export class JsonPlaylistEditorModal extends Modal {
     const sourceFolder = this.sourceFolderSelect.value;
     const files = this.plugin
       .getAllAudioFiles()
-      .filter(
-        (file) =>
-          file.path === sourceFolder ||
-          file.path.startsWith(`${sourceFolder}/`),
-      )
+      .filter((file) => file.path === sourceFolder || file.path.startsWith(`${sourceFolder}/`))
       .sort((a, b) => a.path.localeCompare(b.path));
 
     if (!files.length) {
       this.sourceListEl.createDiv({
-        cls: "bsb-playlist-editor-empty",
-        text: tr("editor.noFiles"),
+        cls: 'bsb-playlist-editor-empty',
+        text: tr('editor.noFiles'),
       });
       return;
     }
@@ -363,10 +349,8 @@ export class JsonPlaylistEditorModal extends Modal {
     };
 
     for (const file of files) {
-      const relativePath = file.path
-        .slice(sourceFolder.length)
-        .replace(/^\/+/, "");
-      const parts = relativePath.split("/").filter(Boolean);
+      const relativePath = file.path.slice(sourceFolder.length).replace(/^\/+/, '');
+      const parts = relativePath.split('/').filter(Boolean);
       const fileName = parts.pop();
 
       if (!fileName) continue;
@@ -394,26 +378,21 @@ export class JsonPlaylistEditorModal extends Modal {
     });
   }
 
-  private renderTrackTreeNode(
-    parent: HTMLElement,
-    node: TrackTreeNode,
-  ) {
-    for (const file of node.files.sort((a, b) =>
-      a.basename.localeCompare(b.basename),
-    )) {
+  private renderTrackTreeNode(parent: HTMLElement, node: TrackTreeNode) {
+    for (const file of node.files.sort((a, b) => a.basename.localeCompare(b.basename))) {
       this.renderAvailableTrack(parent, file);
     }
 
     for (const [name, child] of [...node.folders.entries()].sort(([a], [b]) =>
       a.localeCompare(b),
     )) {
-      const details = parent.createEl("details", {
-        cls: "bsb-playlist-editor-folder",
+      const details = parent.createEl('details', {
+        cls: 'bsb-playlist-editor-folder',
       });
-      details.createEl("summary", { text: name });
+      details.createEl('summary', { text: name });
 
       const children = details.createDiv({
-        cls: "bsb-playlist-editor-folder-children",
+        cls: 'bsb-playlist-editor-folder-children',
       });
       this.renderTrackTreeNode(children, child);
     }
@@ -421,20 +400,16 @@ export class JsonPlaylistEditorModal extends Modal {
 
   private renderAvailableTrack(parent: HTMLElement, file: LibraryFile) {
     const row = parent.createDiv({
-      cls: "bsb-playlist-editor-track-row",
+      cls: 'bsb-playlist-editor-track-row',
     });
 
     row.createSpan({
-      cls: "bsb-playlist-editor-track-name",
+      cls: 'bsb-playlist-editor-track-name',
       text: file.basename,
       title: file.path,
     });
 
-    const addButton = this.createIconButton(
-      row,
-      "plus",
-      tr("editor.addTrack"),
-    );
+    const addButton = this.createIconButton(row, 'plus', tr('editor.addTrack'));
     addButton.onclick = () => {
       this.selectedTracks.push({
         storedPath: this.plugin.getJsonPlaylistTrackPath(file),
@@ -443,12 +418,12 @@ export class JsonPlaylistEditorModal extends Modal {
       this.renderSelectedTracks();
     };
 
-    const playButton = this.createIconButton(row, "play", tr("editor.preview"));
+    const playButton = this.createIconButton(row, 'play', tr('editor.preview'));
     playButton.onclick = () => {
       void this.plugin.playFromQuickPicker(file);
     };
 
-    const stopButton = this.createIconButton(row, "square", tr("editor.stop"));
+    const stopButton = this.createIconButton(row, 'square', tr('editor.stop'));
     stopButton.onclick = () => {
       void this.plugin.engine.stopByFile(file, singleFadeOutMs(this.plugin.settings));
     };
@@ -462,66 +437,59 @@ export class JsonPlaylistEditorModal extends Modal {
   private renderSelectedTracks() {
     const previousScrollTop = this.selectedListEl.scrollTop;
     this.selectedListEl.empty();
-    this.selectedCountEl.setText(trn("editor.trackCount", this.selectedTracks.length));
+    this.selectedCountEl.setText(trn('editor.trackCount', this.selectedTracks.length));
 
     if (!this.selectedTracks.length) {
       this.selectedListEl.createDiv({
-        cls: "bsb-playlist-editor-empty",
-        text: tr("editor.addFromSource"),
+        cls: 'bsb-playlist-editor-empty',
+        text: tr('editor.addFromSource'),
       });
       return;
     }
 
     this.selectedTracks.forEach((entry, index) => {
       const row = this.selectedListEl.createDiv({
-        cls: "bsb-playlist-editor-track-row",
+        cls: 'bsb-playlist-editor-track-row',
       });
 
       row.createSpan({
-        cls: "bsb-playlist-editor-track-index",
+        cls: 'bsb-playlist-editor-track-index',
         text: `${index + 1}.`,
       });
 
       row.createSpan({
         cls: entry.file
-          ? "bsb-playlist-editor-track-name"
-          : "bsb-playlist-editor-track-name is-missing",
-        text: entry.file
-          ? entry.file.basename
-          : tr("editor.missing", { path: entry.storedPath }),
+          ? 'bsb-playlist-editor-track-name'
+          : 'bsb-playlist-editor-track-name is-missing',
+        text: entry.file ? entry.file.basename : tr('editor.missing', { path: entry.storedPath }),
         title: entry.storedPath,
       });
 
-      const upButton = this.createIconButton(row, "arrow-up", tr("common.moveUp"));
+      const upButton = this.createIconButton(row, 'arrow-up', tr('common.moveUp'));
       upButton.disabled = index === 0;
       upButton.onclick = () => {
         this.moveTrack(index, index - 1);
       };
 
-      const downButton = this.createIconButton(
-        row,
-        "arrow-down",
-        tr("common.moveDown"),
-      );
-      downButton.disabled =
-        index === this.selectedTracks.length - 1;
+      const downButton = this.createIconButton(row, 'arrow-down', tr('common.moveDown'));
+      downButton.disabled = index === this.selectedTracks.length - 1;
       downButton.onclick = () => {
         this.moveTrack(index, index + 1);
       };
 
       if (entry.file) {
-        const playButton = this.createIconButton(row, "play", tr("editor.preview"));
+        const playButton = this.createIconButton(row, 'play', tr('editor.preview'));
         playButton.onclick = () => {
           void this.plugin.playFromQuickPicker(entry.file!);
         };
 
-        const stopButton = this.createIconButton(row, "square", tr("editor.stop"));
+        const stopButton = this.createIconButton(row, 'square', tr('editor.stop'));
         stopButton.onclick = () => {
           void this.plugin.engine.stopByFile(entry.file!, singleFadeOutMs(this.plugin.settings));
         };
       }
 
-      const removeButton = this.createIconButton(row, "x", tr("editor.removeTrack"));
+      const removeButton = this.createIconButton(row, 'x', tr('editor.removeTrack'));
       removeButton.onclick = () => {
         this.selectedTracks.splice(index, 1);
         this.renderSelectedTracks();
@@ -543,16 +511,12 @@ export class JsonPlaylistEditorModal extends Modal {
     this.renderSelectedTracks();
   }
 
-  private createIconButton(
-    parent: HTMLElement,
-    icon: string,
-    label: string,
-  ): HTMLButtonElement {
-    const button = parent.createEl("button", {
-      cls: "bsb-icon-btn",
+  private createIconButton(parent: HTMLElement, icon: string, label: string): HTMLButtonElement {
+    const button = parent.createEl('button', {
+      cls: 'bsb-icon-btn',
       attr: {
-        type: "button",
-        "aria-label": label,
+        type: 'button',
+        'aria-label': label,
       },
     });
 
@@ -568,15 +532,15 @@ export class JsonPlaylistEditorModal extends Modal {
         parentFolder: this.targetFolderSelect.value,
         name: this.nameInput.value,
         tracks: this.selectedTracks.map((track) => track.storedPath),
-				coverPath: this.coverPath || undefined,
+        coverPath: this.coverPath || undefined,
       });
 
-      new Notice(tr("editor.saved"));
+      new Notice(tr('editor.saved'));
       this.loadedPlaylistPath = path;
       this.close();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      new Notice(tr("editor.saveFailed", { message }));
+      new Notice(tr('editor.saveFailed', { message }));
     }
   }
 
@@ -585,11 +549,11 @@ export class JsonPlaylistEditorModal extends Modal {
 
     try {
       await this.plugin.deleteJsonPlaylist(this.loadedPlaylistPath);
-      new Notice(tr("editor.deleted"));
+      new Notice(tr('editor.deleted'));
       this.close();
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      new Notice(tr("editor.deleteFailed", { message }));
+      new Notice(tr('editor.deleteFailed', { message }));
     }
   }
 }

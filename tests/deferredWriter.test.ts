@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DeferredWriter } from "../util/deferredWriter";
-import type { TimerApi } from "../util/rescanScheduler";
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DeferredWriter } from '../util/deferredWriter';
+import type { TimerApi } from '../util/rescanScheduler';
 
 const timers: TimerApi = {
   setTimeout: (cb, ms) => setTimeout(cb, ms),
@@ -8,7 +8,7 @@ const timers: TimerApi = {
   now: () => Date.now(),
 };
 
-describe("DeferredWriter", () => {
+describe('DeferredWriter', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -16,7 +16,7 @@ describe("DeferredWriter", () => {
     vi.useRealTimers();
   });
 
-  it("coalesces a burst of schedule() calls into one write after the delay", async () => {
+  it('coalesces a burst of schedule() calls into one write after the delay', async () => {
     const write = vi.fn(async () => undefined);
     const w = new DeferredWriter(write, timers, { delayMs: 2000 });
     for (let i = 0; i < 50; i++) {
@@ -29,7 +29,7 @@ describe("DeferredWriter", () => {
     expect(w.hasPending).toBe(false);
   });
 
-  it("flush writes immediately and cancels the pending timer", async () => {
+  it('flush writes immediately and cancels the pending timer', async () => {
     const write = vi.fn(async () => undefined);
     const w = new DeferredWriter(write, timers, { delayMs: 2000 });
     w.schedule();
@@ -39,7 +39,7 @@ describe("DeferredWriter", () => {
     expect(write).toHaveBeenCalledTimes(1);
   });
 
-  it("never runs two writes in parallel and coalesces queued flushes", async () => {
+  it('never runs two writes in parallel and coalesces queued flushes', async () => {
     let active = 0;
     let maxActive = 0;
     const releases: Array<() => void> = [];
@@ -74,12 +74,16 @@ describe("DeferredWriter", () => {
     expect(write).toHaveBeenCalledTimes(2);
   });
 
-  it("writes the state as it is when the write starts", async () => {
+  it('writes the state as it is when the write starts', async () => {
     const state = { v: 1 };
     const written: number[] = [];
-    const w = new DeferredWriter(async () => {
-      written.push(state.v);
-    }, timers, { delayMs: 2000 });
+    const w = new DeferredWriter(
+      async () => {
+        written.push(state.v);
+      },
+      timers,
+      { delayMs: 2000 },
+    );
     state.v = 1;
     w.schedule();
     state.v = 2;
@@ -88,11 +92,11 @@ describe("DeferredWriter", () => {
     expect(written).toEqual([3]);
   });
 
-  it("reports errors, resolves, and keeps working", async () => {
+  it('reports errors, resolves, and keeps working', async () => {
     const onError = vi.fn();
     const write = vi
       .fn<() => Promise<void>>()
-      .mockRejectedValueOnce(new Error("disk full"))
+      .mockRejectedValueOnce(new Error('disk full'))
       .mockResolvedValue(undefined);
     const w = new DeferredWriter(write, timers, { onError });
     await expect(w.flush()).resolves.toBeUndefined();
@@ -101,7 +105,7 @@ describe("DeferredWriter", () => {
     expect(write).toHaveBeenCalledTimes(2);
   });
 
-  it("flushIfPending writes only when a deferred change is waiting", async () => {
+  it('flushIfPending writes only when a deferred change is waiting', async () => {
     const write = vi.fn(async () => undefined);
     const w = new DeferredWriter(write, timers, { delayMs: 2000 });
 
@@ -119,7 +123,7 @@ describe("DeferredWriter", () => {
     expect(write).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps changes requested while a write is in flight", async () => {
+  it('keeps changes requested while a write is in flight', async () => {
     const seen: number[] = [];
     const state = { v: 1 };
     let release: () => void = () => undefined;
@@ -147,7 +151,7 @@ describe("DeferredWriter", () => {
     expect(seen).toEqual([1, 2]);
   });
 
-  it("dispose drops deferred writes but flush still works for the final save", async () => {
+  it('dispose drops deferred writes but flush still works for the final save', async () => {
     const write = vi.fn(async () => undefined);
     const w = new DeferredWriter(write, timers, { delayMs: 100 });
     w.schedule();

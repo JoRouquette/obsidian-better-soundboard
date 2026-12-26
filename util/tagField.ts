@@ -3,9 +3,9 @@
  * exist), suggest the tags that fit what is typed, remove one. Pure functions: no DOM, no plugin.
  */
 
-import { tr, trn } from "../i18n";
-import { newTagId, type SoundTag } from "./soundTags";
-import { validateTagName } from "./usageSettings";
+import { tr, trn } from '../i18n';
+import { newTagId, type SoundTag } from './soundTags';
+import { validateTagName } from './usageSettings';
 
 /** The most suggestions the list shows. */
 export const MAX_SUGGESTIONS = 8;
@@ -28,10 +28,7 @@ export type AddTagResult = AddTagSuccess | { ok: false; error: string };
  * The tag that has this name: the case does not count, the accents do (the same rule as the Usage
  * tab). The name is trimmed first. An empty name has no tag.
  */
-export function findTagByName(
-  tags: readonly SoundTag[],
-  raw: string,
-): SoundTag | undefined {
+export function findTagByName(tags: readonly SoundTag[], raw: string): SoundTag | undefined {
   const lower = raw.trim().toLowerCase();
   return tags.find((tag) => tag.name.toLowerCase() === lower);
 }
@@ -51,9 +48,7 @@ export function addTagAndAssign(
     return {
       ok: true,
       tags: [...tags],
-      tagIds: assignedIds.includes(existing.id)
-        ? [...assignedIds]
-        : [...assignedIds, existing.id],
+      tagIds: assignedIds.includes(existing.id) ? [...assignedIds] : [...assignedIds, existing.id],
       tagId: existing.id,
       created: false,
     };
@@ -77,7 +72,7 @@ export function removeTagId(ids: readonly string[], tagId: string): string[] {
 
 /** Lower case and no accent, to compare what is typed with a name. */
 export function foldForSearch(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
 /**
@@ -98,7 +93,7 @@ export function suggestTags(
   for (const tag of tags) {
     if (assignedIds.includes(tag.id)) continue;
     const name = foldForSearch(tag.name);
-    if (needle !== "" && name === needle) exact.push(tag);
+    if (needle !== '' && name === needle) exact.push(tag);
     else if (name.startsWith(needle)) starts.push(tag);
     else if (name.includes(needle)) holds.push(tag);
   }
@@ -110,19 +105,15 @@ export function suggestTags(
  * count): the list then offers to create it. A name that is too long is still offered: the
  * refusal says why.
  */
-export function offersCreation(
-  tags: readonly SoundTag[],
-  query: string,
-): boolean {
-  return query.trim() !== "" && findTagByName(tags, query) === undefined;
+export function offersCreation(tags: readonly SoundTag[], query: string): boolean {
+  return query.trim() !== '' && findTagByName(tags, query) === undefined;
 }
 
 /** A line of the suggestion list: a tag the sound lacks, or the creation of the typed name. */
-export type TagOption =
-  { kind: "tag"; tag: SoundTag } | { kind: "create"; name: string };
+export type TagOption = { kind: 'tag'; tag: SoundTag } | { kind: 'create'; name: string };
 
 export function optionName(option: TagOption): string {
-  return option.kind === "tag" ? option.tag.name : option.name;
+  return option.kind === 'tag' ? option.tag.name : option.name;
 }
 
 /** The lines of the list: the tags that fit what is typed, then the creation of the typed name. */
@@ -131,11 +122,11 @@ export function buildOptions(
   assignedIds: readonly string[],
   query: string,
 ): TagOption[] {
-  const options: TagOption[] = suggestTags(tags, assignedIds, query).map(
-    (tag) => ({ kind: "tag", tag }),
-  );
-  if (offersCreation(tags, query))
-    options.push({ kind: "create", name: query.trim() });
+  const options: TagOption[] = suggestTags(tags, assignedIds, query).map((tag) => ({
+    kind: 'tag',
+    tag,
+  }));
+  if (offersCreation(tags, query)) options.push({ kind: 'create', name: query.trim() });
   return options;
 }
 
@@ -152,17 +143,17 @@ export function pickOnEnter(
   options: readonly TagOption[],
   activeIndex: number,
   query: string,
-): { kind: "none" } | { kind: "assign"; name: string } {
+): { kind: 'none' } | { kind: 'assign'; name: string } {
   const active = options[activeIndex];
-  if (active) return { kind: "assign", name: optionName(active) };
-  if (query.trim() === "") return { kind: "none" };
-  return { kind: "assign", name: query };
+  if (active) return { kind: 'assign', name: optionName(active) };
+  if (query.trim() === '') return { kind: 'none' };
+  return { kind: 'assign', name: query };
 }
 
 /** What the status line says about the list when it opens or changes. */
 export function describeSuggestions(count: number): string {
-  if (count === 0) return tr("detail.noMatch");
-  return trn("detail.suggestions", count);
+  if (count === 0) return tr('detail.noMatch');
+  return trn('detail.suggestions', count);
 }
 
 /** The two writes of the plugin that a tag change needs. */
@@ -186,8 +177,7 @@ export function applyTagResult(
 ): boolean {
   try {
     if (result.created) writer.setSoundTags(result.tags);
-    if (result.tagIds.length !== before.ids.length)
-      writer.setTagIdsForPath(path, result.tagIds);
+    if (result.tagIds.length !== before.ids.length) writer.setTagIdsForPath(path, result.tagIds);
     return true;
   } catch (error) {
     report(error);

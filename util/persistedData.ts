@@ -7,19 +7,10 @@
  * are clamped; empty preference entries are dropped.
  */
 
-import { sanitizeCollections, type Collections } from "./collections";
-import {
-  keepKnownBands,
-  sanitizeBandVolumes,
-  sanitizeUserBands,
-} from "./bands";
-import { migratePrefsToBands, readLegacyTags } from "./bandMigration";
-import {
-  isTagType,
-  keepKnownTags,
-  sanitizeTags,
-  type TagType,
-} from "./soundTags";
+import { sanitizeCollections, type Collections } from './collections';
+import { keepKnownBands, sanitizeBandVolumes, sanitizeUserBands } from './bands';
+import { migratePrefsToBands, readLegacyTags } from './bandMigration';
+import { isTagType, keepKnownTags, sanitizeTags, type TagType } from './soundTags';
 
 /**
  * 2: tags, collections and the cleanup of the per-sound fields.
@@ -32,31 +23,31 @@ export const SCHEMA_VERSION = 6;
 
 /** Settings dropped by schema 4: mergeWithDefaults keeps unknown keys, so they are removed on purpose. */
 const SETTINGS_DROPPED_IN_4 = new Set([
-  "tileSizingMode",
-  "tileAspectRatioPreset",
-  "tileHeightPx",
-  "style",
+  'tileSizingMode',
+  'tileAspectRatioPreset',
+  'tileHeightPx',
+  'style',
 ]);
 
 /** Top-level keys this version writes itself; any other key of the file is kept as it is. */
 const KNOWN_TOP_KEYS = new Set([
-  "schemaVersion",
-  "settings",
-  "soundPrefs",
-  "playlistPrefs",
-  "durations",
-  "collections",
-  "unknownKeys",
+  'schemaVersion',
+  'settings',
+  'soundPrefs',
+  'playlistPrefs',
+  'durations',
+  'collections',
+  'unknownKeys',
 ]);
 
-const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 const ENUMS: Record<string, readonly string[]> = {
-  locale: ["system", "en", "fr"],
-  soundLibraryLocation: ["vault", "external"],
-  arrangementFirst: ["default", "sounds", "ambience", "playlists"],
-  arrangementSecond: ["default", "sounds", "ambience", "playlists"],
-  arrangementThird: ["default", "sounds", "ambience", "playlists"],
+  locale: ['system', 'en', 'fr'],
+  soundLibraryLocation: ['vault', 'external'],
+  arrangementFirst: ['default', 'sounds', 'ambience', 'playlists'],
+  arrangementSecond: ['default', 'sounds', 'ambience', 'playlists'],
+  arrangementThird: ['default', 'sounds', 'ambience', 'playlists'],
 };
 
 const RANGES: Record<string, readonly [number, number]> = {
@@ -71,11 +62,11 @@ const RANGES: Record<string, readonly [number, number]> = {
 };
 
 function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 function isFiniteNumber(v: unknown): v is number {
-  return typeof v === "number" && Number.isFinite(v);
+  return typeof v === 'number' && Number.isFinite(v);
 }
 
 function clamp(n: number, [min, max]: readonly [number, number]): number {
@@ -87,10 +78,7 @@ function clone<T>(value: T): T {
 }
 
 /** Merges `raw` over `defaults`, keeping only values of the expected type. */
-export function mergeWithDefaults<T extends object>(
-  defaults: T,
-  raw: unknown,
-): T {
+export function mergeWithDefaults<T extends object>(defaults: T, raw: unknown): T {
   const source = isRecord(raw) ? raw : {};
   const out: Record<string, unknown> = {};
   const defs = defaults as Record<string, unknown>;
@@ -103,11 +91,7 @@ export function mergeWithDefaults<T extends object>(
 
   // Keys the defaults do not know (optional fields, newer versions) are kept.
   for (const key of Object.keys(source)) {
-    if (
-      FORBIDDEN_KEYS.has(key) ||
-      Object.prototype.hasOwnProperty.call(defs, key)
-    )
-      continue;
+    if (FORBIDDEN_KEYS.has(key) || Object.prototype.hasOwnProperty.call(defs, key)) continue;
     out[key] = source[key];
   }
 
@@ -116,13 +100,13 @@ export function mergeWithDefaults<T extends object>(
 
 function mergeValue(key: string, def: unknown, value: unknown): unknown {
   // Tag definitions are objects: they have their own reader.
-  if (key === "soundTags") return sanitizeTags(value);
-  if (key === "bandVolumes") return sanitizeBandVolumes(value);
-  if (key === "userBands") return sanitizeUserBands(value);
+  if (key === 'soundTags') return sanitizeTags(value);
+  if (key === 'bandVolumes') return sanitizeBandVolumes(value);
+  if (key === 'userBands') return sanitizeUserBands(value);
   if (value === undefined) return clone(def);
 
   if (Array.isArray(def)) {
-    if (Array.isArray(value) && value.every((v) => typeof v === "string")) {
+    if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
       return [...value];
     }
     return clone(def);
@@ -135,76 +119,69 @@ function mergeValue(key: string, def: unknown, value: unknown): unknown {
     return mergeWithDefaults(def, value);
   }
 
-  if (typeof def === "number") {
+  if (typeof def === 'number') {
     if (!isFiniteNumber(value)) return def;
     const range = RANGES[key];
     return range ? clamp(value, range) : value;
   }
 
-  if (typeof def === "string") {
-    if (typeof value !== "string") return def;
+  if (typeof def === 'string') {
+    if (typeof value !== 'string') return def;
     const allowed = ENUMS[key];
     return allowed && !allowed.includes(value) ? def : value;
   }
 
-  if (typeof def === "boolean") {
-    return typeof value === "boolean" ? value : def;
+  if (typeof def === 'boolean') {
+    return typeof value === 'boolean' ? value : def;
   }
 
   return clone(def);
 }
 
 /** Free-form `Record<string, string>` such as folderViewModes. */
-function sanitizeStringRecord(
-  value: Record<string, unknown>,
-): Record<string, string> {
+function sanitizeStringRecord(value: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(value)) {
     if (FORBIDDEN_KEYS.has(k)) continue;
-    if (typeof v === "string") out[k] = v;
+    if (typeof v === 'string') out[k] = v;
   }
   return out;
 }
 
-type FieldKind =
-  "boolean" | "volume" | "nonNegative" | "stringList" | "tagType" | "id";
+type FieldKind = 'boolean' | 'volume' | 'nonNegative' | 'stringList' | 'tagType' | 'id';
 
 const SOUND_FIELDS: Record<string, FieldKind> = {
-  loop: "boolean",
-  volume: "volume",
-  tags: "stringList",
-  band: "tagType",
-  overwrite: "id",
+  loop: 'boolean',
+  volume: 'volume',
+  tags: 'stringList',
+  band: 'tagType',
+  overwrite: 'id',
 };
 
 const PLAYLIST_FIELDS: Record<string, FieldKind> = {
-  loop: "boolean",
-  shuffle: "boolean",
-  randomSingleTrackLoop: "boolean",
-  volume: "volume",
-  fadeInMs: "nonNegative",
-  fadeOutMs: "nonNegative",
+  loop: 'boolean',
+  shuffle: 'boolean',
+  randomSingleTrackLoop: 'boolean',
+  volume: 'volume',
+  fadeInMs: 'nonNegative',
+  fadeOutMs: 'nonNegative',
 };
 
 function sanitizeField(kind: FieldKind, value: unknown): unknown {
   switch (kind) {
-    case "boolean":
-      return typeof value === "boolean" ? value : undefined;
-    case "volume":
+    case 'boolean':
+      return typeof value === 'boolean' ? value : undefined;
+    case 'volume':
       return isFiniteNumber(value) ? clamp(value, [0, 1]) : undefined;
-    case "nonNegative":
+    case 'nonNegative':
       return isFiniteNumber(value) ? Math.max(0, value) : undefined;
-    case "tagType":
+    case 'tagType':
       return isTagType(value) ? value : undefined;
-    case "id":
-      return typeof value === "string" && value.trim() !== ""
-        ? value.trim()
-        : undefined;
-    case "stringList": {
+    case 'id':
+      return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+    case 'stringList': {
       if (!Array.isArray(value)) return undefined;
-      const ids = value.filter(
-        (v): v is string => typeof v === "string" && v !== "",
-      );
+      const ids = value.filter((v): v is string => typeof v === 'string' && v !== '');
       const unique = ids.filter((v, i) => ids.indexOf(v) === i);
       return unique.length > 0 ? unique : undefined;
     }
@@ -230,15 +207,11 @@ function sanitizePrefMap<T extends object>(
   return out;
 }
 
-export function sanitizeSoundPrefs<T extends object>(
-  raw: unknown,
-): Record<string, T> {
+export function sanitizeSoundPrefs<T extends object>(raw: unknown): Record<string, T> {
   return sanitizePrefMap<T>(raw, SOUND_FIELDS);
 }
 
-export function sanitizePlaylistPrefs<T extends object>(
-  raw: unknown,
-): Record<string, T> {
+export function sanitizePlaylistPrefs<T extends object>(raw: unknown): Record<string, T> {
   return sanitizePrefMap<T>(raw, PLAYLIST_FIELDS);
 }
 
@@ -248,21 +221,14 @@ export interface DurationLike {
   size: number;
 }
 
-export function sanitizeDurations<T extends DurationLike>(
-  raw: unknown,
-): Record<string, T> {
+export function sanitizeDurations<T extends DurationLike>(raw: unknown): Record<string, T> {
   const out: Record<string, T> = {};
   if (!isRecord(raw)) return out;
 
   for (const [key, entry] of Object.entries(raw)) {
     if (FORBIDDEN_KEYS.has(key) || !isRecord(entry)) continue;
     const { seconds, mtime, size } = entry;
-    if (
-      isFiniteNumber(seconds) &&
-      seconds >= 0 &&
-      isFiniteNumber(mtime) &&
-      isFiniteNumber(size)
-    ) {
+    if (isFiniteNumber(seconds) && seconds >= 0 && isFiniteNumber(mtime) && isFiniteNumber(size)) {
       out[key] = { seconds, mtime, size } as T;
     }
   }
@@ -270,9 +236,7 @@ export function sanitizeDurations<T extends DurationLike>(
 }
 
 /** Copy of a preference map without the empty entries created by lazy reads. */
-export function pruneEmptyEntries<T extends object>(
-  map: Record<string, T>,
-): Record<string, T> {
+export function pruneEmptyEntries<T extends object>(map: Record<string, T>): Record<string, T> {
   const out: Record<string, T> = {};
   for (const [key, entry] of Object.entries(map)) {
     if (Object.keys(entry).length > 0) out[key] = entry;
@@ -280,12 +244,7 @@ export function pruneEmptyEntries<T extends object>(
   return out;
 }
 
-export interface SanitizedData<
-  S,
-  SP extends object,
-  PP extends object,
-  D extends DurationLike,
-> {
+export interface SanitizedData<S, SP extends object, PP extends object, D extends DurationLike> {
   schemaVersion: number;
   settings: S;
   soundPrefs: Record<string, SP>;
@@ -298,9 +257,7 @@ export interface SanitizedData<
 
 /** The schema a file was written with; 0 when it says nothing. */
 export function schemaVersionOf(raw: unknown): number {
-  return isRecord(raw) && isFiniteNumber(raw.schemaVersion)
-    ? raw.schemaVersion
-    : 0;
+  return isRecord(raw) && isFiniteNumber(raw.schemaVersion) ? raw.schemaVersion : 0;
 }
 
 /** True when the file comes from an older schema and holds data worth a copy before the rewrite. */
@@ -316,12 +273,9 @@ export function backupFileName(raw: unknown): string {
 }
 
 /** The object written to data.json: the sanitized sections plus the keys this version does not know. */
-export function toPersistedObject<
-  S,
-  SP extends object,
-  PP extends object,
-  D extends DurationLike,
->(data: SanitizedData<S, SP, PP, D>): Record<string, unknown> {
+export function toPersistedObject<S, SP extends object, PP extends object, D extends DurationLike>(
+  data: SanitizedData<S, SP, PP, D>,
+): Record<string, unknown> {
   const { unknownKeys, ...known } = data;
   return { ...unknownKeys, ...known };
 }
@@ -334,30 +288,24 @@ export function sanitizePersistedData<
   D extends DurationLike,
 >(raw: unknown, defaultSettings: S): SanitizedData<S, SP, PP, D> {
   const source = isRecord(raw) ? raw : {};
-  const previous = isFiniteNumber(source.schemaVersion)
-    ? source.schemaVersion
-    : 0;
+  const previous = isFiniteNumber(source.schemaVersion) ? source.schemaVersion : 0;
 
   const merged = mergeWithDefaults(defaultSettings, source.settings);
   const settings: S =
     previous < 4
       ? (Object.fromEntries(
-          Object.entries(merged).filter(
-            ([key]) => !SETTINGS_DROPPED_IN_4.has(key),
-          ),
+          Object.entries(merged).filter(([key]) => !SETTINGS_DROPPED_IN_4.has(key)),
         ) as S)
       : merged;
   const tags = sanitizeTags((settings as { soundTags?: unknown }).soundTags);
-  const userBands = sanitizeUserBands(
-    (settings as { userBands?: unknown }).userBands,
-  );
+  const userBands = sanitizeUserBands((settings as { userBands?: unknown }).userBands);
   // Schema 2 gave each tag a type and a volume: they move to the bands of the sounds.
   // Only the tags that 3.1.3 itself kept count: sanitizeTags drops an empty or a repeated name.
   const legacyTags =
     previous < 3
-      ? readLegacyTags(
-          isRecord(source.settings) ? source.settings.soundTags : undefined,
-        ).filter((legacy) => tags.some((tag) => tag.id === legacy.id))
+      ? readLegacyTags(isRecord(source.settings) ? source.settings.soundTags : undefined).filter(
+          (legacy) => tags.some((tag) => tag.id === legacy.id),
+        )
       : [];
   type Pref = SP & {
     tags?: string[];
@@ -370,17 +318,14 @@ export function sanitizePersistedData<
     previous < 3 ? migratePrefsToBands(rawPrefs, legacyTags) : rawPrefs;
   const unknownKeys: Record<string, unknown> = {};
   for (const key of Object.keys(source)) {
-    if (!KNOWN_TOP_KEYS.has(key) && !FORBIDDEN_KEYS.has(key))
-      unknownKeys[key] = source[key];
+    if (!KNOWN_TOP_KEYS.has(key) && !FORBIDDEN_KEYS.has(key)) unknownKeys[key] = source[key];
   }
 
   return {
     schemaVersion: Math.max(previous, SCHEMA_VERSION),
     settings,
     // A sound only keeps the tags that exist.
-    soundPrefs: pruneEmptyEntries(
-      keepKnownBands(keepKnownTags(prefs, tags), userBands),
-    ),
+    soundPrefs: pruneEmptyEntries(keepKnownBands(keepKnownTags(prefs, tags), userBands)),
     playlistPrefs: sanitizePlaylistPrefs<PP>(source.playlistPrefs),
     durations: sanitizeDurations<D>(source.durations),
     collections: sanitizeCollections(source.collections),
@@ -400,15 +345,12 @@ export function deepEqual(a: unknown, b: unknown): boolean {
       a.every((v, i) => deepEqual(v, b[i]))
     );
   }
-  if (typeof a === "object" && typeof b === "object") {
+  if (typeof a === 'object' && typeof b === 'object') {
     const ra = a as Record<string, unknown>;
     const rb = b as Record<string, unknown>;
     const ka = Object.keys(ra);
     if (ka.length !== Object.keys(rb).length) return false;
-    return ka.every(
-      (k) =>
-        Object.prototype.hasOwnProperty.call(rb, k) && deepEqual(ra[k], rb[k]),
-    );
+    return ka.every((k) => Object.prototype.hasOwnProperty.call(rb, k) && deepEqual(ra[k], rb[k]));
   }
   return false;
 }

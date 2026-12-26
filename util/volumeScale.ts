@@ -1,5 +1,5 @@
-import { tr } from "../i18n";
-import { clamp01 } from "./bands";
+import { tr } from '../i18n';
+import { clamp01 } from './bands';
 
 /** The sliders of the page run from 0 to 100; the stored volume stays between 0 and 1, on a linear curve. */
 export const VOLUME_MIN = 0;
@@ -32,7 +32,7 @@ export function percentToVolume(percent: number): number {
 /** What a slider says about its value: "Muted" at 0, "N %" otherwise. */
 export function volumeLabel(percent: number): string {
   const whole = clampPercent(percent);
-  return whole === VOLUME_MIN ? tr("volume.muted") : `${whole} %`;
+  return whole === VOLUME_MIN ? tr('volume.muted') : `${whole} %`;
 }
 
 const NUMBER_FIELD = /^([+-]?\d+(?:[.,]\d+)?)\s*%?$/;
@@ -44,23 +44,19 @@ const NUMBER_FIELD = /^([+-]?\d+(?:[.,]\d+)?)\s*%?$/;
 export function parsePercentInput(text: string): number | undefined {
   const match = NUMBER_FIELD.exec(text.trim());
   if (match === null) return undefined;
-  return clampPercent(Number(match[1].replace(",", ".")));
+  return clampPercent(Number(match[1].replace(',', '.')));
 }
 
-export type FieldDecision =
-  { action: "keep" } | { action: "set"; percent: number };
+export type FieldDecision = { action: 'keep' } | { action: 'set'; percent: number };
 
 /**
  * What to do with the text typed in the number field: keep the current value
  * when the text cannot be read or says the same, otherwise set the bounded one.
  */
-export function resolveFieldInput(
-  currentPercent: number,
-  raw: string,
-): FieldDecision {
+export function resolveFieldInput(currentPercent: number, raw: string): FieldDecision {
   const parsed = parsePercentInput(raw);
   if (parsed === undefined || parsed === clampPercent(currentPercent)) {
-    return { action: "keep" };
+    return { action: 'keep' };
   }
-  return { action: "set", percent: parsed };
+  return { action: 'set', percent: parsed };
 }

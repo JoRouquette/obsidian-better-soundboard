@@ -1,12 +1,7 @@
-import { SuggestModal, type App } from "obsidian";
-import type { LibraryFile } from "../../util/externalFiles";
-import {
-  MAX_PICKER_ROWS,
-  pickerSounds,
-  soundFolder,
-  soundName,
-} from "../../util/sceneEdit";
-import { tr, trn } from "../../i18n";
+import { SuggestModal, type App } from 'obsidian';
+import type { LibraryFile } from '../../util/externalFiles';
+import { MAX_PICKER_ROWS, pickerSounds, soundFolder, soundName } from '../../util/sceneEdit';
+import { tr, trn } from '../../i18n';
 
 export interface SceneSoundPickerOptions {
   placeholder: string;
@@ -28,30 +23,25 @@ export default class SceneSoundPicker extends SuggestModal<LibraryFile> {
   ) {
     super(app);
     this.setPlaceholder(options.placeholder);
-    this.emptyStateText = tr("picker.noMatch");
+    this.emptyStateText = tr('picker.noMatch');
     this.setInstructions([
-      { command: "↑↓", purpose: tr("picker.move") },
-      { command: "↵", purpose: tr("picker.choose") },
-      { command: "esc", purpose: tr("picker.close") },
+      { command: '↑↓', purpose: tr('picker.move') },
+      { command: '↵', purpose: tr('picker.choose') },
+      { command: 'esc', purpose: tr('picker.close') },
     ]);
     this.note = createDiv({
-      cls: "bsb-pg-picker-note",
-      attr: { role: "status" },
+      cls: 'bsb-pg-picker-note',
+      attr: { role: 'status' },
     });
     this.resultContainerEl.before(this.note);
   }
 
   getSuggestions(query: string): LibraryFile[] {
-    const { items, total } = pickerSounds(
-      this.files,
-      query,
-      this.options.exclude,
-      MAX_PICKER_ROWS,
-    );
+    const { items, total } = pickerSounds(this.files, query, this.options.exclude, MAX_PICKER_ROWS);
     this.note.setText(
       total > items.length
-        ? tr("picker.capped", { count: items.length, total })
-        : trn("count.sound", total),
+        ? tr('picker.capped', { count: items.length, total })
+        : trn('count.sound', total),
     );
     return items;
   }
@@ -59,8 +49,7 @@ export default class SceneSoundPicker extends SuggestModal<LibraryFile> {
   renderSuggestion(file: LibraryFile, el: HTMLElement): void {
     el.createDiv({ text: soundName(file.path) });
     const folder = soundFolder(file.path);
-    if (folder !== "")
-      el.createDiv({ cls: "bsb-pg-picker-folder", text: folder });
+    if (folder !== '') el.createDiv({ cls: 'bsb-pg-picker-folder', text: folder });
   }
 
   onChooseSuggestion(file: LibraryFile): void {

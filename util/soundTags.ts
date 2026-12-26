@@ -4,12 +4,12 @@
  * behaves as an effect. Pure functions: no DOM, no engine, so each rule can be unit tested.
  */
 
-export type TagType = "ambience" | "music" | "effect";
+export type TagType = 'ambience' | 'music' | 'effect';
 
-export const TAG_TYPES: readonly TagType[] = ["ambience", "music", "effect"];
+export const TAG_TYPES: readonly TagType[] = ['ambience', 'music', 'effect'];
 
 /** Behaviour of a sound that has no band. */
-export const UNTAGGED_TYPE: TagType = "effect";
+export const UNTAGGED_TYPE: TagType = 'effect';
 
 /** A sort tag: it finds sounds, it never changes how they play. */
 export interface SoundTag {
@@ -27,31 +27,20 @@ export const MAX_TAG_DEPTH = 3;
 export const MAX_NAME_LENGTH = 60;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 export function isTagType(value: unknown): value is TagType {
-  return (
-    typeof value === "string" &&
-    (TAG_TYPES as readonly string[]).includes(value)
-  );
+  return typeof value === 'string' && (TAG_TYPES as readonly string[]).includes(value);
 }
 
 export function cleanName(value: unknown): string {
-  return typeof value === "string"
-    ? value.trim().slice(0, MAX_NAME_LENGTH)
-    : "";
+  return typeof value === 'string' ? value.trim().slice(0, MAX_NAME_LENGTH) : '';
 }
 
-function nameTaken(
-  tags: readonly SoundTag[],
-  name: string,
-  exceptId?: string,
-): boolean {
+function nameTaken(tags: readonly SoundTag[], name: string, exceptId?: string): boolean {
   const lower = name.toLowerCase();
-  return tags.some(
-    (tag) => tag.id !== exceptId && tag.name.toLowerCase() === lower,
-  );
+  return tags.some((tag) => tag.id !== exceptId && tag.name.toLowerCase() === lower);
 }
 
 /** Reads the saved tag definitions: invalid items are dropped; a type or volume of an old file is ignored. */
@@ -61,15 +50,14 @@ export function sanitizeTags(raw: unknown): SoundTag[] {
   const ids = new Set<string>();
   for (const item of raw) {
     if (!isRecord(item)) continue;
-    const id = typeof item.id === "string" ? item.id.trim() : "";
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
     const name = cleanName(item.name);
     if (!id || !name || ids.has(id) || nameTaken(out, name)) continue;
     ids.add(id);
-    const parentId =
-      typeof item.parentId === "string" ? item.parentId.trim() : "";
+    const parentId = typeof item.parentId === 'string' ? item.parentId.trim() : '';
     const tag: SoundTag = { id, name };
     if (parentId) tag.parentId = parentId;
-    if (typeof item.list === "string" && item.list) tag.list = item.list;
+    if (typeof item.list === 'string' && item.list) tag.list = item.list;
     out.push(tag);
   }
   return repairTree(out);
@@ -117,21 +105,16 @@ export function tagLineage(tags: readonly SoundTag[], id: string): SoundTag[] {
 export function tagPath(tags: readonly SoundTag[], id: string): string {
   return tagLineage(tags, id)
     .map((tag) => tag.name)
-    .join(" › ");
+    .join(' › ');
 }
 
 /** The tags in the order the tree shows them, each with its level (0 at the top). */
-export function orderTags(
-  tags: readonly SoundTag[],
-): { tag: SoundTag; depth: number }[] {
+export function orderTags(tags: readonly SoundTag[]): { tag: SoundTag; depth: number }[] {
   const ids = new Set(tags.map((tag) => tag.id));
   const out: { tag: SoundTag; depth: number }[] = [];
   const visit = (parentId: string | undefined, depth: number): void => {
     for (const tag of tags) {
-      const parent =
-        tag.parentId !== undefined && ids.has(tag.parentId)
-          ? tag.parentId
-          : undefined;
+      const parent = tag.parentId !== undefined && ids.has(tag.parentId) ? tag.parentId : undefined;
       if (parent !== parentId) continue;
       out.push({ tag, depth });
       visit(tag.id, depth + 1);
@@ -142,10 +125,7 @@ export function orderTags(
 }
 
 /** The given ids and the ids of every tag above them: a sound under a tag counts for its parents. */
-export function withAncestorIds(
-  tags: readonly SoundTag[],
-  ids: readonly string[],
-): string[] {
+export function withAncestorIds(tags: readonly SoundTag[], ids: readonly string[]): string[] {
   const out = new Set<string>();
   for (const id of ids) for (const tag of tagLineage(tags, id)) out.add(tag.id);
   return [...out];
@@ -153,9 +133,7 @@ export function withAncestorIds(
 
 /** Levels of the branch that starts at the tag: 1 without a child. */
 function branchHeight(tags: readonly SoundTag[], id: string): number {
-  const below = tags
-    .filter((tag) => tag.parentId === id)
-    .map((tag) => branchHeight(tags, tag.id));
+  const below = tags.filter((tag) => tag.parentId === id).map((tag) => branchHeight(tags, tag.id));
   return 1 + Math.max(0, ...below);
 }
 
@@ -163,10 +141,7 @@ function branchHeight(tags: readonly SoundTag[], id: string): number {
  * The tags that can receive the tag as a child, in tree order. Without an id,
  * those that can receive a new tag.
  */
-export function parentChoices(
-  tags: readonly SoundTag[],
-  id?: string,
-): SoundTag[] {
+export function parentChoices(tags: readonly SoundTag[], id?: string): SoundTag[] {
   const height = id === undefined ? 1 : branchHeight(tags, id);
   // The tree order gives the lineage of each candidate without reading it again.
   const lineage: string[] = [];
@@ -175,8 +150,7 @@ export function parentChoices(
       lineage.length = depth;
       lineage.push(tag.id);
       return (
-        !(id !== undefined && lineage.includes(id)) &&
-        lineage.length + height <= MAX_TAG_DEPTH
+        !(id !== undefined && lineage.includes(id)) && lineage.length + height <= MAX_TAG_DEPTH
       );
     })
     .map((entry) => entry.tag);
@@ -232,10 +206,7 @@ export function moveTag(
   id: string,
   parentId: string | undefined,
 ): SoundTag[] {
-  if (
-    parentId !== undefined &&
-    !parentChoices(tags, id).some((tag) => tag.id === parentId)
-  )
+  if (parentId !== undefined && !parentChoices(tags, id).some((tag) => tag.id === parentId))
     return [...tags];
   return tags.map((tag) => {
     if (tag.id !== id) return tag;
@@ -259,25 +230,16 @@ export function newTagId(tags: readonly SoundTag[]): string {
 }
 
 /** Adds a tag. An empty or already used name leaves the list as it is. */
-export function addTag(
-  tags: readonly SoundTag[],
-  name: string,
-  parentId?: string,
-): SoundTag[] {
+export function addTag(tags: readonly SoundTag[], name: string, parentId?: string): SoundTag[] {
   const clean = cleanName(name);
   if (!clean || nameTaken(tags, clean)) return [...tags];
   const tag = { id: newTagId(tags), name: clean };
   if (parentId === undefined) return [...tags, tag];
-  if (!parentChoices(tags).some((choice) => choice.id === parentId))
-    return [...tags];
+  if (!parentChoices(tags).some((choice) => choice.id === parentId)) return [...tags];
   return [...tags, { ...tag, parentId }];
 }
 
-export function renameTag(
-  tags: readonly SoundTag[],
-  id: string,
-  name: string,
-): SoundTag[] {
+export function renameTag(tags: readonly SoundTag[], id: string, name: string): SoundTag[] {
   const clean = cleanName(name);
   if (!clean || nameTaken(tags, clean, id)) return [...tags];
   return tags.map((tag) => (tag.id === id ? { ...tag, name: clean } : tag));
@@ -295,25 +257,19 @@ export function removeTag(tags: readonly SoundTag[], id: string): SoundTag[] {
 // ===== Tags of one sound =====
 
 /** Keeps the ids of known tags, once each, in their order. */
-export function cleanSoundTagIds(
-  ids: unknown,
-  tags: readonly SoundTag[],
-): string[] {
+export function cleanSoundTagIds(ids: unknown, tags: readonly SoundTag[]): string[] {
   if (!Array.isArray(ids)) return [];
   const known = new Set(tags.map((tag) => tag.id));
   const out: string[] = [];
   for (const id of ids) {
-    if (typeof id === "string" && known.has(id) && !out.includes(id))
-      out.push(id);
+    if (typeof id === 'string' && known.has(id) && !out.includes(id)) out.push(id);
   }
   return out;
 }
 
 /** Adds the tag at the end, or removes it when the sound already has it. */
 export function toggleTagId(ids: readonly string[], tagId: string): string[] {
-  return ids.includes(tagId)
-    ? ids.filter((id) => id !== tagId)
-    : [...ids, tagId];
+  return ids.includes(tagId) ? ids.filter((id) => id !== tagId) : [...ids, tagId];
 }
 
 /**
@@ -353,13 +309,13 @@ export function ambiencesToReplace(
   startedPath: string,
   categoryOfPath: (path: string) => TagType,
 ): string[] {
-  if (categoryOfPath(startedPath) !== "ambience") return [];
+  if (categoryOfPath(startedPath) !== 'ambience') return [];
   return dock
     .filter(
       (entry) =>
         entry.path !== startedPath &&
-        (entry.state === "playing" || entry.state === "paused") &&
-        categoryOfPath(entry.path) === "ambience",
+        (entry.state === 'playing' || entry.state === 'paused') &&
+        categoryOfPath(entry.path) === 'ambience',
     )
     .map((entry) => entry.path);
 }
@@ -375,25 +331,21 @@ export function ambiencesToLeave(
   scenePaths: readonly string[],
   categoryOfPath: (path: string) => TagType,
 ): string[] {
-  if (!scenePaths.some((path) => categoryOfPath(path) === "ambience"))
-    return [];
+  if (!scenePaths.some((path) => categoryOfPath(path) === 'ambience')) return [];
   return running
     .filter(
       (entry) =>
-        (entry.state === "playing" || entry.state === "paused") &&
-        categoryOfPath(entry.path) === "ambience" &&
+        (entry.state === 'playing' || entry.state === 'paused') &&
+        categoryOfPath(entry.path) === 'ambience' &&
         !scenePaths.includes(entry.path),
     )
     .map((entry) => entry.path);
 }
 
 /** The names of the tags of a sound and of their parents, for the search. Unknown ids give nothing. */
-export function tagNamesOf(
-  ids: readonly string[] | undefined,
-  tags: readonly SoundTag[],
-): string {
+export function tagNamesOf(ids: readonly string[] | undefined, tags: readonly SoundTag[]): string {
   return withAncestorIds(tags, ids ?? [])
     .map((id) => tags.find((tag) => tag.id === id)?.name)
     .filter((name): name is string => name !== undefined)
-    .join(" ");
+    .join(' ');
 }

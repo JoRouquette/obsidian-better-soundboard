@@ -1,4 +1,4 @@
-import { getIconIds, setIcon } from "obsidian";
+import { getIconIds, setIcon } from 'obsidian';
 
 /** An icon and a visible label inside a button or a title; the caller keeps both to change them. */
 export interface IconLabel {
@@ -9,8 +9,8 @@ export interface IconLabel {
 /** Draws an icon in a span that screen readers skip. */
 export function addIcon(host: HTMLElement, name: string): HTMLElement {
   const icon = host.createSpan({
-    cls: "bsb-pg-icon",
-    attr: { "aria-hidden": "true" },
+    cls: 'bsb-pg-icon',
+    attr: { 'aria-hidden': 'true' },
   });
   swapIcon(icon, name);
   return icon;
@@ -23,7 +23,7 @@ function warnIfUnknown(name: string): void {
   if (warned.has(name)) return;
   warned.add(name);
   // getIconIds is part of the Obsidian API; the guard keeps a test stub or an older build quiet.
-  if (typeof getIconIds !== "function") return;
+  if (typeof getIconIds !== 'function') return;
   if (!getIconIds().includes(name)) {
     console.warn(`Better Soundboard: unknown icon "${name}"`);
   }
@@ -38,26 +38,22 @@ export function swapIcon(icon: HTMLElement, name: string): void {
 }
 
 /** Puts an icon before a visible label. */
-export function addIconLabel(
-  host: HTMLElement,
-  name: string,
-  text: string,
-): IconLabel {
+export function addIconLabel(host: HTMLElement, name: string, text: string): IconLabel {
   const icon = addIcon(host, name);
-  const label = host.createSpan({ cls: "bsb-pg-label", text });
+  const label = host.createSpan({ cls: 'bsb-pg-label', text });
   return { icon, label };
 }
 
 /** A heading with an icon before its text. */
 export function addHeading(
   host: HTMLElement,
-  level: "h2" | "h3",
+  level: 'h2' | 'h3',
   name: string,
   text: string,
   cls?: string,
 ): HTMLElement {
   const heading = host.createEl(level, {
-    cls: cls === undefined ? "bsb-pg-title" : ["bsb-pg-title", cls],
+    cls: cls === undefined ? 'bsb-pg-title' : ['bsb-pg-title', cls],
   });
   addIconLabel(heading, name, text);
   return heading;
@@ -74,10 +70,10 @@ export function addHelp(
   text: string,
   id?: string,
 ): HTMLElement {
-  const details = host.createEl("details", { cls: "bsb-pg-help" });
-  addIconLabel(details.createEl("summary"), "info", summary);
-  return details.createEl("p", {
-    cls: "bsb-pg-help-text",
+  const details = host.createEl('details', { cls: 'bsb-pg-help' });
+  addIconLabel(details.createEl('summary'), 'info', summary);
+  return details.createEl('p', {
+    cls: 'bsb-pg-help-text',
     text,
     ...(id === undefined ? {} : { attr: { id } }),
   });

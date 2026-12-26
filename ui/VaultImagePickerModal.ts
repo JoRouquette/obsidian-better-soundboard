@@ -1,27 +1,23 @@
-import { App, FuzzySuggestModal, TFile } from "obsidian";
-import { IMG_EXTS } from "../util/fileDiscovery";
-import { tr } from "../i18n";
+import { App, FuzzySuggestModal, TFile } from 'obsidian';
+import { IMG_EXTS } from '../util/fileDiscovery';
+import { tr } from '../i18n';
 
 export class VaultImagePickerModal extends FuzzySuggestModal<TFile> {
   private readonly items: TFile[];
   private readonly onChoose: (file: TFile) => void;
 
-  constructor(
-    app: App,
-    onChoose: (file: TFile) => void,
-  ) {
+  constructor(app: App, onChoose: (file: TFile) => void) {
     super(app);
     this.onChoose = onChoose;
     this.items = app.vault
       .getAllLoadedFiles()
       .filter(
         (file): file is TFile =>
-          file instanceof TFile &&
-          IMG_EXTS.includes(file.extension.toLowerCase()),
+          file instanceof TFile && IMG_EXTS.includes(file.extension.toLowerCase()),
       )
       .sort((a, b) => a.path.localeCompare(b.path));
 
-    this.setPlaceholder(tr("picker.searchImage"));
+    this.setPlaceholder(tr('picker.searchImage'));
   }
 
   getItems(): TFile[] {

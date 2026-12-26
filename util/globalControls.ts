@@ -4,12 +4,12 @@
  * rule can be unit tested.
  */
 
-export type GlobalState = "none" | "playing" | "paused" | "mixed";
-export type PauseAction = "pause" | "resume" | "none";
-export type PauseStep = "pause-fade" | "pause-now" | "resume-fade" | "ignore" | "none";
+export type GlobalState = 'none' | 'playing' | 'paused' | 'mixed';
+export type PauseAction = 'pause' | 'resume' | 'none';
+export type PauseStep = 'pause-fade' | 'pause-now' | 'resume-fade' | 'ignore' | 'none';
 
 export interface PauseClick {
-  action: "pause" | "resume";
+  action: 'pause' | 'resume';
   /** Time of the click, in milliseconds. */
   at: number;
 }
@@ -27,8 +27,8 @@ export function emergencyWindowMs(fadeMs: number): number {
 
 /** What the pause button does for the state of the engine. */
 export function globalPauseAction(state: GlobalState): PauseAction {
-  if (state === "none") return "none";
-  return state === "paused" ? "resume" : "pause";
+  if (state === 'none') return 'none';
+  return state === 'paused' ? 'resume' : 'pause';
 }
 
 /**
@@ -48,18 +48,18 @@ export function nextPauseStep(
   ignoreWindowMs: number = EMERGENCY_WINDOW_MS,
 ): PauseStep {
   const action = globalPauseAction(state);
-  if (action === "none") return "none";
+  if (action === 'none') return 'none';
 
   const elapsed = last === undefined ? Number.POSITIVE_INFINITY : now - last.at;
   const cutRecent = elapsed >= 0 && elapsed <= windowMs;
   const ignoreRecent = elapsed >= 0 && elapsed <= ignoreWindowMs;
 
-  if (action === "resume") {
-    return ignoreRecent && last?.action === "pause" ? "ignore" : "resume-fade";
+  if (action === 'resume') {
+    return ignoreRecent && last?.action === 'pause' ? 'ignore' : 'resume-fade';
   }
-  if (cutRecent && last?.action === "pause") return "pause-now";
-  if (ignoreRecent && last?.action === "resume") return "ignore";
-  return "pause-fade";
+  if (cutRecent && last?.action === 'pause') return 'pause-now';
+  if (ignoreRecent && last?.action === 'resume') return 'ignore';
+  return 'pause-fade';
 }
 
 function unit(value: number, fallback: number): number {
@@ -77,12 +77,12 @@ export function effectiveMasterVolume(
   return duckActive ? base * unit(duckLevel, 1) : base;
 }
 
-export type SidebarAction = "stop-all" | "clear" | "close" | "pause" | "loop" | "volume" | "duck";
+export type SidebarAction = 'stop-all' | 'clear' | 'close' | 'pause' | 'loop' | 'volume' | 'duck';
 
 const LOCKED_ACTIONS: ReadonlySet<SidebarAction> = new Set<SidebarAction>([
-  "stop-all",
-  "clear",
-  "close",
+  'stop-all',
+  'clear',
+  'close',
 ]);
 
 /** The lock only blocks the buttons that cut or remove sounds. */

@@ -1,6 +1,6 @@
-import { Platform, TFolder, type Setting } from "obsidian";
-import type BetterSoundboardPlugin from "../../main";
-import { assertExternalDirectory } from "../../util/externalFiles";
+import { Platform, TFolder, type Setting } from 'obsidian';
+import type BetterSoundboardPlugin from '../../main';
+import { assertExternalDirectory } from '../../util/externalFiles';
 import {
   fieldIsActive,
   parseFolderList,
@@ -10,10 +10,10 @@ import {
   validateVaultFolder,
   type CheckedKey,
   type FieldCheck,
-} from "../../util/settingsValidation";
-import FolderSuggest from "./FolderSuggest";
-import { FIELD_NOTES } from "./settingNotes";
-import { tr } from "../../i18n";
+} from '../../util/settingsValidation';
+import FolderSuggest from './FolderSuggest';
+import { FIELD_NOTES } from './settingNotes';
+import { tr } from '../../i18n';
 
 export type FieldValue = string | number | string[];
 
@@ -21,16 +21,13 @@ interface FieldSpec {
   placeholder: string;
   /** The text a field shows for a saved value. */
   toText: (value: FieldValue) => string;
-  check: (
-    raw: string,
-    folderExists: (path: string) => boolean,
-  ) => FieldCheck<FieldValue>;
+  check: (raw: string, folderExists: (path: string) => boolean) => FieldCheck<FieldValue>;
   /** A second look that needs the disk. Gives the reason to refuse, or null. */
   probe?: (value: FieldValue) => Promise<string | null>;
   suggestFolders?: boolean;
   numeric?: boolean;
   /** How the library follows a change: soon (debounced), or right now. */
-  rescan?: "soon" | "now";
+  rescan?: 'soon' | 'now';
 }
 
 const fade = (placeholder: string): FieldSpec => ({
@@ -41,53 +38,53 @@ const fade = (placeholder: string): FieldSpec => ({
 });
 
 const listText = (value: FieldValue): string =>
-  Array.isArray(value) ? value.join(", ") : String(value);
+  Array.isArray(value) ? value.join(', ') : String(value);
 
 const FIELD_SPECS: Record<CheckedKey, FieldSpec> = {
-  defaultFadeInMs: fade("3000"),
-  defaultFadeOutMs: fade("3000"),
-  stopAllFadeOutMs: fade("400"),
+  defaultFadeInMs: fade('3000'),
+  defaultFadeOutMs: fade('3000'),
+  stopAllFadeOutMs: fade('400'),
   extensions: {
-    placeholder: "mp3, ogg, wav",
+    placeholder: 'mp3, ogg, wav',
     toText: listText,
     check: (raw) => validateExtensions(raw),
-    rescan: "soon",
+    rescan: 'soon',
   },
   folders: {
-    placeholder: "TTRPG Sounds",
+    placeholder: 'TTRPG Sounds',
     toText: listText,
     check: (raw) => parseFolderList(raw),
-    rescan: "soon",
+    rescan: 'soon',
   },
   rootFolder: {
-    placeholder: "Soundbar",
+    placeholder: 'Soundbar',
     toText: listText,
     check: (raw, exists) => validateVaultFolder(raw, exists, true),
     suggestFolders: true,
-    rescan: "soon",
+    rescan: 'soon',
   },
   thumbnailFolderPath: {
-    placeholder: "Soundbar/_thumbnails",
+    placeholder: 'Soundbar/_thumbnails',
     toText: listText,
     check: (raw, exists) => validateVaultFolder(raw, exists, true),
     suggestFolders: true,
-    rescan: "now",
+    rescan: 'now',
   },
   externalSoundFolderPath: {
-    placeholder: "D:\\TTRPG Audio",
+    placeholder: 'D:\\TTRPG Audio',
     toText: listText,
     check: (raw) => validateExternalPath(raw),
     probe: async (value) => {
       const path = String(value);
-      if (path === "") return null;
+      if (path === '') return null;
       try {
         await assertExternalDirectory(path);
         return null;
       } catch {
-        return tr("field.unreadable");
+        return tr('field.unreadable');
       }
     },
-    rescan: "soon",
+    rescan: 'soon',
   },
 };
 
@@ -109,25 +106,24 @@ export function addValidatedField(
   const note = FIELD_NOTES[key];
   const messageId = `bsb-field-msg-${key}-${uniqueId++}`;
   const descId = `-desc`;
-  setting.descEl.setAttr("id", descId);
+  setting.descEl.setAttr('id', descId);
   const message = setting.infoEl.createDiv({
-    cls: "bsb-field-msg",
-    attr: { id: messageId, role: "status" },
+    cls: 'bsb-field-msg',
+    attr: { id: messageId, role: 'status' },
   });
   let input: HTMLInputElement | null = null;
 
-  const saved = (): FieldValue =>
-    (plugin.settings as unknown as Record<string, FieldValue>)[key];
+  const saved = (): FieldValue => (plugin.settings as unknown as Record<string, FieldValue>)[key];
   const savedText = (): string => spec.toText(saved());
   const folderExists = (path: string): boolean =>
     plugin.app.vault.getAbstractFileByPath(path) instanceof TFolder;
 
   /** Says why a value is not accepted. `announce` makes a screen reader read it now. */
   const show = (text: string, announce = false): void => {
-    message.setAttr("role", announce ? "alert" : "status");
-    message.setText(text === "" ? "" : `: ${text}`);
-    message.toggleClass("is-visible", text !== "");
-    input?.setAttr("aria-invalid", text === "" ? "false" : "true");
+    message.setAttr('role', announce ? 'alert' : 'status');
+    message.setText(text === '' ? '' : `: ${text}`);
+    message.toggleClass('is-visible', text !== '');
+    input?.setAttr('aria-invalid', text === '' ? 'false' : 'true');
   };
 
   const storedProblem = (): string => {
@@ -135,9 +131,9 @@ export function addValidatedField(
       soundLibraryLocation: plugin.settings.soundLibraryLocation,
       thumbnailFolderEnabled: plugin.settings.thumbnailFolderEnabled,
     });
-    if (!active) return "";
+    if (!active) return '';
     const check = spec.check(savedText(), folderExists);
-    return check.ok ? "" : tr("field.savedRefused", { message: check.message });
+    return check.ok ? '' : tr('field.savedRefused', { message: check.message });
   };
 
   const sameValue = (a: FieldValue, b: FieldValue): boolean =>
@@ -156,8 +152,8 @@ export function addValidatedField(
       settings[key] = previous;
       return false;
     }
-    if (spec.rescan === "soon") plugin.requestRescan();
-    if (spec.rescan === "now") {
+    if (spec.rescan === 'soon') plugin.requestRescan();
+    if (spec.rescan === 'now') {
       void plugin.rescan();
       plugin.refreshViews();
     }
@@ -195,18 +191,17 @@ export function addValidatedField(
       soundLibraryLocation: plugin.settings.soundLibraryLocation,
       thumbnailFolderEnabled: plugin.settings.thumbnailFolderEnabled,
     });
-    const reason =
-      spec.probe && active ? await spec.probe(checked.value) : null;
+    const reason = spec.probe && active ? await spec.probe(checked.value) : null;
     if (reason !== null) {
       refuse(reason);
       return;
     }
     if (!(await store(checked.value))) {
-      refuse(tr("field.saveFailed"));
+      refuse(tr('field.saveFailed'));
       return;
     }
     input.value = savedText();
-    show("");
+    show('');
   };
 
   const restoreDefault = async (): Promise<void> => {
@@ -216,7 +211,7 @@ export function addValidatedField(
       return;
     }
     if (!(await store(defaultValue))) {
-      refuse(tr("field.defaultFailed"));
+      refuse(tr('field.defaultFailed'));
       return;
     }
     if (input !== null) input.value = savedText();
@@ -232,22 +227,22 @@ export function addValidatedField(
   setting.addText((text) => {
     input = text.inputEl;
     text.setPlaceholder(spec.placeholder).setValue(savedText());
-    input.setAttr("aria-label", note.name);
-    input.setAttr("aria-describedby", ` ${messageId}`);
-    input.setAttr("spellcheck", "false");
-    input.setAttr("autocapitalize", "off");
-    input.setAttr("autocomplete", "off");
-    if (spec.numeric) input.setAttr("inputmode", "numeric");
+    input.setAttr('aria-label', note.name);
+    input.setAttr('aria-describedby', ` ${messageId}`);
+    input.setAttr('spellcheck', 'false');
+    input.setAttr('autocapitalize', 'off');
+    input.setAttr('autocomplete', 'off');
+    if (spec.numeric) input.setAttr('inputmode', 'numeric');
     // Escape gives the saved value back; the settings stay open.
-    input.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || input === null) return;
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || input === null) return;
       if (input.value === savedText()) return;
       event.stopPropagation();
       event.preventDefault();
       input.value = savedText();
       show(storedProblem());
     });
-    input.addEventListener("change", () => {
+    input.addEventListener('change', () => {
       enqueue(commit);
     });
     if (spec.suggestFolders) {
@@ -257,29 +252,29 @@ export function addValidatedField(
     }
   });
 
-  const restoreLabel = tr("field.restore", {
+  const restoreLabel = tr('field.restore', {
     name: note.name,
-    value: spec.toText(defaultValue) || tr("field.empty"),
+    value: spec.toText(defaultValue) || tr('field.empty'),
   });
   setting.addExtraButton((button) => {
     button
-      .setIcon("rotate-ccw")
+      .setIcon('rotate-ccw')
       .setTooltip(restoreLabel)
       .onClick(() => {
         enqueue(restoreDefault);
       });
-    button.extraSettingsEl.setAttr("aria-label", restoreLabel);
-    button.extraSettingsEl.setAttr("role", "button");
-    button.extraSettingsEl.setAttr("tabindex", "0");
-    button.extraSettingsEl.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
+    button.extraSettingsEl.setAttr('aria-label', restoreLabel);
+    button.extraSettingsEl.setAttr('role', 'button');
+    button.extraSettingsEl.setAttr('tabindex', '0');
+    button.extraSettingsEl.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         enqueue(restoreDefault);
       }
     });
   });
 
-  if (key === "externalSoundFolderPath" && !Platform.isDesktopApp) {
+  if (key === 'externalSoundFolderPath' && !Platform.isDesktopApp) {
     setting.setDisabled(true);
   }
   show(storedProblem());

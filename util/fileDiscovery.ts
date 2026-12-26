@@ -1,22 +1,22 @@
-import { App, TFile, TFolder, normalizePath } from "obsidian";
+import { App, TFile, TFolder, normalizePath } from 'obsidian';
 import {
   assertExternalDirectory,
   createExternalAudioFile,
-	readExternalFileText,
+  readExternalFileText,
   readExternalDirectory,
   resolveExternalPath,
-} from "./externalFiles";
-import type { LibraryFile } from "./externalFiles";
+} from './externalFiles';
+import type { LibraryFile } from './externalFiles';
 import {
   getJsonPlaylistBaseName,
   isJsonPlaylistFileName,
   normalizeJsonPlaylistTrackPath,
   parseJsonPlaylistDocument,
-} from "./jsonPlaylists";
-import { tr } from "../i18n";
+} from './jsonPlaylists';
+import { tr } from '../i18n';
 
-export const IMG_EXTS = ["png", "jpg", "jpeg", "webp", "gif"];
-const AMBIENCE_FOLDER_NAME = "ambience";
+export const IMG_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
+const AMBIENCE_FOLDER_NAME = 'ambience';
 
 export interface PlaylistInfo {
   path: string;
@@ -25,7 +25,7 @@ export interface PlaylistInfo {
   tracks: LibraryFile[];
   cover?: LibraryFile;
 
-  kind: "folder" | "json";
+  kind: 'folder' | 'json';
 
   definitionFile?: LibraryFile;
 }
@@ -50,9 +50,7 @@ export function listSubfolders(app: App, rootFolder: string): string[] {
   const root = normalizeFolder(rootFolder);
   const af = app.vault.getAbstractFileByPath(root);
   if (!(af instanceof TFolder)) return [];
-  const subs = af.children
-    .filter((c): c is TFolder => c instanceof TFolder)
-    .map((c) => c.path);
+  const subs = af.children.filter((c): c is TFolder => c instanceof TFolder).map((c) => c.path);
   return subs.sort((a, b) => a.localeCompare(b));
 }
 
@@ -60,20 +58,20 @@ export function listSubfolders(app: App, rootFolder: string): string[] {
  * Legacy helper: search a list of folders recursively for audio files.
  */
 export function findAudioFiles(app: App, folders: string[], extensions: string[]): TFile[] {
-  const exts = new Set(extensions.map((e) => e.toLowerCase().replace(/^\./, "")));
+  const exts = new Set(extensions.map((e) => e.toLowerCase().replace(/^\./, '')));
   const roots = (folders ?? []).map((f) => normalizeFolder(f)).filter(Boolean);
 
   const out: TFile[] = [];
   for (const f of app.vault.getAllLoadedFiles()) {
     if (!(f instanceof TFile)) continue;
-    const ext = (f.extension || "").toLowerCase();
+    const ext = (f.extension || '').toLowerCase();
     if (!exts.has(ext)) continue;
 
     if (roots.length === 0) {
       out.push(f);
       continue;
     }
-    const inRoot = roots.some((r) => f.path === r || f.path.startsWith(r + "/"));
+    const inRoot = roots.some((r) => f.path === r || f.path.startsWith(r + '/'));
     if (inRoot) out.push(f);
   }
   return out.sort((a, b) => a.path.localeCompare(b.path));
@@ -87,7 +85,7 @@ export function findAudioFiles(app: App, folders: string[], extensions: string[]
 export async function buildLibrary(
   app: App,
   opts: {
-    location: "vault" | "external";
+    location: 'vault' | 'external';
     rootFolder?: string;
     externalRootFolder?: string;
     foldersLegacy?: string[];
@@ -96,10 +94,10 @@ export async function buildLibrary(
     thumbnailFolder?: string;
   },
 ): Promise<LibraryModel> {
-  if (opts.location === "external") {
+  if (opts.location === 'external') {
     return await buildLibraryFromExternalRoot(
-		  app,
-      opts.externalRootFolder ?? "",
+      app,
+      opts.externalRootFolder ?? '',
       opts.exts,
       !!opts.includeRootFiles,
     );
@@ -115,12 +113,7 @@ export async function buildLibrary(
     );
   }
 
-  return buildLibraryFromFolders(
-    app,
-    opts.foldersLegacy ?? [],
-    opts.exts,
-    opts.thumbnailFolder,
-  );
+  return buildLibraryFromFolders(app, opts.foldersLegacy ?? [], opts.exts, opts.thumbnailFolder);
 }
 
 async function buildLibraryFromRoot(
@@ -132,16 +125,11 @@ async function buildLibraryFromRoot(
 ): Promise<LibraryModel> {
   const root = normalizeFolder(rootFolder);
   const top = listSubfolders(app, root);
-  const exts = new Set(extensions.map((e) => e.toLowerCase().replace(/^\./, "")));
+  const exts = new Set(extensions.map((e) => e.toLowerCase().replace(/^\./, '')));
 
   const byFolder: Record<string, FolderContent> = {};
   const allSingles: TFile[] = [];
-  const allAudioFiles = findAudioFilesUnderRoot(
-    app,
-    root,
-    extensions,
-    true,
-  );
+  const allAudioFiles = findAudioFilesUnderRoot(app, root, extensions, true);
   const audioByRelativePath = new Map<string, TFile>();
 
   for (const file of allAudioFiles) {
@@ -157,35 +145,34 @@ async function buildLibraryFromRoot(
     allSingles.push(...rootSingles);
   }
 
-	for (const folder of top) {
-		const files = filesDirectlyIn(app, folder, exts);
+  for (const folder of top) {
+    const files = filesDirectlyIn(app, folder, exts);
 
-		const { playlists: folderPlaylists, ambienceSingles } =
-			directChildPlaylistsAndAmbienceSingles(
-				app,
-				folder,
-				exts,
-				thumbnailFolder,
-			);
+    const { playlists: folderPlaylists, ambienceSingles } = directChildPlaylistsAndAmbienceSingles(
+      app,
+      folder,
+      exts,
+      thumbnailFolder,
+    );
 
-		const jsonPlaylists = await loadVaultJsonPlaylists(
-			app,
-			folder,
-			root,
-			audioByRelativePath,
-			thumbnailFolder,
-		);
+    const jsonPlaylists = await loadVaultJsonPlaylists(
+      app,
+      folder,
+      root,
+      audioByRelativePath,
+      thumbnailFolder,
+    );
 
-		const combinedSingles = [...files, ...ambienceSingles];
-		byFolder[folder] = {
-			folder,
-			files: combinedSingles,
-			playlists: [...folderPlaylists, ...jsonPlaylists].sort((a, b) =>
-				a.name.localeCompare(b.name),
-			),
-		};
-		allSingles.push(...combinedSingles);
-	}
+    const combinedSingles = [...files, ...ambienceSingles];
+    byFolder[folder] = {
+      folder,
+      files: combinedSingles,
+      playlists: [...folderPlaylists, ...jsonPlaylists].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      ),
+    };
+    allSingles.push(...combinedSingles);
+  }
 
   return { rootFolder: root, topFolders: top, byFolder, allSingles };
 }
@@ -196,7 +183,7 @@ function buildLibraryFromFolders(
   extensions: string[],
   thumbnailFolder?: string,
 ): LibraryModel {
-  const exts = new Set(extensions.map((e) => e.toLowerCase().replace(/^\./, "")));
+  const exts = new Set(extensions.map((e) => e.toLowerCase().replace(/^\./, '')));
   const top = folders.map((f) => normalizeFolder(f)).filter(Boolean);
   const byFolder: Record<string, FolderContent> = {};
   const allSingles: TFile[] = [];
@@ -268,7 +255,7 @@ function directChildPlaylistsAndAmbienceSingles(
       parent: folderPath,
       tracks,
       cover,
-			kind: "folder",
+      kind: 'folder',
     });
   }
 
@@ -288,25 +275,17 @@ async function loadVaultJsonPlaylists(
   if (!(folder instanceof TFolder)) return [];
 
   const playlistFiles = folder.children
-    .filter(
-      (child): child is TFile =>
-        child instanceof TFile && isJsonPlaylistFileName(child.name),
-    )
+    .filter((child): child is TFile => child instanceof TFile && isJsonPlaylistFileName(child.name))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const playlists: PlaylistInfo[] = [];
 
   for (const file of playlistFiles) {
     try {
-      const document = parseJsonPlaylistDocument(
-        await app.vault.cachedRead(file),
-        file.path,
-      );
+      const document = parseJsonPlaylistDocument(await app.vault.cachedRead(file), file.path);
 
       const tracks = document.tracks
-        .map((trackPath) =>
-          audioByRelativePath.get(normalizeJsonPlaylistTrackPath(trackPath)),
-        )
+        .map((trackPath) => audioByRelativePath.get(normalizeJsonPlaylistTrackPath(trackPath)))
         .filter((track): track is TFile => !!track);
 
       const coverBaseName = getJsonPlaylistBaseName(file.name);
@@ -322,14 +301,11 @@ async function loadVaultJsonPlaylists(
         parent: parentFolder,
         tracks,
         cover,
-        kind: "json",
+        kind: 'json',
         definitionFile: file,
       });
     } catch (err) {
-      console.warn(
-        `Better Soundboard: ignored invalid JSON playlist "${file.path}".`,
-        err,
-      );
+      console.warn(`Better Soundboard: ignored invalid JSON playlist "${file.path}".`, err);
     }
   }
 
@@ -353,7 +329,11 @@ function collectAudioRecursive(folder: TFolder, exts: Set<string>): TFile[] {
   return out;
 }
 
-function findCoverImage(app: App, playlistFolder: TFolder, thumbnailFolder?: string): TFile | undefined {
+function findCoverImage(
+  app: App,
+  playlistFolder: TFolder,
+  thumbnailFolder?: string,
+): TFile | undefined {
   if (thumbnailFolder && thumbnailFolder.trim()) {
     return findImageByBaseName(app, thumbnailFolder, playlistFolder.name);
   }
@@ -369,9 +349,7 @@ function findCoverImage(app: App, playlistFolder: TFolder, thumbnailFolder?: str
   // 2) Otherwise, use the first image file in the playlist folder
   const imgs = playlistFolder.children.filter(
     (ch): ch is TFile =>
-      ch instanceof TFile &&
-      !!ch.extension &&
-      IMG_EXTS.includes(ch.extension.toLowerCase()),
+      ch instanceof TFile && !!ch.extension && IMG_EXTS.includes(ch.extension.toLowerCase()),
   );
   imgs.sort((a, b) => a.name.localeCompare(b.name));
   return imgs[0];
@@ -394,17 +372,17 @@ export function findAudioFilesUnderRoot(
   includeRootFiles = false,
 ): TFile[] {
   const root = normalizeFolder(rootFolder);
-  const exts = new Set(extensions.map((e) => e.toLowerCase().replace(/^\./, "")));
+  const exts = new Set(extensions.map((e) => e.toLowerCase().replace(/^\./, '')));
   const out: TFile[] = [];
 
   for (const f of app.vault.getAllLoadedFiles()) {
     if (!(f instanceof TFile)) continue;
-    const ext = (f.extension || "").toLowerCase();
+    const ext = (f.extension || '').toLowerCase();
     if (!exts.has(ext)) continue;
 
-    if (f.path === root || f.path.startsWith(root + "/")) {
+    if (f.path === root || f.path.startsWith(root + '/')) {
       if (!includeRootFiles) {
-        const parent = f.parent?.path ?? "";
+        const parent = f.parent?.path ?? '';
         if (parent === root) continue;
       }
       out.push(f);
@@ -415,20 +393,18 @@ export function findAudioFilesUnderRoot(
 
 async function buildLibraryFromExternalRoot(
   app: App,
-	externalRootFolder: string,
+  externalRootFolder: string,
   extensions: string[],
   includeRootFiles: boolean,
 ): Promise<LibraryModel> {
   if (!externalRootFolder.trim()) {
-    throw new Error(tr("error.noExternal"));
+    throw new Error(tr('error.noExternal'));
   }
 
   const root = resolveExternalPath(externalRootFolder);
   await assertExternalDirectory(root);
 
-  const exts = new Set(
-    extensions.map((ext) => ext.toLowerCase().replace(/^\./, "")),
-  );
+  const exts = new Set(extensions.map((ext) => ext.toLowerCase().replace(/^\./, '')));
 
   const rootEntries = await readExternalDirectory(root);
   const topFolderEntries = rootEntries
@@ -453,11 +429,7 @@ async function buildLibraryFromExternalRoot(
   for (const folderEntry of topFolderEntries) {
     const folderPath = folderEntry.name;
 
-    const directFiles = await externalFilesDirectlyIn(
-      root,
-      folderEntry.absolutePath,
-      exts,
-    );
+    const directFiles = await externalFilesDirectlyIn(root, folderEntry.absolutePath, exts);
 
     const { playlists: folderPlaylists, ambienceSingles } =
       await externalChildPlaylistsAndAmbienceSingles(
@@ -466,18 +438,16 @@ async function buildLibraryFromExternalRoot(
         folderEntry.absolutePath,
         exts,
       );
-			
+
     const jsonPlaylists = await loadExternalJsonPlaylists(
       app,
-			root,
+      root,
       folderPath,
       folderEntry.absolutePath,
       audioByRelativePath,
     );
 
-    const files = [...directFiles, ...ambienceSingles].sort((a, b) =>
-      a.path.localeCompare(b.path),
-    );
+    const files = [...directFiles, ...ambienceSingles].sort((a, b) => a.path.localeCompare(b.path));
 
     byFolder[folderPath] = {
       folder: folderPath,
@@ -513,9 +483,7 @@ async function externalFilesDirectlyIn(
     const extension = getExtension(entry.name);
     if (!exts.has(extension)) continue;
 
-    files.push(
-      await createExternalAudioFile(rootPath, entry.absolutePath),
-    );
+    files.push(await createExternalAudioFile(rootPath, entry.absolutePath));
   }
 
   files.sort((a, b) => a.name.localeCompare(b.name));
@@ -540,11 +508,7 @@ async function externalChildPlaylistsAndAmbienceSingles(
   const ambienceSingles: LibraryFile[] = [];
 
   for (const folder of folders) {
-    const tracks = await collectExternalAudioRecursive(
-      rootPath,
-      folder.absolutePath,
-      exts,
-    );
+    const tracks = await collectExternalAudioRecursive(rootPath, folder.absolutePath, exts);
 
     if (!tracks.length) continue;
 
@@ -553,10 +517,7 @@ async function externalChildPlaylistsAndAmbienceSingles(
       continue;
     }
 
-    const cover = await findExternalCoverImage(
-      rootPath,
-      folder.absolutePath,
-    );
+    const cover = await findExternalCoverImage(rootPath, folder.absolutePath);
 
     playlists.push({
       path: `${parentRelativePath}/${folder.name}`,
@@ -564,7 +525,7 @@ async function externalChildPlaylistsAndAmbienceSingles(
       parent: parentRelativePath,
       tracks,
       cover,
-			kind: "folder",
+      kind: 'folder',
     });
   }
 
@@ -584,13 +545,7 @@ async function collectExternalAudioRecursive(
 
   for (const entry of entries) {
     if (entry.isDirectory) {
-      files.push(
-        ...(await collectExternalAudioRecursive(
-          rootPath,
-          entry.absolutePath,
-          exts,
-        )),
-      );
+      files.push(...(await collectExternalAudioRecursive(rootPath, entry.absolutePath, exts)));
       continue;
     }
 
@@ -599,9 +554,7 @@ async function collectExternalAudioRecursive(
     const extension = getExtension(entry.name);
     if (!exts.has(extension)) continue;
 
-    files.push(
-      await createExternalAudioFile(rootPath, entry.absolutePath),
-    );
+    files.push(await createExternalAudioFile(rootPath, entry.absolutePath));
   }
 
   files.sort((a, b) => a.path.localeCompare(b.path));
@@ -614,17 +567,12 @@ async function findExternalCoverImage(
 ): Promise<LibraryFile | undefined> {
   const entries = await readExternalDirectory(playlistFolderPath);
   const imageFiles = entries
-    .filter(
-      (entry) =>
-        entry.isFile && IMG_EXTS.includes(getExtension(entry.name)),
-    )
+    .filter((entry) => entry.isFile && IMG_EXTS.includes(getExtension(entry.name)))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   for (const ext of IMG_EXTS) {
     const coverName = `cover.${ext}`;
-    const cover = imageFiles.find(
-      (entry) => entry.name.toLowerCase() === coverName,
-    );
+    const cover = imageFiles.find((entry) => entry.name.toLowerCase() === coverName);
 
     if (cover) {
       return await createExternalAudioFile(rootPath, cover.absolutePath);
@@ -639,35 +587,28 @@ async function findExternalCoverImage(
 
 async function loadExternalJsonPlaylists(
   app: App,
-	rootPath: string,
+  rootPath: string,
   parentRelativePath: string,
   parentAbsolutePath: string,
   audioByRelativePath: Map<string, LibraryFile>,
 ): Promise<PlaylistInfo[]> {
   const entries = await readExternalDirectory(parentAbsolutePath);
   const playlistEntries = entries
-    .filter(
-      (entry) => entry.isFile && isJsonPlaylistFileName(entry.name),
-    )
+    .filter((entry) => entry.isFile && isJsonPlaylistFileName(entry.name))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const playlists: PlaylistInfo[] = [];
 
   for (const entry of playlistEntries) {
     try {
-      const definitionFile = await createExternalAudioFile(
-        rootPath,
-        entry.absolutePath,
-      );
+      const definitionFile = await createExternalAudioFile(rootPath, entry.absolutePath);
       const document = parseJsonPlaylistDocument(
         await readExternalFileText(entry.absolutePath),
         definitionFile.path,
       );
 
       const tracks = document.tracks
-        .map((trackPath) =>
-          audioByRelativePath.get(normalizeJsonPlaylistTrackPath(trackPath)),
-        )
+        .map((trackPath) => audioByRelativePath.get(normalizeJsonPlaylistTrackPath(trackPath)))
         .filter((track): track is LibraryFile => !!track);
 
       playlists.push({
@@ -675,8 +616,8 @@ async function loadExternalJsonPlaylists(
         name: document.name,
         parent: parentRelativePath,
         tracks,
-				cover: findVaultImageByPath(app, document.cover),
-        kind: "json",
+        cover: findVaultImageByPath(app, document.cover),
+        kind: 'json',
         definitionFile,
       });
     } catch (err) {
@@ -690,17 +631,11 @@ async function loadExternalJsonPlaylists(
   return playlists;
 }
 
-function findVaultImageByPath(
-  app: App,
-  path: string | undefined,
-): TFile | undefined {
+function findVaultImageByPath(app: App, path: string | undefined): TFile | undefined {
   if (!path) return undefined;
 
   const file = app.vault.getAbstractFileByPath(path);
-  if (
-    file instanceof TFile &&
-    IMG_EXTS.includes(file.extension.toLowerCase())
-  ) {
+  if (file instanceof TFile && IMG_EXTS.includes(file.extension.toLowerCase())) {
     return file;
   }
 
@@ -708,21 +643,18 @@ function findVaultImageByPath(
 }
 
 function getExtension(name: string): string {
-  const lastDot = name.lastIndexOf(".");
-  if (lastDot < 0 || lastDot === name.length - 1) return "";
+  const lastDot = name.lastIndexOf('.');
+  if (lastDot < 0 || lastDot === name.length - 1) return '';
   return name.slice(lastDot + 1).toLowerCase();
 }
 
 function normalizeFolder(p: string): string {
-  if (!p) return "";
+  if (!p) return '';
   return normalizePath(p);
 }
 
-function getPathRelativeToRoot(
-  rootFolder: string,
-  fullPath: string,
-): string | null {
-  if (fullPath === rootFolder) return "";
+function getPathRelativeToRoot(rootFolder: string, fullPath: string): string | null {
+  if (fullPath === rootFolder) return '';
   if (!fullPath.startsWith(`${rootFolder}/`)) return null;
   return fullPath.slice(rootFolder.length + 1);
 }

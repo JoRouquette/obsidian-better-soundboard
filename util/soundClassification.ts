@@ -1,13 +1,13 @@
-import { type UserBand, type SoundBands } from "./bands";
-import { isTagType, type TagType } from "./soundTags";
-import { bandName, tr } from "../i18n";
+import { type UserBand, type SoundBands } from './bands';
+import { isTagType, type TagType } from './soundTags';
+import { bandName, tr } from '../i18n';
 
 export interface BandOption<T extends string> {
   value: T;
   label: string;
 }
 
-const DEFAULT_ORDER: readonly TagType[] = ["effect", "ambience", "music"];
+const DEFAULT_ORDER: readonly TagType[] = ['effect', 'ambience', 'music'];
 
 /** A value read from a list: one of the three default bands, or no band. */
 export function parseDefaultBand(raw: string | undefined): TagType | undefined {
@@ -25,7 +25,7 @@ export function bandOptions(userBands: readonly UserBand[]): {
       label: bandName(value),
     })),
     overwrites: [
-      { value: "", label: tr("common.none") },
+      { value: '', label: tr('common.none') },
       ...userBands.map((band) => ({ value: band.id, label: band.name })),
     ],
   };
@@ -36,10 +36,9 @@ export function normalizeClassification(
   input: SoundBands,
   userBands: readonly UserBand[],
 ): SoundBands {
-  const band = input.band === "effect" ? undefined : input.band;
+  const band = input.band === 'effect' ? undefined : input.band;
   const overwrite =
-    input.overwrite &&
-    userBands.some((candidate) => candidate.id === input.overwrite)
+    input.overwrite && userBands.some((candidate) => candidate.id === input.overwrite)
       ? input.overwrite
       : undefined;
   return { band, overwrite };
@@ -50,10 +49,10 @@ export function classificationHelp(
   overwrite: string | undefined,
   userBands: readonly UserBand[],
 ): string {
-  if (!overwrite) return "";
+  if (!overwrite) return '';
   const band = userBands.find((candidate) => candidate.id === overwrite);
   if (!band) {
-    return tr("band.overwriteGone");
+    return tr('band.overwriteGone');
   }
-  return tr("band.replaces", { name: band.name });
+  return tr('band.replaces', { name: band.name });
 }

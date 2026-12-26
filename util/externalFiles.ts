@@ -1,8 +1,8 @@
-import { Platform, TFile } from "obsidian";
-import { tr } from "../i18n";
+import { Platform, TFile } from 'obsidian';
+import { tr } from '../i18n';
 
 export interface ExternalAudioFile {
-  kind: "external";
+  kind: 'external';
   path: string; // Relativ zum konfigurierten externen Sound-Root
   absolutePath: string;
   name: string;
@@ -58,52 +58,43 @@ interface NodeUrl {
 type NodeModuleLoader = (moduleName: string) => unknown;
 
 function getNodeRequire(): NodeModuleLoader {
-  const maybeRequire = (
-    window as unknown as { require?: unknown }
-  ).require;
+  const maybeRequire = (window as unknown as { require?: unknown }).require;
 
-  if (typeof maybeRequire !== "function") {
-    throw new Error(tr("error.noNode"));
+  if (typeof maybeRequire !== 'function') {
+    throw new Error(tr('error.noNode'));
   }
 
   return maybeRequire as NodeModuleLoader;
 }
 
 function getFs(): NodeFs {
-  return getNodeRequire()("fs") as NodeFs;
+  return getNodeRequire()('fs') as NodeFs;
 }
 
 function getPath(): NodePath {
-  return getNodeRequire()("path") as NodePath;
+  return getNodeRequire()('path') as NodePath;
 }
 
 function getUrl(): NodeUrl {
-  return getNodeRequire()("url") as NodeUrl;
+  return getNodeRequire()('url') as NodeUrl;
 }
 
 export function isExternalAudioFile(file: LibraryFile): file is ExternalAudioFile {
-  return "kind" in file && file.kind === "external";
+  return 'kind' in file && file.kind === 'external';
 }
 
 export function resolveExternalPath(path: string): string {
   return getPath().resolve(path.trim());
 }
 
-export function resolveExternalChildPath(
-  rootPath: string,
-  ...parts: string[]
-): string {
+export function resolveExternalChildPath(rootPath: string, ...parts: string[]): string {
   const nodePath = getPath();
   const root = nodePath.resolve(rootPath);
   const result = nodePath.resolve(root, ...parts);
   const relative = nodePath.relative(root, result);
 
-  if (
-    relative === ".." ||
-    relative.startsWith("../") ||
-    relative.startsWith("..\\")
-  ) {
-    throw new Error(tr("error.outsideLibrary"));
+  if (relative === '..' || relative.startsWith('../') || relative.startsWith('..\\')) {
+    throw new Error(tr('error.outsideLibrary'));
   }
 
   return result;
@@ -111,18 +102,16 @@ export function resolveExternalChildPath(
 
 export async function assertExternalDirectory(path: string): Promise<void> {
   if (!canUseExternalFiles()) {
-    throw new Error(tr("error.externalDesktop"));
+    throw new Error(tr('error.externalDesktop'));
   }
 
   const stat = await getFs().promises.stat(path);
   if (!stat.isDirectory()) {
-    throw new Error(tr("error.notFolder", { path }));
+    throw new Error(tr('error.notFolder', { path }));
   }
 }
 
-export async function readExternalDirectory(
-  folderPath: string,
-): Promise<ExternalDirectoryEntry[]> {
+export async function readExternalDirectory(folderPath: string): Promise<ExternalDirectoryEntry[]> {
   const nodePath = getPath();
   const entries = await getFs().promises.readdir(folderPath, {
     withFileTypes: true,
@@ -142,11 +131,11 @@ export async function createExternalAudioFile(
 ): Promise<ExternalAudioFile> {
   const nodePath = getPath();
   const stat = await getFs().promises.stat(absolutePath);
-  const extension = nodePath.extname(absolutePath).replace(/^\./, "").toLowerCase();
+  const extension = nodePath.extname(absolutePath).replace(/^\./, '').toLowerCase();
 
   return {
-    kind: "external",
-    path: nodePath.relative(rootPath, absolutePath).replace(/\\/g, "/"),
+    kind: 'external',
+    path: nodePath.relative(rootPath, absolutePath).replace(/\\/g, '/'),
     absolutePath,
     name: nodePath.basename(absolutePath),
     basename: nodePath.basename(absolutePath, nodePath.extname(absolutePath)),
@@ -159,23 +148,16 @@ export async function createExternalAudioFile(
   };
 }
 
-export async function readExternalFileText(
-  absolutePath: string,
-): Promise<string> {
+export async function readExternalFileText(absolutePath: string): Promise<string> {
   const bytes = await getFs().promises.readFile(absolutePath);
   return new TextDecoder().decode(bytes);
 }
 
-export async function writeExternalFileText(
-  absolutePath: string,
-  content: string,
-): Promise<void> {
-  await getFs().promises.writeFile(absolutePath, content, "utf8");
+export async function writeExternalFileText(absolutePath: string, content: string): Promise<void> {
+  await getFs().promises.writeFile(absolutePath, content, 'utf8');
 }
 
-export async function deleteExternalFile(
-  absolutePath: string,
-): Promise<void> {
+export async function deleteExternalFile(absolutePath: string): Promise<void> {
   await getFs().promises.unlink(absolutePath);
 }
 
@@ -198,7 +180,7 @@ export async function getLibraryImageResourceUrl(
   app: {
     vault: {
       getResourcePath(file: TFile): string;
-			readBinary(file: TFile): Promise<ArrayBuffer>;
+      readBinary(file: TFile): Promise<ArrayBuffer>;
     };
   },
   file: LibraryFile,
@@ -215,17 +197,17 @@ export async function getLibraryImageResourceUrl(
 
 function getImageMimeType(extension: string): string {
   switch (extension.toLowerCase()) {
-    case "png":
-      return "image/png";
-    case "jpg":
-    case "jpeg":
-      return "image/jpeg";
-    case "webp":
-      return "image/webp";
-    case "gif":
-      return "image/gif";
+    case 'png':
+      return 'image/png';
+    case 'jpg':
+    case 'jpeg':
+      return 'image/jpeg';
+    case 'webp':
+      return 'image/webp';
+    case 'gif':
+      return 'image/gif';
     default:
-      return "application/octet-stream";
+      return 'application/octet-stream';
   }
 }
 
@@ -239,10 +221,7 @@ export async function readLibraryFileBinary(
 
   const bytes = await getFs().promises.readFile(file.absolutePath);
 
-  return bytes.buffer.slice(
-    bytes.byteOffset,
-    bytes.byteOffset + bytes.byteLength,
-  ) as ArrayBuffer;
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
 export function externalPathExists(path: string): boolean {
@@ -265,8 +244,8 @@ export function findExternalSiblingImage(
     const relativePath = nodePath.relative(audioFile.parentPath, absolutePath);
 
     return {
-      kind: "external",
-      path: relativePath.replace(/\\/g, "/"),
+      kind: 'external',
+      path: relativePath.replace(/\\/g, '/'),
       absolutePath,
       name: nodePath.basename(absolutePath),
       basename: nodePath.basename(absolutePath, `.${ext}`),

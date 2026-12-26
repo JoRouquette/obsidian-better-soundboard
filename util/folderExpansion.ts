@@ -17,11 +17,7 @@ export function toggleFolder(expanded: ExpandedFolders, path: string): string[] 
 }
 
 /** Applies the open or closed state reported by a details element. */
-export function setFolderOpen(
-  expanded: ExpandedFolders,
-  path: string,
-  open: boolean,
-): string[] {
+export function setFolderOpen(expanded: ExpandedFolders, path: string, open: boolean): string[] {
   if (open === isExpanded(expanded, path)) return [...expanded];
   return toggleFolder(expanded, path);
 }
@@ -45,6 +41,6 @@ export function parseExpanded(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   const items: unknown[] = raw;
   return serializeExpanded(
-    items.filter((item): item is string => typeof item === "string" && item.length > 0),
+    items.filter((item): item is string => typeof item === 'string' && item.length > 0),
   );
 }

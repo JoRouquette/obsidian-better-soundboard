@@ -1,6 +1,6 @@
-import { Modal, Setting, type App } from "obsidian";
-import type BetterSoundboardPlugin from "../../main";
-import { isFavorite } from "../../util/collections";
+import { Modal, Setting, type App } from 'obsidian';
+import type BetterSoundboardPlugin from '../../main';
+import { isFavorite } from '../../util/collections';
 import {
   TAG_TYPES,
   isTagType,
@@ -8,11 +8,11 @@ import {
   tagLineage,
   tagPath,
   toggleTagId,
-} from "../../util/soundTags";
-import { bandName, tr } from "../../i18n";
-import { createTwisty } from "../tagTwisty";
+} from '../../util/soundTags';
+import { bandName, tr } from '../../i18n';
+import { createTwisty } from '../tagTwisty';
 
-const NO_OVERWRITE = "";
+const NO_OVERWRITE = '';
 
 /** Sets the sort tags, the default band and the overwrite of one sound. */
 export class TagsModal extends Modal {
@@ -30,7 +30,7 @@ export class TagsModal extends Modal {
   }
 
   onOpen(): void {
-    this.setTitle(tr("tagsModal.title", { name: this.soundName }));
+    this.setTitle(tr('tagsModal.title', { name: this.soundName }));
     this.render();
   }
 
@@ -43,15 +43,11 @@ export class TagsModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
 
-    new Setting(contentEl).setName(tr("detail.favorite")).addToggle((toggle) =>
+    new Setting(contentEl).setName(tr('detail.favorite')).addToggle((toggle) =>
       toggle
         .setValue(isFavorite(this.plugin.getCollections().favorites, this.path))
         .onChange((value) => {
-          if (
-            value ===
-            isFavorite(this.plugin.getCollections().favorites, this.path)
-          )
-            return;
+          if (value === isFavorite(this.plugin.getCollections().favorites, this.path)) return;
           this.plugin.toggleFavoritePath(this.path);
         }),
     );
@@ -63,9 +59,9 @@ export class TagsModal extends Modal {
   /** The default band and the overwrite decide the behaviour and the volume of the sound. */
   private renderBands(): void {
     const { contentEl } = this;
-    contentEl.createEl("p", {
-      cls: "setting-item-description",
-      text: tr("tagsModal.bandHint"),
+    contentEl.createEl('p', {
+      cls: 'setting-item-description',
+      text: tr('tagsModal.bandHint'),
     });
     const current = this.plugin.getBandsForPath(this.path);
     const userBands = this.plugin.getUserBands();
@@ -73,18 +69,17 @@ export class TagsModal extends Modal {
     const activeName =
       userBands.find((band) => band.id === active.id)?.name ??
       (isTagType(active.id) ? bandName(active.id) : active.id);
-    contentEl.createEl("p", {
-      cls: "setting-item-description",
-      text: tr("tagsModal.active", { name: activeName }),
+    contentEl.createEl('p', {
+      cls: 'setting-item-description',
+      text: tr('tagsModal.active', { name: activeName }),
     });
 
     new Setting(contentEl)
-      .setName(tr("band.default"))
-      .setDesc(tr("tagsModal.defaultHint"))
+      .setName(tr('band.default'))
+      .setDesc(tr('tagsModal.defaultHint'))
       .addDropdown((dropdown) => {
-        for (const type of TAG_TYPES)
-          dropdown.addOption(type, bandName(type));
-        dropdown.setValue(current.band ?? "effect").onChange((value) => {
+        for (const type of TAG_TYPES) dropdown.addOption(type, bandName(type));
+        dropdown.setValue(current.band ?? 'effect').onChange((value) => {
           if (!isTagType(value)) return;
           const now = this.plugin.getBandsForPath(this.path);
           this.plugin.setBandsForPath(this.path, value, now.overwrite);
@@ -93,32 +88,28 @@ export class TagsModal extends Modal {
       });
 
     if (userBands.length === 0) {
-      contentEl.createEl("p", {
-        cls: "setting-item-description",
-        text: tr("tagsModal.addBands"),
+      contentEl.createEl('p', {
+        cls: 'setting-item-description',
+        text: tr('tagsModal.addBands'),
       });
       return;
     }
     new Setting(contentEl)
-      .setName(tr("band.overwrite"))
-      .setDesc(
-        tr("tagsModal.overwriteHint"),
-      )
+      .setName(tr('band.overwrite'))
+      .setDesc(tr('tagsModal.overwriteHint'))
       .addDropdown((dropdown) => {
-        dropdown.addOption(NO_OVERWRITE, tr("common.none"));
+        dropdown.addOption(NO_OVERWRITE, tr('common.none'));
         for (const band of userBands)
           dropdown.addOption(band.id, `${band.name} (${tr(`bandType.${band.type}`)})`);
-        dropdown
-          .setValue(current.overwrite ?? NO_OVERWRITE)
-          .onChange((value) => {
-            const now = this.plugin.getBandsForPath(this.path);
-            this.plugin.setBandsForPath(
-              this.path,
-              now.band,
-              value === NO_OVERWRITE ? undefined : value,
-            );
-            this.render();
-          });
+        dropdown.setValue(current.overwrite ?? NO_OVERWRITE).onChange((value) => {
+          const now = this.plugin.getBandsForPath(this.path);
+          this.plugin.setBandsForPath(
+            this.path,
+            now.band,
+            value === NO_OVERWRITE ? undefined : value,
+          );
+          this.render();
+        });
       });
   }
 
@@ -126,8 +117,8 @@ export class TagsModal extends Modal {
     const { contentEl } = this;
     const tags = this.plugin.getSoundTags();
     if (tags.length === 0) {
-      contentEl.createEl("p", {
-        text: tr("tagsModal.noTag"),
+      contentEl.createEl('p', {
+        text: tr('tagsModal.noTag'),
       });
       return;
     }
@@ -145,23 +136,21 @@ export class TagsModal extends Modal {
             .querySelector<HTMLElement>(`[data-fold-id="${CSS.escape(tag.id)}"]`)
             ?.focus();
         });
-        twisty.setAttribute("data-fold-id", tag.id);
-        twisty.setAttribute("data-depth", String(depth));
+        twisty.setAttribute('data-fold-id', tag.id);
+        twisty.setAttribute('data-depth', String(depth));
         row.settingEl.prepend(twisty);
       }
-      row.settingEl.addClass("bsb-tag-row");
-      row.settingEl.setAttr("data-depth", String(depth));
+      row.settingEl.addClass('bsb-tag-row');
+      row.settingEl.setAttr('data-depth', String(depth));
       row.addToggle((toggle) => {
         // The indent is only visual: a screen reader hears the path instead.
         if (depth > 0)
-          (
-            toggle.toggleEl.querySelector("input") ?? toggle.toggleEl
-          ).setAttribute("aria-label", tagPath(tags, tag.id));
+          (toggle.toggleEl.querySelector('input') ?? toggle.toggleEl).setAttribute(
+            'aria-label',
+            tagPath(tags, tag.id),
+          );
         toggle.setValue(ids.includes(tag.id)).onChange((value) => {
-          if (
-            value === this.plugin.getTagIdsForPath(this.path).includes(tag.id)
-          )
-            return;
+          if (value === this.plugin.getTagIdsForPath(this.path).includes(tag.id)) return;
           const now = this.plugin.getTagIdsForPath(this.path);
           for (const above of tagLineage(tags, tag.id).slice(0, -1))
             this.unfolded.set(above.id, true);

@@ -3,11 +3,11 @@ import type {
   PathPlaybackState,
   PlaybackEvent,
   PlayOptions,
-} from "../../audio/AudioEngine";
-import type { SoundboardSettings } from "../../settings";
-import type { Collections } from "../../util/collections";
-import type { LibraryFile } from "../../util/externalFiles";
-import type { TagType } from "../../util/soundTags";
+} from '../../audio/AudioEngine';
+import type { SoundboardSettings } from '../../settings';
+import type { Collections } from '../../util/collections';
+import type { LibraryFile } from '../../util/externalFiles';
+import type { TagType } from '../../util/soundTags';
 
 /**
  * The part of the audio engine that the playback controller uses.
@@ -34,16 +34,23 @@ export interface EnginePort {
  */
 export interface PluginPort {
   readonly engine: EnginePort;
-  readonly settings: Pick<SoundboardSettings, "exclusivePlayback" | "replaceAmbience" | "defaultFadeOutMs">;
+  readonly settings: Pick<
+    SoundboardSettings,
+    'exclusivePlayback' | 'replaceAmbience' | 'defaultFadeOutMs'
+  >;
   getCategoryForPath(path: string): TagType;
   getEffectiveLoopForPath(path: string): boolean;
   getEffectiveVolumeForPath(path: string, rawVolume?: number): number;
   getFadeInMsForPath(path: string): number;
   getSoundPref(path: string): { volume?: number };
   isLocked(): boolean;
-  prepareBeforeStartingSingle(file: LibraryFile, forceExclusive?: boolean, skipExclusive?: boolean): Promise<boolean>;
+  prepareBeforeStartingSingle(
+    file: LibraryFile,
+    forceExclusive?: boolean,
+    skipExclusive?: boolean,
+  ): Promise<boolean>;
   replaceOtherAmbiences(startedPath: string): void;
   recordRecent(path: string, refresh?: boolean): void;
-  getCollections(): Readonly<Pick<Collections, "dockPaths">>;
+  getCollections(): Readonly<Pick<Collections, 'dockPaths'>>;
   setDockPaths(paths: readonly string[]): void;
 }
