@@ -819,6 +819,12 @@
  */
 .workspace-leaf-content .view-content.bsb-pg {
   padding-top: 0;
+  /* The padding below must not grow the view: the bar is measured against its box. */
+  box-sizing: border-box;
+  /* A control that gets the focus is not left under the bar at the bottom of the window. */
+  scroll-padding-bottom: var(--bsb-bottom-inset, 0px);
+  /* Room under the last controls, plus what a bar at the bottom of the window covers. */
+  padding-bottom: calc(var(--size-4-12) + var(--bsb-bottom-inset, 0px));
 }
 
 /* One content width for the three tabs. */
@@ -1074,7 +1080,7 @@
   min-width: 0;
   max-height: calc(
     100vh - var(--header-height) - var(--bsb-pg-tabs-height) - var(--bsb-pg-toolbar-height) -
-      var(--bsb-pg-space-2) - var(--size-4-12)
+      var(--bsb-pg-space-2) - var(--size-4-12) - var(--bsb-bottom-inset, 0px)
   );
   overflow-y: auto;
   padding: var(--bsb-pg-space-3);

@@ -66,4 +66,8 @@ export class Component {
   addChild<T>(child: T): T {
     return child;
   }
+
+  registerDomEvent(): void {}
+
+  registerEvent(): void {}
 }

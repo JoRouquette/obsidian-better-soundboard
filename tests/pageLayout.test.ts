@@ -17,4 +17,10 @@ describe('layout of the setup page', () => {
     const rule = /\n\.workspace-leaf-content \.view-content\.bsb-pg \{([^}]*)\}/.exec(CSS);
     expect(rule?.[1]).toMatch(/padding-top:\s*0\s*;/);
   });
+
+  it('keeps room under the last controls, above a bar at the bottom of the window', () => {
+    const rule = /\n\.workspace-leaf-content \.view-content\.bsb-pg \{([^}]*)\}/.exec(CSS);
+    expect(rule?.[1]).toMatch(/padding-bottom:\s*calc\([^;]*--bsb-bottom-inset/);
+    expect(rule?.[1]).toMatch(/box-sizing:\s*border-box\s*;/);
+  });
 });

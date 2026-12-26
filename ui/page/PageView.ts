@@ -8,6 +8,7 @@ import ScenePanel from './ScenePanel';
 import UsagePanel from './UsagePanel';
 import { PAGE_TABS, parsePageTab, tabForKey, type PageTab } from '../../util/pageTabs';
 import { tr } from '../../i18n';
+import BottomInsetWatcher from '../BottomInsetWatcher';
 
 export const VIEW_TYPE_BSB_PAGE = 'bsb-page-view';
 
@@ -46,6 +47,7 @@ export default class PageView extends ItemView {
   private usagePanel: UsagePanel | undefined;
   private sceneId: string | undefined;
   private player: IsolatedPlayer | undefined;
+  private bottomInset: BottomInsetWatcher | undefined;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -88,10 +90,13 @@ export default class PageView extends ItemView {
   async onOpen(): Promise<void> {
     this.contentEl.addClass('bsb-pg');
     this.build();
+    this.bottomInset = this.addChild(new BottomInsetWatcher(this.contentEl, this.app.workspace));
     await Promise.resolve();
   }
 
   async onClose(): Promise<void> {
+    if (this.bottomInset) this.removeChild(this.bottomInset);
+    this.bottomInset = undefined;
     this.contentEl.empty();
     this.contentEl.removeClass('bsb-pg');
     this.tabButtons.clear();
