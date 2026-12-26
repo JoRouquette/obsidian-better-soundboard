@@ -33,7 +33,10 @@ export class SceneNameModal extends Modal {
       });
       text.inputEl.maxLength = MAX_SCENE_NAME;
       text.inputEl.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') this.submit();
+        if (event.key !== 'Enter' || event.isComposing) return;
+        // The window gives the focus back to its opener: Enter must not press that button again.
+        event.preventDefault();
+        this.submit();
       });
       window.setTimeout(() => text.inputEl.focus(), 0);
     });

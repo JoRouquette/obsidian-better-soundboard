@@ -1789,6 +1789,10 @@
   align-self: flex-start;
 }
 
+.bsb-pg-scene-new {
+  margin-bottom: var(--size-4-3);
+}
+
 .bsb-pg-picker-note {
   padding: var(--size-4-1) var(--size-4-3);
   color: var(--text-muted);

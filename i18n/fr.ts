@@ -322,7 +322,10 @@ export const fr: Record<TranslationKey, string> = {
   'scenes.addSound': 'Ajouter un son',
   'scenes.previewHint': "L'écoute ici est un aperçu. Une scène se lance depuis la barre latérale.",
   'scenes.empty':
-    "Aucune scène pour l'instant. Sélectionnez un son dans l'onglet Bibliothèque, puis Ajouter à une scène… et Nouvelle scène.",
+    "Aucune scène pour l'instant. Créez-en une avec Nouvelle scène, ou depuis un son de l'onglet Bibliothèque.",
+  'scenes.noSound': 'Aucun son dans cette scène pour le moment.',
+  'scenes.deleteEmptyQuestion':
+    "Supprimer la scène «\u00a0{name}\u00a0»\u202f? Sa commande indiquera seulement que la scène n'existe plus jusqu'au redémarrage d'Obsidian.",
   'scenes.openGone': "La scène ouverte n'existe plus. Affichage de {name}.",
   'scenes.notLoaded':
     "Bibliothèque non chargée\u00a0: les sons ne peuvent pas être vérifiés, l'ajout, le remplacement, le retrait et l'écoute sont suspendus. Vérifiez le dossier de sons dans les réglages du plugin.",
@@ -338,7 +341,6 @@ export const fr: Record<TranslationKey, string> = {
   'scenes.replace': 'Remplacer {label}',
   'common.remove': 'Retirer',
   'scenes.removeFrom': 'Retirer {label} de la scène',
-  'scenes.lastSound': 'Dernier son\u00a0: supprimez la scène pour le retirer.',
   'scenes.removed': '{name} retiré de {scene}',
   'scenes.changeFailed': "La scène n'a pas pu être modifiée. Rouvrez l'onglet et réessayez.",
   'scenes.addTo': 'Ajouter un son à {name}',
@@ -468,6 +470,7 @@ export const fr: Record<TranslationKey, string> = {
   'dock.loading':
     'Better Soundboard\u00a0: la bibliothèque est encore en chargement, réessayez dans un instant.',
   'dock.sceneEmpty': "Scène {name}\u00a0: aucun de ses sons n'est dans la bibliothèque.",
+  'dock.sceneNoSound': 'Scène {name}\u00a0: elle ne contient aucun son.',
   'dock.sceneMissing': 'Scène {name}\u00a0: {count} son(s) introuvable(s), ignoré(s).',
   'dock.scenePaused':
     'Scène {name}\u00a0: {count} son(s) restent en pause, reprenez-les avec Pause.',

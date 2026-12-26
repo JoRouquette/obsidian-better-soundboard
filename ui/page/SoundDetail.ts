@@ -25,6 +25,7 @@ import {
 import { addIconLabel } from './icons';
 import type IsolatedPlayer from './IsolatedPlayer';
 import VolumeSlider from './VolumeSlider';
+import { SceneNameModal } from '../sidebar/SceneNameModal';
 import { tr } from '../../i18n';
 
 let nextDetail = 0;
@@ -354,7 +355,21 @@ export default class SoundDetail extends Component {
   }
 
   private addToNewScene(file: TreeFile): void {
-    const created = this.plugin.createSceneWith('', file.path);
+    const blocker = this.plugin.getSceneWriteBlocker();
+    if (blocker !== null) {
+      this.say(blocker);
+      return;
+    }
+    new SceneNameModal(this.plugin.app, {
+      title: tr('detail.newScene'),
+      name: '',
+      submitLabel: tr('common.save'),
+      onSubmit: (name) => this.createSceneWith(name, file),
+    }).open();
+  }
+
+  private createSceneWith(name: string, file: TreeFile): void {
+    const created = this.plugin.createSceneWith(name, file.path);
     this.say(
       created
         ? tr('detail.addedToNew', { name: file.name, scene: created.name })

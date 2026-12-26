@@ -239,6 +239,11 @@ export class DockController {
    */
   async launchScene(scene: Scene, run: Run): Promise<void> {
     const plugin = this.host.plugin;
+    // Nothing to start: what is playing stays as it is.
+    if (scene.paths.length === 0) {
+      this.host.notify(tr('dock.sceneNoSound', { name: scene.name }));
+      return;
+    }
     if (!this.host.hasLibrary()) {
       this.host.notify(tr('dock.loading'));
       return;

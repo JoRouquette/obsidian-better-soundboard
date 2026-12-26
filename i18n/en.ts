@@ -305,8 +305,10 @@ export const en = {
   'scenes.sounds': 'Sounds of the scene, in the order they start',
   'scenes.addSound': 'Add a sound',
   'scenes.previewHint': 'Listening here is a preview. You launch a scene from the sidebar.',
-  'scenes.empty':
-    'No scene yet. Select a sound in the Library tab, then use Add to scene… and New scene.',
+  'scenes.empty': 'No scene yet. Create one with New scene, or from a sound in the Library tab.',
+  'scenes.noSound': 'No sound in this scene yet.',
+  'scenes.deleteEmptyQuestion':
+    'Delete the scene “{name}”? Its command only says the scene is gone until you restart Obsidian.',
   'scenes.openGone': 'The scene you had open no longer exists. Showing {name}.',
   'scenes.notLoaded':
     'Library not loaded: the sounds cannot be checked, so adding, replacing, removing and listening are paused. Check the sound folder in the plugin settings.',
@@ -322,7 +324,6 @@ export const en = {
   'scenes.replace': 'Replace {label}',
   'common.remove': 'Remove',
   'scenes.removeFrom': 'Remove {label} from the scene',
-  'scenes.lastSound': 'Last sound: delete the scene to remove it.',
   'scenes.removed': '{name} removed from {scene}',
   'scenes.changeFailed': 'The scene could not be changed. Open the tab again and retry.',
   'scenes.addTo': 'Add a sound to {name}',
@@ -446,6 +447,7 @@ export const en = {
   'dock.nothing': 'Better Soundboard: no sound to play here.',
   'dock.loading': 'Better Soundboard: the library is still loading, try again in a moment.',
   'dock.sceneEmpty': 'Scene {name}: none of its sounds is in the library.',
+  'dock.sceneNoSound': 'Scene {name}: it has no sound.',
   'dock.sceneMissing': 'Scene {name}: {count} sound(s) not found, skipped.',
   'dock.scenePaused': 'Scene {name}: {count} sound(s) stay paused, resume them with Pause.',
   'dock.playFailed': 'Could not play {name}.',

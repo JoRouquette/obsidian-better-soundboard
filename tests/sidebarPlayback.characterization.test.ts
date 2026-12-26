@@ -320,6 +320,15 @@ describe('a scene', () => {
     expect(h.engine.callsOf('play')).toEqual([]);
   });
 
+  it('says so and cuts nothing when it has no sound yet', async () => {
+    const h = makeHarness([RAIN]);
+    h.plugin.settings.exclusivePlayback = true;
+    await h.view.launchScene({ id: 's2', name: 'Later', paths: [] });
+    expect(Notice.messages).toEqual(['Scene Later: it has no sound.']);
+    expect(h.engine.callsOf('stopAll')).toEqual([]);
+    expect(h.engine.callsOf('play')).toEqual([]);
+  });
+
   it('counts the sounds it did not find', async () => {
     const h = makeHarness([RAIN]);
     await h.view.launchScene(scene);

@@ -4,7 +4,6 @@ import { MAX_SCENE_NAME, cleanSceneName, type Scene } from '../../util/collectio
 import { isActive, type PlaybackState } from '../../util/isolatedPlayback';
 import {
   addPath,
-  canRemovePath,
   moveAnnouncement,
   movePath,
   removePath,
@@ -18,6 +17,7 @@ import {
 } from '../../util/sceneEdit';
 import { addIcon, addIconLabel, swapIcon } from './icons';
 import IsolatedPlayer from './IsolatedPlayer';
+import { SceneNameModal } from '../sidebar/SceneNameModal';
 import SceneSoundPicker from './SceneSoundPicker';
 import { tr, trn } from '../../i18n';
 
@@ -51,12 +51,13 @@ interface PanelElements {
   notice: HTMLElement;
   error: HTMLElement;
   status: HTMLElement;
+  noSound: HTMLElement;
   list: HTMLElement;
   add: HTMLButtonElement;
 }
 
 /**
- * The Scene tab: pick a scene, rename it, put its sounds in order, add,
+ * The Scene tab: create a scene, pick one, rename it, put its sounds in order, add,
  * replace and remove sounds, delete it. It never launches a scene: the sidebar
  * does that. Every change goes through the plugin, which keeps the id of the
  * scene, so its command and its place in the sidebar stay.
@@ -95,6 +96,11 @@ export default class ScenePanel extends Component {
       cls: 'bsb-pg-scene-status',
       attr: { role: 'status' },
     });
+    const create = host.createEl('button', {
+      cls: 'bsb-pg-scene-new',
+      attr: { type: 'button' },
+    });
+    addIconLabel(create, 'plus', tr('detail.newScene'));
     const empty = host.createEl('p', {
       cls: 'bsb-pg-lib-hint',
       attr: { tabindex: '-1' },
@@ -138,6 +144,7 @@ export default class ScenePanel extends Component {
       cls: 'bsb-pg-scene-error',
       attr: { role: 'alert' },
     });
+    const noSound = body.createEl('p', { cls: 'bsb-pg-lib-hint', text: tr('scenes.noSound') });
     const list = body.createEl('ol', {
       cls: 'bsb-pg-scene-list',
       attr: { 'aria-label': tr('scenes.sounds') },
@@ -165,6 +172,7 @@ export default class ScenePanel extends Component {
       notice,
       error,
       status,
+      noSound,
       list,
       add,
     };
@@ -186,6 +194,7 @@ export default class ScenePanel extends Component {
       event.stopPropagation();
       this.cancelDelete(true);
     });
+    this.registerDomEvent(create, 'click', () => this.askNewScene());
     this.registerDomEvent(add, 'click', () => this.openPicker('add'));
     this.registerDomEvent(list, 'click', (event: MouseEvent) => {
       const button = (event.target as Element | null)?.closest<HTMLButtonElement>(
@@ -274,6 +283,7 @@ export default class ScenePanel extends Component {
     if (changed || !typing) els.name.value = scene.name;
 
     els.add.hidden = !ready;
+    els.noSound.hidden = scene.paths.length > 0;
     els.confirm.hidden = !this.confirming;
     if (!els.confirm.hidden) els.confirmText.setText(this.confirmQuestion(scene));
     els.notice.hidden = ready;
@@ -288,12 +298,12 @@ export default class ScenePanel extends Component {
         this.pendingFocus = { kind: 'row', path, action };
       }
     }
-    this.renderRows(scene.paths, rows, ready);
+    this.renderRows(rows, ready);
     this.renderListening(this.player.getState());
     this.restoreFocus();
   }
 
-  private renderRows(paths: readonly string[], rows: readonly SceneRow[], ready: boolean): void {
+  private renderRows(rows: readonly SceneRow[], ready: boolean): void {
     const els = this.els;
     if (!els) return;
     els.list.empty();
@@ -348,20 +358,13 @@ export default class ScenePanel extends Component {
           false,
         );
       }
-      if (canRemovePath(paths, row.path)) {
-        this.rowButton(
-          buttons,
-          'remove',
-          tr('common.remove'),
-          tr('scenes.removeFrom', { label }),
-          false,
-        );
-      } else if (rows.length === 1) {
-        buttons.createSpan({
-          cls: 'bsb-pg-lib-hint',
-          text: tr('scenes.lastSound'),
-        });
-      }
+      this.rowButton(
+        buttons,
+        'remove',
+        tr('common.remove'),
+        tr('scenes.removeFrom', { label }),
+        false,
+      );
     });
   }
 
@@ -524,7 +527,38 @@ export default class ScenePanel extends Component {
 
   private confirmQuestion(scene: Scene): string {
     const count = scene.paths.length;
+    if (count === 0) return tr('scenes.deleteEmptyQuestion', { name: scene.name });
     return trn('scenes.deleteQuestion', count, { name: scene.name });
+  }
+
+  private askNewScene(): void {
+    const blocker = this.plugin.getSceneWriteBlocker();
+    if (blocker !== null) {
+      // Without any scene the error area of the panel is hidden: the status is not.
+      this.announce(blocker);
+      return;
+    }
+    new SceneNameModal(this.plugin.app, {
+      title: tr('detail.newScene'),
+      name: '',
+      submitLabel: tr('common.save'),
+      onSubmit: (name) => this.createScene(name),
+    }).open();
+  }
+
+  private createScene(name: string): void {
+    const scene = this.plugin.createEmptyScene(name);
+    if (!scene) {
+      this.announce(this.plugin.getSceneWriteBlocker() ?? tr('detail.createFailed'));
+      return;
+    }
+    this.choose(scene.id);
+    this.announce(tr('sidebar.sceneSaved', { name: scene.name }));
+    // The window gives the focus back to its opener when it closes: move it afterwards.
+    this.host.win.setTimeout(() => {
+      const els = this.els;
+      if (els) (els.add.hidden ? els.select : els.add).focus();
+    }, 0);
   }
 
   private askDelete(): void {

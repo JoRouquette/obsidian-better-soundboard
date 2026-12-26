@@ -6,7 +6,7 @@ export const MAX_PICKER_ROWS = 100;
 
 /**
  * The scenes with another list of sounds for one scene (same id, same place).
- * Null for an unknown scene or a list without any sound. The same array comes
+ * Null for an unknown scene. An empty list is valid. The same array comes
  * back when nothing changes, so the caller can skip the save.
  */
 export function applyScenePaths(
@@ -16,7 +16,7 @@ export function applyScenePaths(
 ): readonly Scene[] | null {
   const unique = [...new Set(paths.filter((path) => path !== ''))];
   const scene = scenes.find((entry) => entry.id === id);
-  if (!scene || unique.length === 0) return null;
+  if (!scene) return null;
   const same =
     unique.length === scene.paths.length && unique.every((path, i) => path === scene.paths[i]);
   if (same) return scenes;
@@ -40,14 +40,8 @@ export function addPath(paths: readonly string[], path: string): string[] {
   return [...paths, path];
 }
 
-/** True when the sound is in the scene and is not its last one: a scene without sound does not exist. */
-export function canRemovePath(paths: readonly string[], path: string): boolean {
-  return paths.length > 1 && paths.includes(path);
-}
-
-/** Takes a sound out. The last sound stays: the user deletes the scene instead. */
+/** Takes a sound out. The scene stays, even without any sound left. */
 export function removePath(paths: readonly string[], path: string): string[] {
-  if (!canRemovePath(paths, path)) return [...paths];
   return paths.filter((entry) => entry !== path);
 }
 

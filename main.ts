@@ -1746,11 +1746,10 @@ export default class BetterSoundboardPlugin extends Plugin {
     this.collectionsChanged(refresh);
   }
 
-  /** Saves sounds as a scene and gives it a command. Undefined when there is no sound. */
+  /** Saves sounds as a scene, possibly none, and gives it a command. */
   saveScene(name: string, paths: readonly string[]): Scene | undefined {
     const before = this.collections.scenes;
     const scenes = addScene(before, name, paths);
-    if (scenes.length === before.length) return undefined;
     this.collections.scenes = scenes;
     const scene = scenes[scenes.length - 1];
     if (scene) this.registerSceneCommand(scene);
@@ -1807,8 +1806,8 @@ export default class BetterSoundboardPlugin extends Plugin {
   /**
    * Gives a scene another list of sounds, in the order they start. The scene
    * keeps its id, so its command and its place in the sidebar stay. Returns
-   * false, and changes nothing, for an unknown scene, an empty list or a
-   * write that would be lost.
+   * false, and changes nothing, for an unknown scene or a write that would be
+   * lost.
    */
   updateScenePaths(id: string, paths: readonly string[]): boolean {
     if (this.getSceneWriteBlocker() !== null) return false;
@@ -1820,7 +1819,13 @@ export default class BetterSoundboardPlugin extends Plugin {
     return true;
   }
 
-  /** A new scene made of one sound: the data holds no scene without a sound. */
+  /** A new scene without any sound yet; an empty name gets the first free "Scene k". */
+  createEmptyScene(name: string): Scene | undefined {
+    if (this.getSceneWriteBlocker() !== null) return undefined;
+    return this.saveScene(name.trim() === '' ? freeSceneName(this.collections.scenes) : name, []);
+  }
+
+  /** A new scene made of one sound. */
   createSceneWith(name: string, firstPath: string): Scene | undefined {
     if (this.getSceneWriteBlocker() !== null) return undefined;
     if (!this.libraryFiles.has(firstPath)) return undefined;
