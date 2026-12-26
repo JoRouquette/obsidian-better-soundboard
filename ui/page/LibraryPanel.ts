@@ -217,8 +217,13 @@ export default class LibraryPanel extends Component {
       detailEmpty,
       detail,
     };
-    this.soundDetail = new SoundDetail(detail, this.plugin, this.player, (file) =>
-      this.renamePanel?.open(file),
+    this.soundDetail = new SoundDetail(
+      detail,
+      this.plugin,
+      this.player,
+      (file) => this.renamePanel?.open(file),
+      // The button that had the focus disappears with the sound.
+      () => search.focus(),
     );
     this.addChild(this.soundDetail);
     this.renamePanel = new RenameSound(renameHost, this.plugin, this.player, {

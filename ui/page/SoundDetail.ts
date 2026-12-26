@@ -1,4 +1,4 @@
-import { Component, Menu, setIcon } from 'obsidian';
+import { Component, Menu, Notice, setIcon } from 'obsidian';
 import type BetterSoundboardPlugin from '../../main';
 import type { TreeFile } from '../../util/libraryTree';
 import { sceneOf } from '../../util/collections';
@@ -25,15 +25,32 @@ import {
 import { addIconLabel } from './icons';
 import type IsolatedPlayer from './IsolatedPlayer';
 import VolumeSlider from './VolumeSlider';
-import { tr } from '../../i18n';
+import { SceneNameModal } from '../sidebar/SceneNameModal';
+import { formatBitrate, formatDay, formatSize } from '../../util/soundInfo';
+import { getLocale, tr, trn } from '../../i18n';
+import { DeleteSoundModal } from './DeleteSoundModal';
+import type { DeleteRefusal } from '../../util/deleteSound';
 
 let nextDetail = 0;
+
+const INFO_FIELDS = [
+  'duration',
+  'format',
+  'size',
+  'bitrate',
+  'modified',
+  'scenes',
+  'playlists',
+] as const;
+type InfoField = (typeof INFO_FIELDS)[number];
 
 interface DetailElements {
   name: HTMLElement;
   path: HTMLElement;
+  info: Record<InfoField, HTMLElement>;
   favorite: HTMLButtonElement;
   rename: HTMLButtonElement;
+  remove: HTMLButtonElement;
   renameHint: HTMLElement;
   scene: HTMLButtonElement;
   sceneHint: HTMLElement;
@@ -60,6 +77,11 @@ interface DetailElements {
  */
 export default class SoundDetail extends Component {
   private file: TreeFile | undefined;
+  /** The file whose duration was asked for, so it is asked once. */
+  private measured = '';
+  /** A deletion is being prepared: a second click does nothing. */
+  private preparingDeletion = false;
+  private gone = false;
   private pillSignature = '';
   private optionSignature = '';
   private bandSignature = '';
@@ -79,6 +101,7 @@ export default class SoundDetail extends Component {
     private readonly plugin: BetterSoundboardPlugin,
     private readonly player: IsolatedPlayer,
     private readonly onRename: (file: TreeFile) => void,
+    private readonly onDeleted: () => void,
   ) {
     super();
   }
@@ -87,6 +110,13 @@ export default class SoundDetail extends Component {
     const host = this.host;
     const name = host.createEl('h3', { cls: 'bsb-pg-lib-name' });
     const path = host.createEl('p', { cls: 'bsb-pg-lib-path' });
+
+    const infoList = host.createEl('dl', { cls: 'bsb-pg-lib-info' });
+    const info = {} as Record<InfoField, HTMLElement>;
+    for (const field of INFO_FIELDS) {
+      infoList.createEl('dt', { text: tr(`info.${field}`) });
+      info[field] = infoList.createEl('dd');
+    }
 
     const listenBox = host.createDiv({ cls: 'bsb-pg-lib-listen' });
     const listenRow = listenBox.createDiv({ cls: 'bsb-pg-lib-listenrow' });
@@ -139,6 +169,11 @@ export default class SoundDetail extends Component {
       attr: { type: 'button' },
     });
     addIconLabel(rename, 'pencil', tr('common.rename'));
+    const remove = actions.createEl('button', {
+      cls: 'bsb-pg-lib-deletebtn',
+      attr: { type: 'button' },
+    });
+    addIconLabel(remove, 'trash-2', tr('delete.confirm'));
     const renameHint = host.createEl('p', { cls: 'bsb-pg-lib-hint' });
 
     const scene = actions.createEl('button', {
@@ -205,8 +240,10 @@ export default class SoundDetail extends Component {
     this.els = {
       name,
       path,
+      info,
       favorite,
       rename,
+      remove,
       renameHint,
       scene,
       sceneHint,
@@ -231,6 +268,9 @@ export default class SoundDetail extends Component {
     });
     this.registerDomEvent(rename, 'click', () => {
       if (this.file) this.onRename(this.file);
+    });
+    this.registerDomEvent(remove, 'click', () => {
+      if (this.file) void this.askDelete(this.file);
     });
     this.registerDomEvent(scene, 'click', () => this.openSceneMenu());
     this.registerDomEvent(listen, 'click', () => {
@@ -272,6 +312,7 @@ export default class SoundDetail extends Component {
   }
 
   onunload(): void {
+    this.gone = true;
     this.stopListening?.();
   }
 
@@ -293,6 +334,7 @@ export default class SoundDetail extends Component {
     if (!els || !file) return;
     els.name.setText(file.name);
     els.path.setText(file.path);
+    this.renderInfo(file.path);
     const favorite = this.plugin.getCollections().favorites.includes(file.path);
     els.favorite.setAttr('aria-pressed', String(favorite));
     els.favorite.toggleClass('is-active', favorite);
@@ -300,6 +342,8 @@ export default class SoundDetail extends Component {
     els.rename.setAttr('aria-label', tr('rename.label', { name: file.name }));
     const blocker = this.plugin.getRenameBlocker(file.path);
     els.rename.hidden = blocker !== null;
+    els.remove.hidden = blocker !== null;
+    els.remove.setAttr('aria-label', tr('delete.label', { name: file.name }));
     els.renameHint.hidden = blocker === null;
     if (els.renameHint.textContent !== (blocker ?? '')) els.renameHint.setText(blocker ?? '');
     const inScenes = this.plugin.sceneSoundExists(file.path);
@@ -313,6 +357,127 @@ export default class SoundDetail extends Component {
     this.renderTags(file.path);
     this.renderBands(file.path);
     this.renderListening(this.player.getState());
+  }
+
+  /** What the file says about itself, and where the sound is used. */
+  private renderInfo(path: string): void {
+    const els = this.els;
+    if (!els) return;
+    const locale = getLocale();
+    const unknown = tr('info.unknown');
+    const sound = this.plugin.getLibraryFile(path);
+    const names = (list: readonly string[]) =>
+      list.length > 0 ? list.join(', ') : tr('info.none');
+    els.info.format.setText(sound?.extension.toUpperCase() || unknown);
+    els.info.size.setText(formatSize(sound?.stat.size ?? 0, locale) || unknown);
+    els.info.modified.setText(formatDay(sound?.stat.mtime ?? 0, locale) || unknown);
+    els.info.scenes.setText(
+      names(
+        this.plugin
+          .getCollections()
+          .scenes.filter((scene) => scene.paths.includes(path))
+          .map((scene) => scene.name),
+      ),
+    );
+    els.info.playlists.setText(names(this.plugin.playlistsCitingPath(path)));
+
+    const measured = sound ? `${path}|${sound.stat.mtime}|${sound.stat.size}` : '';
+    if (measured === this.measured) return;
+    this.measured = measured;
+    els.info.duration.setText(unknown);
+    els.info.bitrate.setText(unknown);
+    if (!sound) return;
+    this.plugin.requestDuration(sound, (seconds, text) => {
+      // Another sound may be on screen by the time the file is read.
+      if (this.measured !== measured) return;
+      els.info.duration.setText(text || unknown);
+      els.info.bitrate.setText(formatBitrate(sound.stat.size, seconds, locale) || unknown);
+    });
+  }
+
+  /**
+   * Says what the deletion touches, then asks. Reading the notes takes a while:
+   * the question is dropped when the user has moved to another sound or left.
+   */
+  private async askDelete(file: TreeFile): Promise<void> {
+    if (this.preparingDeletion) return;
+    const refusal = this.plugin.getDeleteRefusal(file.path, this.player.getState());
+    if (refusal !== null) {
+      this.noticeRefusal(refusal, file.name);
+      return;
+    }
+    this.preparingDeletion = true;
+    this.say(tr('delete.checking'));
+    let found: { hits: readonly { path: string }[]; unreadable: number };
+    try {
+      found = await this.plugin.findNotesLinkingSound(file.path);
+    } finally {
+      this.preparingDeletion = false;
+    }
+    this.say('');
+    if (this.gone || this.file?.path !== file.path || !this.host.isShown()) return;
+    const { hits, unreadable } = found;
+    const mode = this.plugin.getTrashMode();
+    const destination = {
+      system: 'delete.toSystemTrash',
+      local: 'delete.toVaultTrash',
+      permanent: 'delete.permanent',
+      unknown: 'delete.toTrashSetting',
+    } as const;
+    const lines = [file.path, tr(destination[mode])];
+    const scenes = this.plugin
+      .getCollections()
+      .scenes.filter((scene) => scene.paths.includes(file.path))
+      .map((scene) => scene.name);
+    if (scenes.length > 0) lines.push(tr('delete.scenes', { names: scenes.join(', ') }));
+    const playlists = this.plugin.playlistsCitingPath(file.path);
+    if (playlists.length > 0) {
+      lines.push(tr('delete.playlists', { names: playlists.join(', ') }));
+    }
+    if (hits.length > 0) lines.push(trn('delete.notes', hits.length));
+    const buttonNotes = new Set(hits.map((hit) => hit.path));
+    const linking = this.plugin
+      .getNotesWithLinkTo(file.path)
+      .filter((note) => !buttonNotes.has(note));
+    if (linking.length > 0) lines.push(trn('delete.links', linking.length));
+    if (unreadable > 0) lines.push(tr('delete.notesUnknown'));
+    new DeleteSoundModal(this.plugin.app, {
+      title: tr('delete.title', { name: file.name }),
+      lines,
+      onConfirm: () => void this.deleteFile(file),
+    }).open();
+  }
+
+  private async deleteFile(file: TreeFile): Promise<void> {
+    const outcome = await this.plugin.deleteSoundFile(file.path, this.player.getState());
+    const name = file.name;
+    switch (outcome.status) {
+      case 'deleted':
+        new Notice(tr(outcome.saved ? 'delete.done' : 'delete.doneNotSaved', { name }));
+        this.onDeleted();
+        return;
+      case 'failed':
+        new Notice(tr('delete.failed', { name, message: outcome.message }));
+        return;
+      default:
+        this.noticeRefusal(outcome.status, name);
+    }
+  }
+
+  private noticeRefusal(refusal: DeleteRefusal, name: string): void {
+    switch (refusal) {
+      case 'playing':
+        new Notice(tr('delete.playing', { name }));
+        return;
+      case 'docked':
+        new Notice(tr('delete.docked', { name }));
+        return;
+      case 'gone':
+        new Notice(tr('rename.fileGone'));
+        return;
+      case 'blocked':
+        new Notice(tr('notice.writeBlockedShort'));
+    }
   }
 
   private openSceneMenu(): void {
@@ -354,7 +519,21 @@ export default class SoundDetail extends Component {
   }
 
   private addToNewScene(file: TreeFile): void {
-    const created = this.plugin.createSceneWith('', file.path);
+    const blocker = this.plugin.getSceneWriteBlocker();
+    if (blocker !== null) {
+      this.say(blocker);
+      return;
+    }
+    new SceneNameModal(this.plugin.app, {
+      title: tr('detail.newScene'),
+      name: '',
+      submitLabel: tr('common.save'),
+      onSubmit: (name) => this.createSceneWith(name, file),
+    }).open();
+  }
+
+  private createSceneWith(name: string, file: TreeFile): void {
+    const created = this.plugin.createSceneWith(name, file.path);
     this.say(
       created
         ? tr('detail.addedToNew', { name: file.name, scene: created.name })

@@ -813,6 +813,20 @@
   scroll-padding-top: var(--bsb-pg-sticky-offset);
 }
 
+/*
+ * Obsidian pads .view-content with a stronger selector than .bsb-pg. A padding above the sticky tab
+ * bar leaves a strip where the content scrolls past it.
+ */
+.workspace-leaf-content .view-content.bsb-pg {
+  padding-top: 0;
+  /* The padding below must not grow the view: the bar is measured against its box. */
+  box-sizing: border-box;
+  /* A control that gets the focus is not left under the bar at the bottom of the window. */
+  scroll-padding-bottom: var(--bsb-bottom-inset, 0px);
+  /* Room under the last controls, plus what a bar at the bottom of the window covers. */
+  padding-bottom: calc(var(--size-4-12) + var(--bsb-bottom-inset, 0px));
+}
+
 /* One content width for the three tabs. */
 .bsb-pg > * {
   /* The column scrolls: a child never shrinks, or the tab bar is crushed and its tabs are cut. */
@@ -1066,7 +1080,7 @@
   min-width: 0;
   max-height: calc(
     100vh - var(--header-height) - var(--bsb-pg-tabs-height) - var(--bsb-pg-toolbar-height) -
-      var(--bsb-pg-space-2) - var(--size-4-12)
+      var(--bsb-pg-space-2) - var(--size-4-12) - var(--bsb-bottom-inset, 0px)
   );
   overflow-y: auto;
   padding: var(--bsb-pg-space-3);
@@ -1378,6 +1392,23 @@
 .bsb-pg-lib-path {
   margin: 0 0 var(--size-4-2);
   color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.bsb-pg-lib-info {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--size-4-1) var(--size-4-3);
+  margin: 0 0 var(--size-4-3);
+  font-size: var(--font-ui-smaller);
+}
+
+.bsb-pg-lib-info dt {
+  color: var(--text-muted);
+}
+
+.bsb-pg-lib-info dd {
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
@@ -1773,6 +1804,10 @@
 
 .bsb-pg-scene-add {
   align-self: flex-start;
+}
+
+.bsb-pg-scene-new {
+  margin-bottom: var(--size-4-3);
 }
 
 .bsb-pg-picker-note {

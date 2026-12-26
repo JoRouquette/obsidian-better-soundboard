@@ -64,7 +64,17 @@ export default class IsolatedPlayer extends Component {
       this.dispatch({ type: 'error', path, message: tr('player.error') });
       return;
     }
-    const audio = this.host.doc.createEl('audio');
+    try {
+      this.play(path, getLibraryFileResourcePath(this.plugin.app, file));
+    } catch (error) {
+      // Nothing can play: the page must not stay on "loading".
+      this.fail(path, error);
+    }
+  }
+
+  private play(path: string, src: string): void {
+    // Under the panel: a document takes no second child, createEl on it throws.
+    const audio = this.host.createEl('audio');
     audio.volume = this.volume;
     // An element that was replaced can still fire late: only the current one counts.
     const current = (): boolean => this.audio === audio;
@@ -75,19 +85,22 @@ export default class IsolatedPlayer extends Component {
       if (current()) this.dispatch({ type: 'ended', path });
     });
     audio.addEventListener('error', () => {
-      if (current()) {
-        this.dispatch({ type: 'error', path, message: tr('player.error') });
-      }
+      if (current()) this.fail(path, audio.error);
     });
     this.audio = audio;
-    audio.src = getLibraryFileResourcePath(this.plugin.app, file);
+    audio.src = src;
     audio.play().catch((error: unknown) => {
       // A pause() of our own rejects a pending play() with an AbortError.
       if (!current() || (error as Error | undefined)?.name === 'AbortError') {
         return;
       }
-      this.dispatch({ type: 'error', path, message: tr('player.error') });
+      this.fail(path, error);
     });
+  }
+
+  private fail(path: string, error: unknown): void {
+    console.error('Better Soundboard: listening failed', path, error);
+    this.dispatch({ type: 'error', path, message: tr('player.error') });
   }
 
   stop(): void {
@@ -114,5 +127,6 @@ export default class IsolatedPlayer extends Component {
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
+    audio.remove();
   }
 }

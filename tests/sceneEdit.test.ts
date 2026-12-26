@@ -3,7 +3,6 @@ import {
   MAX_PICKER_ROWS,
   addPath,
   applyScenePaths,
-  canRemovePath,
   freeSceneName,
   moveAnnouncement,
   movePath,
@@ -34,16 +33,15 @@ describe('addPath', () => {
   });
 });
 
-describe('removePath and canRemovePath', () => {
+describe('removePath', () => {
   it.each([
-    [['a', 'b'], 'a', ['b'], true],
-    [['a', 'b', 'c'], 'b', ['a', 'c'], true],
-    [['a'], 'a', ['a'], false],
-    [['a', 'b'], 'z', ['a', 'b'], false],
-    [[], 'a', [], false],
-  ])('%j - %j = %j (can: %s)', (paths, path, expected, can) => {
+    [['a', 'b'], 'a', ['b']],
+    [['a', 'b', 'c'], 'b', ['a', 'c']],
+    [['a'], 'a', []],
+    [['a', 'b'], 'z', ['a', 'b']],
+    [[], 'a', []],
+  ])('%j - %s = %j', (paths, path, expected) => {
     expect(removePath(paths, path)).toEqual(expected);
-    expect(canRemovePath(paths, path)).toBe(can);
   });
 });
 
@@ -209,10 +207,12 @@ describe('applyScenePaths', () => {
     expect(next?.[1]?.paths).toEqual(['c', 'x']);
   });
 
-  it('refuses an unknown scene and a list without sound', () => {
+  it('refuses an unknown scene', () => {
     expect(applyScenePaths(scenes, 'nope', ['a'])).toBeNull();
-    expect(applyScenePaths(scenes, 's1', [])).toBeNull();
-    expect(applyScenePaths(scenes, 's1', [''])).toBeNull();
+  });
+
+  it('takes a list without sound', () => {
+    expect(applyScenePaths(scenes, 's1', [])?.[0]?.paths).toEqual([]);
   });
 
   it('gives back the same array when nothing changes', () => {

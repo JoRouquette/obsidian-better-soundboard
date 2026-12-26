@@ -46,17 +46,23 @@ describe('sanitizeCollections', () => {
 });
 
 describe('sanitizeScenes', () => {
-  it('drops entries without id, duplicate ids and scenes without a sound', () => {
+  it('drops entries without id, duplicate ids and entries without a list of sounds', () => {
     const out = sanitizeScenes([
       { id: 's1', name: 'Tavern', paths: ['a.mp3', 'b.mp3'] },
       { id: 's1', name: 'Again', paths: ['c.mp3'] },
       { id: '', name: 'No id', paths: ['c.mp3'] },
-      { id: 's2', name: 'Empty', paths: [] },
+      { id: 's2', name: 'No list' },
+      { id: 's3', name: 'Not a list', paths: 'a.mp3' },
       { id: '__proto__', name: 'Bad', paths: ['c.mp3'] },
       'text',
       null,
     ]);
     expect(out).toEqual([{ id: 's1', name: 'Tavern', paths: ['a.mp3', 'b.mp3'] }]);
+  });
+
+  it('keeps a scene that has no sound yet', () => {
+    const scene = { id: 's1', name: 'Later', paths: [] };
+    expect(sanitizeScenes([scene])).toEqual([scene]);
   });
 
   it('gives a name to a scene without one', () => {
@@ -117,8 +123,8 @@ describe('scenes', () => {
     expect(newSceneId([], -5)).toBe('scene-0');
   });
 
-  it('adds nothing when the scene has no sound', () => {
-    expect(addScene([], 'Empty', [])).toEqual([]);
+  it('adds a scene that has no sound yet', () => {
+    expect(addScene([], 'Empty', [], 0)).toEqual([{ id: 'scene-0', name: 'Empty', paths: [] }]);
   });
 
   it('uses a default name when the name is blank', () => {

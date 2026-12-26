@@ -322,7 +322,10 @@ export const fr: Record<TranslationKey, string> = {
   'scenes.addSound': 'Ajouter un son',
   'scenes.previewHint': "L'écoute ici est un aperçu. Une scène se lance depuis la barre latérale.",
   'scenes.empty':
-    "Aucune scène pour l'instant. Sélectionnez un son dans l'onglet Bibliothèque, puis Ajouter à une scène… et Nouvelle scène.",
+    "Aucune scène pour l'instant. Créez-en une avec Nouvelle scène, ou depuis un son de l'onglet Bibliothèque.",
+  'scenes.noSound': 'Aucun son dans cette scène pour le moment.',
+  'scenes.deleteEmptyQuestion':
+    "Supprimer la scène «\u00a0{name}\u00a0»\u202f? Sa commande indiquera seulement que la scène n'existe plus jusqu'au redémarrage d'Obsidian.",
   'scenes.openGone': "La scène ouverte n'existe plus. Affichage de {name}.",
   'scenes.notLoaded':
     "Bibliothèque non chargée\u00a0: les sons ne peuvent pas être vérifiés, l'ajout, le remplacement, le retrait et l'écoute sont suspendus. Vérifiez le dossier de sons dans les réglages du plugin.",
@@ -338,7 +341,6 @@ export const fr: Record<TranslationKey, string> = {
   'scenes.replace': 'Remplacer {label}',
   'common.remove': 'Retirer',
   'scenes.removeFrom': 'Retirer {label} de la scène',
-  'scenes.lastSound': 'Dernier son\u00a0: supprimez la scène pour le retirer.',
   'scenes.removed': '{name} retiré de {scene}',
   'scenes.changeFailed': "La scène n'a pas pu être modifiée. Rouvrez l'onglet et réessayez.",
   'scenes.addTo': 'Ajouter un son à {name}',
@@ -373,6 +375,40 @@ export const fr: Record<TranslationKey, string> = {
     "Ce son ne peut pas rejoindre une scène\u00a0: une scène ne contient que des sons d'un dossier de la bibliothèque.",
   'detail.notLoaded': 'Bibliothèque non chargée\u00a0: les scènes ne sont pas encore modifiables.',
   'detail.newScene': 'Nouvelle scène',
+  'info.duration': 'Durée',
+  'info.format': 'Format',
+  'info.size': 'Taille',
+  'info.bitrate': 'Débit moyen (estimé)',
+  'info.modified': 'Modifié le',
+  'info.scenes': 'Scènes',
+  'info.playlists': 'Playlists JSON',
+  'info.unknown': '—',
+  'info.none': 'Aucune',
+  'delete.confirm': 'Supprimer',
+  'delete.label': 'Supprimer {name}',
+  'delete.title': 'Supprimer {name}\u202f?',
+  'delete.toSystemTrash': 'Le fichier part dans la corbeille du système.',
+  'delete.toVaultTrash': 'Le fichier part dans la corbeille du coffre (dossier .trash).',
+  'delete.permanent':
+    "Le fichier est effacé définitivement\u00a0: c'est le réglage d'Obsidian pour les fichiers supprimés.",
+  'delete.scenes': 'Il sera retiré des scènes\u00a0: {names}.',
+  'delete.playlists':
+    'Ces playlists JSON le citent encore et ne sont pas modifiées\u00a0: {names}.',
+  'delete.notes.one': '{count} note a un bouton vers ce son, qui ne marchera plus.',
+  'delete.notes.other': '{count} notes ont un bouton vers ce son, qui ne marchera plus.',
+  'delete.links.one': '{count} note a un lien ou une intégration vers ce fichier, qui sera cassé.',
+  'delete.links.other':
+    '{count} notes ont un lien ou une intégration vers ce fichier, qui seront cassés.',
+  'delete.checking': 'Recherche des notes qui utilisent ce son…',
+  'delete.toTrashSetting':
+    "Le fichier est supprimé selon le réglage d'Obsidian pour les fichiers supprimés.",
+  'delete.notesUnknown':
+    "Certaines notes n'ont pas pu être lues\u00a0: elles peuvent avoir un bouton vers ce son.",
+  'delete.done': '{name} supprimé.',
+  'delete.doneNotSaved': "{name} supprimé, mais les listes n'ont pas pu être enregistrées.",
+  'delete.playing': '{name} est en cours de lecture\u00a0: arrêtez-le avant de le supprimer.',
+  'delete.docked': '{name} est dans le dock\u00a0: retirez-le avant de le supprimer.',
+  'delete.failed': "{name} n'a pas pu être supprimé\u00a0: {message}",
   'detail.sceneGone': "Cette scène n'existe plus.",
   'detail.added': '{name} ajouté à {scene}.',
   'detail.addFailed': "Le son n'a pas pu être ajouté à la scène.",
@@ -468,6 +504,7 @@ export const fr: Record<TranslationKey, string> = {
   'dock.loading':
     'Better Soundboard\u00a0: la bibliothèque est encore en chargement, réessayez dans un instant.',
   'dock.sceneEmpty': "Scène {name}\u00a0: aucun de ses sons n'est dans la bibliothèque.",
+  'dock.sceneNoSound': 'Scène {name}\u00a0: elle ne contient aucun son.',
   'dock.sceneMissing': 'Scène {name}\u00a0: {count} son(s) introuvable(s), ignoré(s).',
   'dock.scenePaused':
     'Scène {name}\u00a0: {count} son(s) restent en pause, reprenez-les avec Pause.',

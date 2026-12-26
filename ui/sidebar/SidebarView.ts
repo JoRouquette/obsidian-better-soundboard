@@ -8,7 +8,7 @@ import { buildTree, filterTree, type SortOrder } from '../../util/libraryTree';
 import { matchesSearch, parseSidebarTab, type SidebarTab } from '../../util/sidebarTabs';
 import { parseExpanded, pruneExpanded, setFolderOpen } from '../../util/folderExpansion';
 import { folderPaths } from '../../util/libraryTree';
-import { bottomInset } from '../../util/bottomInset';
+import BottomInsetWatcher from '../BottomInsetWatcher';
 import { TopBar, type MixRow } from './TopBar';
 import { globalPauseAction, isBlockedByLock, type PauseAction } from '../../util/globalControls';
 import { FolderList } from './FolderList';
@@ -55,9 +55,7 @@ export default class SidebarView extends ItemView {
   private unsubEngine?: () => void;
   private unsubDock?: () => void;
   /** Watches the panel and the bar at the bottom of the window. */
-  private bottomObserver?: ResizeObserver;
-  private observedBar?: HTMLElement;
-  private bottomInsetPx = 0;
+  private bottomInset: BottomInsetWatcher | undefined;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -116,7 +114,7 @@ export default class SidebarView extends ItemView {
     // The remaining time of the rows that play follows the engine once a second.
     this.registerInterval(window.setInterval(() => this.updateRemaining(), 1000));
 
-    this.watchBottomBar();
+    this.bottomInset = this.addChild(new BottomInsetWatcher(this.contentEl, this.app.workspace));
 
     this.unsubEngine = this.plugin.engine.on(() => this.refreshGlobalControls());
     // Last, so that a failure above never leaves a listener without its onClose.
@@ -126,11 +124,8 @@ export default class SidebarView extends ItemView {
   }
 
   async onClose(): Promise<void> {
-    this.bottomObserver?.disconnect();
-    this.bottomObserver = undefined;
-    this.observedBar = undefined;
-    this.bottomInsetPx = 0;
-    this.contentEl.style.removeProperty('--bsb-bottom-inset');
+    if (this.bottomInset) this.removeChild(this.bottomInset);
+    this.bottomInset = undefined;
     this.unsubEngine?.();
     this.unsubEngine = undefined;
     this.unsubDock?.();
@@ -138,40 +133,6 @@ export default class SidebarView extends ItemView {
     this.dockView?.clear();
     this.contentEl.removeClass('bsb-sb');
     await Promise.resolve();
-  }
-
-  /**
-   * A bar at the bottom of the window (the status bar, with some themes) can sit on top of
-   * the panel. How much it covers is measured and handed to the stylesheet, so that the
-   * last controls of the dock stay in view.
-   */
-  private watchBottomBar(): void {
-    const win = this.contentEl.win as Window & typeof globalThis;
-    const update = () => this.updateBottomInset();
-    this.bottomObserver = new win.ResizeObserver(update);
-    // The padding changes the content box, not the border box: it must not wake the observer.
-    this.bottomObserver.observe(this.contentEl, { box: 'border-box' });
-    this.registerDomEvent(win, 'resize', update);
-    this.registerEvent(this.app.workspace.on('layout-change', update));
-    this.registerEvent(this.app.workspace.on('css-change', update));
-    update();
-  }
-
-  private updateBottomInset(): void {
-    if (!this.bottomObserver) return;
-    const bar = this.contentEl.doc.querySelector<HTMLElement>('.status-bar') ?? undefined;
-    if (bar !== this.observedBar) {
-      if (this.observedBar) this.bottomObserver?.unobserve(this.observedBar);
-      if (bar) this.bottomObserver?.observe(bar);
-      this.observedBar = bar;
-    }
-    const inset = bottomInset(
-      this.contentEl.getBoundingClientRect(),
-      bar ? bar.getBoundingClientRect() : null,
-    );
-    if (inset === this.bottomInsetPx) return;
-    this.bottomInsetPx = inset;
-    this.contentEl.style.setProperty('--bsb-bottom-inset', `${inset}px`);
   }
 
   /** Called by the plugin when the library changes. */

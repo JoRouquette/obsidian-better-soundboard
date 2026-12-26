@@ -65,8 +65,9 @@ export function sanitizeScenes(raw: unknown): Scene[] {
     const { id, name } = item;
     if (typeof id !== 'string' || id === '' || FORBIDDEN_KEYS.has(id)) continue;
     if (out.some((scene) => scene.id === id)) continue;
+    // A scene may hold no sound yet; an entry without a list of sounds is not a scene.
+    if (!Array.isArray(item.paths)) continue;
     const paths = cleanPathList(item.paths);
-    if (paths.length === 0) continue;
     out.push({
       id,
       name: cleanSceneName(
@@ -134,7 +135,7 @@ export function newSceneId(scenes: readonly Scene[], stamp: number = Date.now())
   return id;
 }
 
-/** Adds a scene made of the given sounds. Without any sound nothing is added. */
+/** Adds a scene made of the given sounds. It may have none yet. */
 export function addScene(
   scenes: readonly Scene[],
   name: string,
@@ -142,7 +143,6 @@ export function addScene(
   stamp: number = Date.now(),
 ): Scene[] {
   const cleaned = cleanPathList([...paths]);
-  if (cleaned.length === 0) return [...scenes];
   const id = newSceneId(scenes, stamp);
   const fallback = tr('scenes.defaultName', { n: scenes.length + 1 });
   return [...scenes, { id, name: cleanSceneName(name, fallback), paths: cleaned }];
