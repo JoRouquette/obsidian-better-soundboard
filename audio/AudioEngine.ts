@@ -1,11 +1,11 @@
-import { App } from "obsidian";
-import { PendingFade } from "../util/pendingFade";
+import { App } from 'obsidian';
+import { PendingFade } from '../util/pendingFade';
 import {
   getLibraryFileResourcePath,
   LibraryFile,
   readLibraryFileBinary,
-} from "../util/externalFiles";
-import { tr } from "../i18n";
+} from '../util/externalFiles';
+import { tr } from '../i18n';
 
 export interface PlayOptions {
   volume?: number;
@@ -21,23 +21,23 @@ export interface StopOptions {
 
 export type PlaybackEvent =
   | {
-      type: "start";
+      type: 'start';
       filePath: string;
       id: string;
     }
   | {
-      type: "stop";
+      type: 'stop';
       filePath: string;
       id: string;
-      reason?: "ended" | "stopped";
+      reason?: 'ended' | 'stopped';
     }
   | {
-      type: "pause";
+      type: 'pause';
       filePath: string;
       id: string;
     }
   | {
-      type: "resume";
+      type: 'resume';
       filePath: string;
       id: string;
     };
@@ -51,7 +51,7 @@ interface PlaybackRecordBase {
   id: string;
   file: LibraryFile;
   loop: boolean;
-  state: "playing" | "paused";
+  state: 'playing' | 'paused';
   lastVolume: number; // target per-track volume before global master volume
   fadeInMs: number;
   loopDelaySeconds: number[];
@@ -68,7 +68,7 @@ interface GainPlaybackRecordBase extends PlaybackRecordBase {
 }
 
 interface BufferPlaybackRecord extends GainPlaybackRecordBase {
-  kind: "buffer";
+  kind: 'buffer';
   source: AudioBufferSourceNode | null;
   buffer: AudioBuffer;
   startTime: number; // AudioContext time when the current segment started
@@ -77,16 +77,16 @@ interface BufferPlaybackRecord extends GainPlaybackRecordBase {
 }
 
 interface MediaPlaybackRecord extends GainPlaybackRecordBase {
-  kind: "media";
-	started: boolean;
+  kind: 'media';
+  started: boolean;
   element: HTMLAudioElement;
   node: MediaElementAudioSourceNode;
   endedHandler: (() => void) | null;
 }
 
 interface DirectMediaPlaybackRecord extends PlaybackRecordBase {
-  kind: "media-direct";
-	started: boolean;
+  kind: 'media-direct';
+  started: boolean;
   element: HTMLAudioElement;
   endedHandler: (() => void) | null;
   timeUpdateHandler: (() => void) | null;
@@ -96,8 +96,8 @@ interface DirectMediaPlaybackRecord extends PlaybackRecordBase {
 
 type PlaybackRecord = BufferPlaybackRecord | MediaPlaybackRecord | DirectMediaPlaybackRecord;
 
-export type PathPlaybackState = "none" | "playing" | "paused" | "mixed";
-export type GlobalPlaybackState = "none" | "playing" | "paused" | "mixed";
+export type PathPlaybackState = 'none' | 'playing' | 'paused' | 'mixed';
+export type GlobalPlaybackState = 'none' | 'playing' | 'paused' | 'mixed';
 
 export class AudioEngine {
   private app: App;
@@ -106,7 +106,7 @@ export class AudioEngine {
 
   // Small cache of decoded AudioBuffers, with a configurable upper limit in MB.
   private buffers = new Map<string, AudioBuffer>();
-	private pendingBufferLoads = new Map<string, Promise<AudioBuffer>>();
+  private pendingBufferLoads = new Map<string, Promise<AudioBuffer>>();
   private bufferUsage = new Map<string, number>(); // path -> approximate bytes
   private totalBufferedBytes = 0;
   private maxCachedBytes = 512 * 1024 * 1024; // default 512 MB
@@ -163,7 +163,7 @@ export class AudioEngine {
     }
 
     for (const rec of this.playing.values()) {
-      if (rec.kind === "media-direct") {
+      if (rec.kind === 'media-direct') {
         this.applyDirectElementVolume(rec, rec.lastVolume);
       }
     }
@@ -217,16 +217,14 @@ export class AudioEngine {
   async ensureContext() {
     if (!this.ctx) {
       const w = window as WindowWithWebAudio;
-      const Ctx = (window.AudioContext ?? w.webkitAudioContext) as
-        | typeof AudioContext
-        | undefined;
-      if (!Ctx) throw new Error(tr("error.noWebAudio"));
+      const Ctx = (window.AudioContext ?? w.webkitAudioContext) as typeof AudioContext | undefined;
+      if (!Ctx) throw new Error(tr('error.noWebAudio'));
       this.ctx = new Ctx();
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.masterVolume;
       this.masterGain.connect(this.ctx.destination);
     }
-    if (this.ctx.state === "suspended") {
+    if (this.ctx.state === 'suspended') {
       try {
         await this.ctx.resume();
       } catch {
@@ -251,7 +249,7 @@ export class AudioEngine {
         return cached;
       }
     }
-		
+
     const existing = this.pendingBufferLoads.get(key);
     if (existing) return existing;
 
@@ -273,8 +271,7 @@ export class AudioEngine {
     const bin = await readLibraryFileBinary(this.app, file);
     await this.ensureContext();
     const ctx = this.ctx!;
-    const arrBuf =
-      bin instanceof ArrayBuffer ? bin : new Uint8Array(bin).buffer;
+    const arrBuf = bin instanceof ArrayBuffer ? bin : new Uint8Array(bin).buffer;
 
     const audioBuffer = await new Promise<AudioBuffer>((resolve, reject) => {
       // The callback form is used here to keep compatibility simple.
@@ -282,8 +279,7 @@ export class AudioEngine {
     });
 
     if (this.maxCachedBytes > 0) {
-      const approxBytes =
-        audioBuffer.length * audioBuffer.numberOfChannels * 4; // 32-bit float
+      const approxBytes = audioBuffer.length * audioBuffer.numberOfChannels * 4; // 32-bit float
       this.buffers.set(key, audioBuffer);
       this.bufferUsage.set(key, approxBytes);
       this.totalBufferedBytes += approxBytes;
@@ -298,8 +294,7 @@ export class AudioEngine {
 
   async play(file: LibraryFile, opts: PlayOptions = {}) {
     const playbackGeneration = this.playbackGeneration;
-    const filePlaybackGeneration =
-      this.filePlaybackGenerations.get(file.path) ?? 0;
+    const filePlaybackGeneration = this.filePlaybackGenerations.get(file.path) ?? 0;
 
     if (this.iosLockscreenCompatibilityMode) {
       return await this.playWithDirectMediaElement(
@@ -311,15 +306,10 @@ export class AudioEngine {
     }
 
     const needsPreciseLoop =
-      !!opts.loop && typeof opts.loopEndTrimSeconds === "number" && opts.loopEndTrimSeconds > 0;
+      !!opts.loop && typeof opts.loopEndTrimSeconds === 'number' && opts.loopEndTrimSeconds > 0;
 
     if (needsPreciseLoop) {
-      return await this.playWithBuffer(
-        file,
-        opts,
-        playbackGeneration,
-        filePlaybackGeneration,
-      );
+      return await this.playWithBuffer(file, opts, playbackGeneration, filePlaybackGeneration);
     }
 
     if (this.isLargeFile(file)) {
@@ -331,31 +321,15 @@ export class AudioEngine {
           filePlaybackGeneration,
         );
       } catch {
-        if (
-          !this.isPlaybackStartCurrent(
-            file.path,
-            playbackGeneration,
-            filePlaybackGeneration,
-          )
-        ) {
+        if (!this.isPlaybackStartCurrent(file.path, playbackGeneration, filePlaybackGeneration)) {
           return;
         }
 
-        return await this.playWithBuffer(
-          file,
-          opts,
-          playbackGeneration,
-          filePlaybackGeneration,
-        );
+        return await this.playWithBuffer(file, opts, playbackGeneration, filePlaybackGeneration);
       }
     }
 
-    return await this.playWithBuffer(
-      file,
-      opts,
-      playbackGeneration,
-      filePlaybackGeneration,
-    );
+    return await this.playWithBuffer(file, opts, playbackGeneration, filePlaybackGeneration);
   }
 
   private async playWithBuffer(
@@ -365,13 +339,7 @@ export class AudioEngine {
     filePlaybackGeneration: number,
   ) {
     await this.ensureContext();
-    if (
-      !this.isPlaybackStartCurrent(
-        file.path,
-        playbackGeneration,
-        filePlaybackGeneration,
-      )
-    ) {
+    if (!this.isPlaybackStartCurrent(file.path, playbackGeneration, filePlaybackGeneration)) {
       return;
     }
 
@@ -379,25 +347,13 @@ export class AudioEngine {
     try {
       buffer = await this.loadBuffer(file);
     } catch (err) {
-      if (
-        !this.isPlaybackStartCurrent(
-          file.path,
-          playbackGeneration,
-          filePlaybackGeneration,
-        )
-      ) {
+      if (!this.isPlaybackStartCurrent(file.path, playbackGeneration, filePlaybackGeneration)) {
         return;
       }
       throw err;
     }
 
-    if (
-      !this.isPlaybackStartCurrent(
-        file.path,
-        playbackGeneration,
-        filePlaybackGeneration,
-      )
-    ) {
+    if (!this.isPlaybackStartCurrent(file.path, playbackGeneration, filePlaybackGeneration)) {
       return;
     }
 
@@ -415,9 +371,7 @@ export class AudioEngine {
     source.loop = loop && loopDelaySeconds.length === 0;
 
     const trim =
-      typeof opts.loopEndTrimSeconds === "number"
-        ? Math.max(0, opts.loopEndTrimSeconds)
-        : 0;
+      typeof opts.loopEndTrimSeconds === 'number' ? Math.max(0, opts.loopEndTrimSeconds) : 0;
 
     if (loop && trim > 0) {
       source.loopStart = 0;
@@ -440,14 +394,14 @@ export class AudioEngine {
     }
 
     const rec: BufferPlaybackRecord = {
-      kind: "buffer",
+      kind: 'buffer',
       id,
       source,
       gain,
       file,
       buffer,
       loop,
-      state: "playing",
+      state: 'playing',
       startTime: now,
       offset: 0,
       lastVolume: targetVol,
@@ -469,7 +423,7 @@ export class AudioEngine {
     if (playDuration != null) source.start(0, 0, playDuration);
     else source.start();
 
-    this.emit({ type: "start", filePath: file.path, id });
+    this.emit({ type: 'start', filePath: file.path, id });
 
     return {
       id,
@@ -484,22 +438,16 @@ export class AudioEngine {
     filePlaybackGeneration: number,
   ) {
     await this.ensureContext();
-    if (
-      !this.isPlaybackStartCurrent(
-        file.path,
-        playbackGeneration,
-        filePlaybackGeneration,
-      )
-    ) {
+    if (!this.isPlaybackStartCurrent(file.path, playbackGeneration, filePlaybackGeneration)) {
       return;
     }
 
     const ctx = this.ctx!;
     const id = this.createId();
 
-    const element = this.app.workspace.containerEl.createEl("audio");
-    element.addClass("bsb-media-element");
-    element.preload = "auto";
+    const element = this.app.workspace.containerEl.createEl('audio');
+    element.addClass('bsb-media-element');
+    element.preload = 'auto';
     element.src = getLibraryFileResourcePath(this.app, file);
     const loopDelaySeconds = this.normalizeLoopDelaySeconds(opts.loopDelaySeconds);
     element.loop = !!opts.loop && loopDelaySeconds.length === 0;
@@ -523,15 +471,15 @@ export class AudioEngine {
     }
 
     const rec: MediaPlaybackRecord = {
-      kind: "media",
-			started: false,
+      kind: 'media',
+      started: false,
       id,
       element,
       node,
       gain,
       file,
       loop: !!opts.loop,
-      state: "playing",
+      state: 'playing',
       lastVolume: targetVol,
       fadeInMs: Math.max(0, opts.fadeInMs ?? 0),
       loopDelaySeconds,
@@ -544,9 +492,9 @@ export class AudioEngine {
     const endedHandler = () => {
       const existing = this.playing.get(id);
       if (!existing) return;
-      if (existing.state !== "playing") return;
-	  
-      if (existing.kind === "media" && existing.loop && existing.loopDelaySeconds.length > 0) {
+      if (existing.state !== 'playing') return;
+
+      if (existing.kind === 'media' && existing.loop && existing.loopDelaySeconds.length > 0) {
         this.scheduleDelayedMediaLoop(existing);
         return;
       }
@@ -555,14 +503,14 @@ export class AudioEngine {
       this.cleanupMediaRecord(rec);
 
       this.emit({
-        type: "stop",
+        type: 'stop',
         filePath: file.path,
         id,
-        reason: "ended",
+        reason: 'ended',
       });
     };
     rec.endedHandler = endedHandler;
-    element.addEventListener("ended", endedHandler);
+    element.addEventListener('ended', endedHandler);
 
     try {
       await element.play();
@@ -570,13 +518,7 @@ export class AudioEngine {
       this.playing.delete(id);
       this.cleanupMediaRecord(rec);
 
-      if (
-        !this.isPlaybackStartCurrent(
-          file.path,
-          playbackGeneration,
-          filePlaybackGeneration,
-        )
-      ) {
+      if (!this.isPlaybackStartCurrent(file.path, playbackGeneration, filePlaybackGeneration)) {
         return;
       }
 
@@ -584,18 +526,14 @@ export class AudioEngine {
     }
 
     if (
-      !this.isPlaybackStartCurrent(
-        file.path,
-        playbackGeneration,
-        filePlaybackGeneration,
-      ) ||
+      !this.isPlaybackStartCurrent(file.path, playbackGeneration, filePlaybackGeneration) ||
       !this.playing.has(id)
     ) {
       return;
     }
 
     rec.started = true;
-		this.emit({ type: "start", filePath: file.path, id });
+    this.emit({ type: 'start', filePath: file.path, id });
 
     return {
       id,
@@ -609,30 +547,22 @@ export class AudioEngine {
     playbackGeneration: number,
     filePlaybackGeneration: number,
   ) {
-    if (
-      !this.isPlaybackStartCurrent(
-        file.path,
-        playbackGeneration,
-        filePlaybackGeneration,
-      )
-    ) {
+    if (!this.isPlaybackStartCurrent(file.path, playbackGeneration, filePlaybackGeneration)) {
       return;
     }
 
     const id = this.createId();
-    const element = this.app.workspace.containerEl.createEl("audio");
+    const element = this.app.workspace.containerEl.createEl('audio');
 
-    element.addClass("bsb-media-element");
-    element.setAttr("aria-hidden", "true");
-    element.preload = "auto";
+    element.addClass('bsb-media-element');
+    element.setAttr('aria-hidden', 'true');
+    element.preload = 'auto';
     element.src = getLibraryFileResourcePath(this.app, file);
 
     const loop = !!opts.loop;
-	const loopDelaySeconds = this.normalizeLoopDelaySeconds(opts.loopDelaySeconds);
+    const loopDelaySeconds = this.normalizeLoopDelaySeconds(opts.loopDelaySeconds);
     const trim =
-      typeof opts.loopEndTrimSeconds === "number"
-        ? Math.max(0, opts.loopEndTrimSeconds)
-        : 0;
+      typeof opts.loopEndTrimSeconds === 'number' ? Math.max(0, opts.loopEndTrimSeconds) : 0;
 
     // Native loop works only when no loop-end trim is required.
     element.loop = loop && trim <= 0 && loopDelaySeconds.length === 0;
@@ -641,13 +571,13 @@ export class AudioEngine {
     const fadeInMs = Math.max(0, opts.fadeInMs ?? 0);
 
     const rec: DirectMediaPlaybackRecord = {
-      kind: "media-direct",
-			started: false,
+      kind: 'media-direct',
+      started: false,
       id,
       element,
       file,
       loop,
-      state: "playing",
+      state: 'playing',
       lastVolume: targetVol,
       fadeInMs,
       loopDelaySeconds,
@@ -664,9 +594,9 @@ export class AudioEngine {
 
     const endedHandler = () => {
       const existing = this.playing.get(id);
-      if (!existing || existing.kind !== "media-direct") return;
-      if (existing.state !== "playing") return;
-	  
+      if (!existing || existing.kind !== 'media-direct') return;
+      if (existing.state !== 'playing') return;
+
       if (existing.loop && existing.loopDelaySeconds.length > 0) {
         this.scheduleDelayedDirectMediaLoop(existing);
         return;
@@ -687,18 +617,18 @@ export class AudioEngine {
       this.cleanupDirectMediaRecord(existing);
 
       this.emit({
-        type: "stop",
+        type: 'stop',
         filePath: file.path,
         id,
-        reason: "ended",
+        reason: 'ended',
       });
     };
     rec.endedHandler = endedHandler;
-    element.addEventListener("ended", endedHandler);
+    element.addEventListener('ended', endedHandler);
 
     if (loop && trim > 0 && loopDelaySeconds.length === 0) {
       const timeUpdateHandler = () => {
-        if (rec.state !== "playing") return;
+        if (rec.state !== 'playing') return;
 
         const dur = rec.element.duration;
         if (!Number.isFinite(dur) || dur <= trim || trim <= 0) return;
@@ -717,7 +647,7 @@ export class AudioEngine {
       };
 
       rec.timeUpdateHandler = timeUpdateHandler;
-      element.addEventListener("timeupdate", timeUpdateHandler);
+      element.addEventListener('timeupdate', timeUpdateHandler);
     }
 
     try {
@@ -726,13 +656,7 @@ export class AudioEngine {
       this.playing.delete(id);
       this.cleanupDirectMediaRecord(rec);
 
-      if (
-        !this.isPlaybackStartCurrent(
-          file.path,
-          playbackGeneration,
-          filePlaybackGeneration,
-        )
-      ) {
+      if (!this.isPlaybackStartCurrent(file.path, playbackGeneration, filePlaybackGeneration)) {
         return;
       }
 
@@ -740,22 +664,18 @@ export class AudioEngine {
     }
 
     if (
-      !this.isPlaybackStartCurrent(
-        file.path,
-        playbackGeneration,
-        filePlaybackGeneration,
-      ) ||
+      !this.isPlaybackStartCurrent(file.path, playbackGeneration, filePlaybackGeneration) ||
       !this.playing.has(id)
     ) {
       return;
     }
 
     rec.started = true;
-		if (fadeInMs > 0) {
+    if (fadeInMs > 0) {
       this.animateDirectRecordToRaw(rec, targetVol, fadeInMs);
     }
 
-    this.emit({ type: "start", filePath: file.path, id });
+    this.emit({ type: 'start', filePath: file.path, id });
 
     return {
       id,
@@ -766,12 +686,8 @@ export class AudioEngine {
   async stopByFile(file: LibraryFile, fadeOutMs = 0) {
     this.invalidatePendingStartsForFile(file.path);
 
-    const targets = [...this.playing.values()].filter(
-      (p) => p.file.path === file.path,
-    );
-    await Promise.all(
-      targets.map((t) => this.stopById(t.id, { fadeOutMs })),
-    );
+    const targets = [...this.playing.values()].filter((p) => p.file.path === file.path);
+    await Promise.all(targets.map((t) => this.stopById(t.id, { fadeOutMs })));
   }
 
   async stopAll(fadeOutMs = 0) {
@@ -792,14 +708,14 @@ export class AudioEngine {
       rec.loop = loop;
       if (!loop) this.cancelLoopTimer(rec);
       const noDelay = rec.loopDelaySeconds.length === 0;
-      if (rec.kind === "buffer") {
+      if (rec.kind === 'buffer') {
         if (!rec.source) continue;
         rec.source.loop = loop && noDelay;
         if (loop && rec.loopEndTrimSeconds > 0) {
           rec.source.loopStart = 0;
           rec.source.loopEnd = Math.max(0.001, rec.buffer.duration - rec.loopEndTrimSeconds);
         }
-      } else if (rec.kind === "media") {
+      } else if (rec.kind === 'media') {
         rec.element.loop = loop && noDelay;
       } else {
         rec.element.loop = loop && noDelay && rec.loopEndTrimSeconds <= 0;
@@ -818,7 +734,7 @@ export class AudioEngine {
       try {
         await this.loadBuffer(f);
       } catch (err) {
-        console.error("Better Soundboard: preload failed", f.path, err);
+        console.error('Better Soundboard: preload failed', f.path, err);
       }
     }
   }
@@ -829,7 +745,7 @@ export class AudioEngine {
    */
   async pauseByFile(file: LibraryFile, fadeOutMs = 0) {
     const targets = [...this.playing.values()].filter(
-      (p) => p.file.path === file.path && p.state === "playing",
+      (p) => p.file.path === file.path && p.state === 'playing',
     );
     if (!targets.length) return;
 
@@ -843,18 +759,18 @@ export class AudioEngine {
         pending.cancel();
 
         const pauseNow = () => {
-          const wasPlaying = rec.state === "playing";
+          const wasPlaying = rec.state === 'playing';
           this.pauseRecord(rec);
           if (wasPlaying) {
             this.emit({
-              type: "pause",
+              type: 'pause',
               filePath: rec.file.path,
               id: rec.id,
             });
           }
         };
 
-        if (rec.kind === "media-direct") {
+        if (rec.kind === 'media-direct') {
           if (fadeMs <= 0) {
             pauseNow();
             return Promise.resolve();
@@ -893,16 +809,14 @@ export class AudioEngine {
     const paths = new Set<string>();
 
     for (const rec of this.playing.values()) {
-      if (rec.state === "playing") {
+      if (rec.state === 'playing') {
         paths.add(rec.file.path);
       }
     }
 
     await Promise.all(
       [...paths].map(async (path) => {
-        const file = [...this.playing.values()].find(
-          (rec) => rec.file.path === path,
-        )?.file;
+        const file = [...this.playing.values()].find((rec) => rec.file.path === path)?.file;
 
         if (file) {
           await this.pauseByFile(file, fadeOutMs);
@@ -917,17 +831,16 @@ export class AudioEngine {
    */
   async resumeByFile(file: LibraryFile, fadeInMs = 0) {
     const targets = [...this.playing.values()].filter(
-      (p) => p.file.path === file.path && p.state === "paused",
+      (p) => p.file.path === file.path && p.state === 'paused',
     );
     if (!targets.length) return;
 
     const fadeMs = Math.max(0, fadeInMs);
 
     for (const rec of targets) {
-      const target =
-        rec.lastVolume;
+      const target = rec.lastVolume;
 
-      if (rec.kind === "media-direct") {
+      if (rec.kind === 'media-direct') {
         this.resumeRecord(rec);
 
         if (fadeMs > 0) {
@@ -938,7 +851,7 @@ export class AudioEngine {
         }
 
         this.emit({
-          type: "resume",
+          type: 'resume',
           filePath: rec.file.path,
           id: rec.id,
         });
@@ -962,13 +875,13 @@ export class AudioEngine {
 
       this.resumeRecord(rec);
       this.emit({
-        type: "resume",
+        type: 'resume',
         filePath: rec.file.path,
         id: rec.id,
       });
     }
   }
-  
+
   /**
    * Resumes every paused sound. Already playing sounds are not affected.
    */
@@ -976,16 +889,14 @@ export class AudioEngine {
     const paths = new Set<string>();
 
     for (const rec of this.playing.values()) {
-      if (rec.state === "paused") {
+      if (rec.state === 'paused') {
         paths.add(rec.file.path);
       }
     }
 
     await Promise.all(
       [...paths].map(async (path) => {
-        const file = [...this.playing.values()].find(
-          (rec) => rec.file.path === path,
-        )?.file;
+        const file = [...this.playing.values()].find((rec) => rec.file.path === path)?.file;
 
         if (file) {
           await this.resumeByFile(file, fadeInMs);
@@ -1002,14 +913,14 @@ export class AudioEngine {
     let hasPaused = false;
 
     for (const rec of this.playing.values()) {
-      if (rec.state === "playing") hasPlaying = true;
-      else if (rec.state === "paused") hasPaused = true;
+      if (rec.state === 'playing') hasPlaying = true;
+      else if (rec.state === 'paused') hasPaused = true;
     }
 
-    if (!hasPlaying && !hasPaused) return "none";
-    if (hasPlaying && !hasPaused) return "playing";
-    if (!hasPlaying && hasPaused) return "paused";
-    return "mixed";
+    if (!hasPlaying && !hasPaused) return 'none';
+    if (hasPlaying && !hasPaused) return 'playing';
+    if (!hasPlaying && hasPaused) return 'paused';
+    return 'mixed';
   }
 
   /**
@@ -1022,7 +933,7 @@ export class AudioEngine {
     for (const rec of this.playing.values()) {
       if (rec.file.path !== path) continue;
 
-      if (rec.kind === "media-direct") {
+      if (rec.kind === 'media-direct') {
         this.setDirectRecordTargetVolume(rec, v);
         continue;
       }
@@ -1071,14 +982,14 @@ export class AudioEngine {
 
     for (const rec of this.playing.values()) {
       if (rec.file.path !== path) continue;
-      if (rec.state === "playing") hasPlaying = true;
-      else if (rec.state === "paused") hasPaused = true;
+      if (rec.state === 'playing') hasPlaying = true;
+      else if (rec.state === 'paused') hasPaused = true;
     }
 
-    if (!hasPlaying && !hasPaused) return "none";
-    if (hasPlaying && !hasPaused) return "playing";
-    if (!hasPlaying && hasPaused) return "paused";
-    return "mixed";
+    if (!hasPlaying && !hasPaused) return 'none';
+    if (hasPlaying && !hasPaused) return 'playing';
+    if (!hasPlaying && hasPaused) return 'paused';
+    return 'mixed';
   }
 
   /**
@@ -1092,7 +1003,7 @@ export class AudioEngine {
     for (const candidate of this.playing.values()) {
       if (candidate.file.path !== path) continue;
       if (!rec) rec = candidate;
-      if (candidate.state === "playing") {
+      if (candidate.state === 'playing') {
         rec = candidate;
         break;
       }
@@ -1101,17 +1012,17 @@ export class AudioEngine {
       let elapsed: number;
       let duration: number;
       // The end trim only cuts a sound that loops.
-      if (rec.kind === "buffer") {
+      if (rec.kind === 'buffer') {
         const ctx = this.ctx;
         duration = rec.buffer.duration - (rec.loop ? rec.loopEndTrimSeconds : 0);
         elapsed =
-          rec.state === "playing" && rec.source && ctx
+          rec.state === 'playing' && rec.source && ctx
             ? rec.offset + Math.max(0, ctx.currentTime - rec.startTime)
             : rec.offset;
       } else {
         duration =
           rec.element.duration -
-          (rec.kind === "media-direct" && rec.loop ? rec.loopEndTrimSeconds : 0);
+          (rec.kind === 'media-direct' && rec.loop ? rec.loopEndTrimSeconds : 0);
         elapsed = rec.element.currentTime;
       }
       if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(elapsed)) return null;
@@ -1147,7 +1058,7 @@ export class AudioEngine {
   private clamp01(v: number): number {
     return Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
   }
-	
+
   private isPlaybackStartCurrent(
     filePath: string,
     playbackGeneration: number,
@@ -1155,8 +1066,7 @@ export class AudioEngine {
   ): boolean {
     return (
       playbackGeneration === this.playbackGeneration &&
-      filePlaybackGeneration ===
-        (this.filePlaybackGenerations.get(filePath) ?? 0)
+      filePlaybackGeneration === (this.filePlaybackGenerations.get(filePath) ?? 0)
     );
   }
 
@@ -1168,12 +1078,10 @@ export class AudioEngine {
   private createId(): string {
     return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   }
-  
+
   private normalizeLoopDelaySeconds(values: number[] | undefined): number[] {
     if (!Array.isArray(values)) return [];
-    return values
-      .map((v) => Number(v))
-      .filter((v) => Number.isFinite(v) && v >= 0);
+    return values.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v >= 0);
   }
 
   private nextLoopDelayMs(rec: PlaybackRecord): number {
@@ -1193,9 +1101,9 @@ export class AudioEngine {
   private attachBufferEndedHandler(rec: BufferPlaybackRecord, source: AudioBufferSourceNode) {
     source.onended = () => {
       const existing = this.playing.get(rec.id);
-      if (!existing || existing.kind !== "buffer") return;
-			if (existing.source !== source) return;
-      if (existing.state !== "playing") return;
+      if (!existing || existing.kind !== 'buffer') return;
+      if (existing.source !== source) return;
+      if (existing.state !== 'playing') return;
 
       if (existing.loop && existing.loopDelaySeconds.length > 0) {
         this.scheduleDelayedBufferLoop(existing);
@@ -1203,13 +1111,13 @@ export class AudioEngine {
       }
 
       this.playing.delete(existing.id);
-	  this.cleanupRecord(existing);
-	  
+      this.cleanupRecord(existing);
+
       this.emit({
-        type: "stop",
+        type: 'stop',
         filePath: existing.file.path,
         id: existing.id,
-        reason: "ended",
+        reason: 'ended',
       });
     };
   }
@@ -1227,9 +1135,9 @@ export class AudioEngine {
 
     const delayMs = this.nextLoopDelayMs(rec);
     rec.loopTimer = window.setTimeout(() => {
-	  rec.loopTimer = null;
+      rec.loopTimer = null;
       const existing = this.playing.get(rec.id);
-      if (!existing || existing.kind !== "buffer" || existing.state !== "playing") return;
+      if (!existing || existing.kind !== 'buffer' || existing.state !== 'playing') return;
       if (!this.ctx) return;
 
       const source = this.ctx.createBufferSource();
@@ -1244,7 +1152,10 @@ export class AudioEngine {
       existing.gain.gain.cancelScheduledValues(this.ctx.currentTime);
       if (fadeSec > 0) {
         existing.gain.gain.setValueAtTime(0, this.ctx.currentTime);
-        existing.gain.gain.linearRampToValueAtTime(existing.lastVolume, this.ctx.currentTime + fadeSec);
+        existing.gain.gain.linearRampToValueAtTime(
+          existing.lastVolume,
+          this.ctx.currentTime + fadeSec,
+        );
       } else {
         existing.gain.gain.setValueAtTime(existing.lastVolume, this.ctx.currentTime);
       }
@@ -1265,7 +1176,7 @@ export class AudioEngine {
     rec.loopTimer = window.setTimeout(() => {
       rec.loopTimer = null;
       const existing = this.playing.get(rec.id);
-      if (!existing || existing.kind !== "media" || existing.state !== "playing") return;
+      if (!existing || existing.kind !== 'media' || existing.state !== 'playing') return;
       if (!this.ctx) return;
 
       const fadeSec = Math.max(0, existing.fadeInMs) / 1000;
@@ -1290,9 +1201,9 @@ export class AudioEngine {
   private scheduleDelayedDirectMediaLoop(rec: DirectMediaPlaybackRecord) {
     const delayMs = this.nextLoopDelayMs(rec);
     rec.loopTimer = window.setTimeout(() => {
-	  rec.loopTimer = null;
+      rec.loopTimer = null;
       const existing = this.playing.get(rec.id);
-      if (!existing || existing.kind !== "media-direct" || existing.state !== "playing") return;
+      if (!existing || existing.kind !== 'media-direct' || existing.state !== 'playing') return;
 
       try {
         existing.element.currentTime = 0;
@@ -1348,7 +1259,7 @@ export class AudioEngine {
     const startedAt = window.performance.now();
 
     const step = () => {
-	  const elapsed = window.performance.now() - startedAt;
+      const elapsed = window.performance.now() - startedAt;
       const t = Math.min(1, elapsed / totalMs);
       const targetApplied = this.toAppliedDirectVolume(targetRawVolume);
       const next = startApplied + (targetApplied - startApplied) * t;
@@ -1369,35 +1280,33 @@ export class AudioEngine {
     if (!rec) return Promise.resolve();
 
     this.playing.delete(id);
-	this.cancelLoopTimer(rec);
+    this.cancelLoopTimer(rec);
     rec.pauseFade?.cancel();
 
     const fadeOutMs =
-      rec.kind !== "buffer" && !rec.started
-        ? 0
-        : Math.max(0, sOpts?.fadeOutMs ?? 0);
+      rec.kind !== 'buffer' && !rec.started ? 0 : Math.max(0, sOpts?.fadeOutMs ?? 0);
     const filePath = rec.file.path;
 
-    if (rec.kind === "media-direct") {
+    if (rec.kind === 'media-direct') {
       return new Promise<void>((resolve) => {
         if (fadeOutMs > 0) {
           this.animateDirectRecordToRaw(rec, 0, fadeOutMs, () => {
             this.cleanupRecord(rec);
             this.emit({
-              type: "stop",
+              type: 'stop',
               filePath,
               id,
-              reason: "stopped",
+              reason: 'stopped',
             });
             resolve();
           });
         } else {
           this.cleanupRecord(rec);
           this.emit({
-            type: "stop",
+            type: 'stop',
             filePath,
             id,
-            reason: "stopped",
+            reason: 'stopped',
           });
           resolve();
         }
@@ -1408,10 +1317,10 @@ export class AudioEngine {
     if (!ctx) {
       this.cleanupRecord(rec);
       this.emit({
-        type: "stop",
+        type: 'stop',
         filePath,
         id,
-        reason: "stopped",
+        reason: 'stopped',
       });
       return Promise.resolve();
     }
@@ -1430,23 +1339,26 @@ export class AudioEngine {
         rec.gain.gain.setValueAtTime(cur, n);
         rec.gain.gain.linearRampToValueAtTime(0, n + fadeOut);
 
-        window.setTimeout(() => {
-          this.cleanupRecord(rec);
-          this.emit({
-            type: "stop",
-            filePath,
-            id,
-            reason: "stopped",
-          });
-          resolve();
-        }, Math.max(1, fadeOutMs));
+        window.setTimeout(
+          () => {
+            this.cleanupRecord(rec);
+            this.emit({
+              type: 'stop',
+              filePath,
+              id,
+              reason: 'stopped',
+            });
+            resolve();
+          },
+          Math.max(1, fadeOutMs),
+        );
       } else {
         this.cleanupRecord(rec);
         this.emit({
-          type: "stop",
+          type: 'stop',
           filePath,
           id,
-          reason: "stopped",
+          reason: 'stopped',
         });
         resolve();
       }
@@ -1457,7 +1369,7 @@ export class AudioEngine {
     this.cancelLoopTimer(rec);
     rec.pauseFade?.cancel();
 
-    if (rec.kind === "buffer") {
+    if (rec.kind === 'buffer') {
       try {
         rec.source?.stop();
       } catch {
@@ -1472,7 +1384,7 @@ export class AudioEngine {
       return;
     }
 
-    if (rec.kind === "media") {
+    if (rec.kind === 'media') {
       this.cleanupMediaRecord(rec);
       return;
     }
@@ -1483,7 +1395,7 @@ export class AudioEngine {
   private cleanupMediaRecord(rec: MediaPlaybackRecord) {
     try {
       if (rec.endedHandler) {
-        rec.element.removeEventListener("ended", rec.endedHandler);
+        rec.element.removeEventListener('ended', rec.endedHandler);
       }
     } catch {
       // Ignore listener cleanup errors.
@@ -1509,7 +1421,7 @@ export class AudioEngine {
     }
 
     try {
-      rec.element.removeAttribute("src");
+      rec.element.removeAttribute('src');
       rec.element.load();
     } catch {
       // Ignore reset errors.
@@ -1527,7 +1439,7 @@ export class AudioEngine {
 
     try {
       if (rec.endedHandler) {
-        rec.element.removeEventListener("ended", rec.endedHandler);
+        rec.element.removeEventListener('ended', rec.endedHandler);
       }
     } catch {
       // Ignore listener cleanup errors.
@@ -1536,7 +1448,7 @@ export class AudioEngine {
 
     try {
       if (rec.timeUpdateHandler) {
-        rec.element.removeEventListener("timeupdate", rec.timeUpdateHandler);
+        rec.element.removeEventListener('timeupdate', rec.timeUpdateHandler);
       }
     } catch {
       // Ignore listener cleanup errors.
@@ -1550,7 +1462,7 @@ export class AudioEngine {
     }
 
     try {
-      rec.element.removeAttribute("src");
+      rec.element.removeAttribute('src');
       rec.element.load();
     } catch {
       // Ignore reset errors.
@@ -1564,15 +1476,15 @@ export class AudioEngine {
   }
 
   private pauseRecord(rec: PlaybackRecord) {
-    if (rec.state !== "playing") return;
-	
-	this.cancelLoopTimer(rec);
+    if (rec.state !== 'playing') return;
 
-    if (rec.kind === "buffer") {
+    this.cancelLoopTimer(rec);
+
+    if (rec.kind === 'buffer') {
       if (!this.ctx) return;
 
       if (!rec.source) {
-        rec.state = "paused";
+        rec.state = 'paused';
         rec.offset = 0;
         return;
       }
@@ -1581,7 +1493,7 @@ export class AudioEngine {
       const newOffset = rec.offset + elapsed;
 
       rec.offset = Math.max(0, Math.min(rec.buffer.duration, newOffset));
-      rec.state = "paused";
+      rec.state = 'paused';
 
       try {
         rec.source.stop();
@@ -1592,13 +1504,13 @@ export class AudioEngine {
       return;
     }
 
-    if (rec.kind === "media") {
+    if (rec.kind === 'media') {
       try {
         rec.element.pause();
       } catch {
         // Ignore pause errors.
       }
-      rec.state = "paused";
+      rec.state = 'paused';
       return;
     }
 
@@ -1608,13 +1520,13 @@ export class AudioEngine {
     } catch {
       // Ignore pause errors.
     }
-    rec.state = "paused";
+    rec.state = 'paused';
   }
 
   private resumeRecord(rec: PlaybackRecord) {
-    if (rec.state !== "paused") return;
+    if (rec.state !== 'paused') return;
 
-    if (rec.kind === "buffer") {
+    if (rec.kind === 'buffer') {
       if (!this.ctx) return;
 
       const buffer = rec.buffer;
@@ -1634,7 +1546,7 @@ export class AudioEngine {
       source.connect(rec.gain);
 
       rec.source = source;
-      rec.state = "playing";
+      rec.state = 'playing';
       rec.startTime = this.ctx.currentTime;
 
       this.attachBufferEndedHandler(rec, source);
@@ -1650,10 +1562,10 @@ export class AudioEngine {
       return;
     }
 
-    if (rec.kind === "media") {
-      rec.state = "playing";
+    if (rec.kind === 'media') {
+      rec.state = 'playing';
       try {
-		if (rec.element.ended) rec.element.currentTime = 0;
+        if (rec.element.ended) rec.element.currentTime = 0;
         void rec.element.play();
       } catch {
         // Ignore play errors.
@@ -1661,9 +1573,9 @@ export class AudioEngine {
       return;
     }
 
-    rec.state = "playing";
+    rec.state = 'playing';
     try {
-	  if (rec.element.ended) rec.element.currentTime = 0;
+      if (rec.element.ended) rec.element.currentTime = 0;
       void rec.element.play();
     } catch {
       // Ignore play errors.

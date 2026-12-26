@@ -3,7 +3,7 @@
  * No DOM and no engine here, so every rule can be unit tested.
  */
 
-export type DockPlayState = "playing" | "paused" | "stopped" | "ended";
+export type DockPlayState = 'playing' | 'paused' | 'stopped' | 'ended';
 
 export interface DockEntry {
   path: string;
@@ -17,9 +17,9 @@ export interface DockEntry {
 }
 
 export interface DockEngineEvent {
-  type: "start" | "stop" | "pause" | "resume";
+  type: 'start' | 'stop' | 'pause' | 'resume';
   filePath: string;
-  reason?: "ended" | "stopped";
+  reason?: 'ended' | 'stopped';
 }
 
 export interface DockNewEntry {
@@ -50,19 +50,16 @@ function update(
  * Adds a sound to the dock, or marks the existing entry as playing again.
  * A sound never appears twice: the entry keeps its place and its settings.
  */
-export function addEntry(
-  entries: readonly DockEntry[],
-  added: DockNewEntry,
-): DockEntry[] {
+export function addEntry(entries: readonly DockEntry[], added: DockNewEntry): DockEntry[] {
   if (hasEntry(entries, added.path)) {
-    return update(entries, added.path, (entry) => ({ ...entry, state: "playing" }));
+    return update(entries, added.path, (entry) => ({ ...entry, state: 'playing' }));
   }
   return [
     ...entries,
     {
       path: added.path,
       name: added.name,
-      state: "playing",
+      state: 'playing',
       loop: added.loop ?? false,
       volume: clampVolume(added.volume ?? 1),
       instances: 1,
@@ -80,11 +77,7 @@ export function clearEntries(): DockEntry[] {
   return [];
 }
 
-export function setLoop(
-  entries: readonly DockEntry[],
-  path: string,
-  loop: boolean,
-): DockEntry[] {
+export function setLoop(entries: readonly DockEntry[], path: string, loop: boolean): DockEntry[] {
   return update(entries, path, (entry) => ({ ...entry, loop }));
 }
 
@@ -100,21 +93,18 @@ export function setVolume(
  * Applies an engine event. A sound that is not in the dock is ignored: only a
  * click in the list adds an entry. A finished sound stays, in the "ended" state.
  */
-export function applyEvent(
-  entries: readonly DockEntry[],
-  event: DockEngineEvent,
-): DockEntry[] {
+export function applyEvent(entries: readonly DockEntry[], event: DockEngineEvent): DockEntry[] {
   if (!hasEntry(entries, event.filePath)) return [...entries];
   switch (event.type) {
-    case "start":
-    case "resume":
-      return update(entries, event.filePath, (entry) => ({ ...entry, state: "playing" }));
-    case "pause":
-      return update(entries, event.filePath, (entry) => ({ ...entry, state: "paused" }));
-    case "stop":
+    case 'start':
+    case 'resume':
+      return update(entries, event.filePath, (entry) => ({ ...entry, state: 'playing' }));
+    case 'pause':
+      return update(entries, event.filePath, (entry) => ({ ...entry, state: 'paused' }));
+    case 'stop':
       return update(entries, event.filePath, (entry) => ({
         ...entry,
-        state: event.reason === "ended" ? "ended" : "stopped",
+        state: event.reason === 'ended' ? 'ended' : 'stopped',
       }));
   }
 }
@@ -124,16 +114,16 @@ export function applyEvent(
  * stopped or finished row the choice is kept for the next start.
  */
 export function loopAppliesNow(entry: DockEntry): boolean {
-  return entry.state === "playing" || entry.state === "paused";
+  return entry.state === 'playing' || entry.state === 'paused';
 }
 
 /** What the play/pause button of a row must do next. */
-export type DockToggleAction = "pause" | "resume" | "restart";
+export type DockToggleAction = 'pause' | 'resume' | 'restart';
 
 export function toggleAction(entry: DockEntry): DockToggleAction {
-  if (entry.state === "playing") return "pause";
-  if (entry.state === "paused") return "resume";
-  return "restart";
+  if (entry.state === 'playing') return 'pause';
+  if (entry.state === 'paused') return 'resume';
+  return 'restart';
 }
 
 /**
@@ -151,10 +141,10 @@ export function applyEventWithInstances(
   const count = Math.max(0, Math.floor(Number.isFinite(remaining) ? remaining : 0));
   // A stop with other playbacks left: the row shows what those do (all paused, or playing).
   const next =
-    event.type === "stop" && count > 0
+    event.type === 'stop' && count > 0
       ? update(entries, event.filePath, (entry) => ({
           ...entry,
-          state: allPaused ? "paused" : "playing",
+          state: allPaused ? 'paused' : 'playing',
         }))
       : applyEvent(entries, event);
   return update(next, event.filePath, (entry) => ({ ...entry, instances: count }));
@@ -162,8 +152,8 @@ export function applyEventWithInstances(
 
 /** Name shown for a path: the file name without its extension. */
 function nameOfPath(path: string): string {
-  const file = path.split("/").pop() ?? path;
-  const dot = file.lastIndexOf(".");
+  const file = path.split('/').pop() ?? path;
+  const dot = file.lastIndexOf('.');
   return dot > 0 ? file.slice(0, dot) : file;
 }
 
@@ -189,7 +179,11 @@ export function renameEntries(
       out.push(entry);
       continue;
     }
-    if (out.some((other) => other.path === target) || entries.some((other) => other.path === target)) continue;
+    if (
+      out.some((other) => other.path === target) ||
+      entries.some((other) => other.path === target)
+    )
+      continue;
     out.push({ ...entry, path: target, name: nameOfPath(target) });
   }
   return out;

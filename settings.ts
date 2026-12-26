@@ -6,32 +6,26 @@ import {
   type SettingControl,
   type SettingDefinition,
   type SettingDefinitionItem,
-} from "obsidian";
-import type BetterSoundboardPlugin from "./main";
-import type { SoundTag } from "./util/soundTags";
-import {
-  DEFAULT_BAND_VOLUMES,
-  type BandVolumes,
-  type UserBand,
-} from "./util/bands";
-import { TagsManagerModal } from "./ui/TagsManagerModal";
-import { BandsManagerModal } from "./ui/BandsManagerModal";
-import { SoundTaggingModal } from "./ui/SoundTaggingModal";
-import HelpModal from "./ui/settings/HelpModal";
-import { FIELD_NOTES, fieldDescription } from "./ui/settings/settingNotes";
-import { addValidatedField } from "./ui/settings/validatedField";
-import type { CheckedKey } from "./util/settingsValidation";
-import { tr, type LocaleSetting } from "./i18n";
+} from 'obsidian';
+import type BetterSoundboardPlugin from './main';
+import type { SoundTag } from './util/soundTags';
+import { DEFAULT_BAND_VOLUMES, type BandVolumes, type UserBand } from './util/bands';
+import { TagsManagerModal } from './ui/TagsManagerModal';
+import { BandsManagerModal } from './ui/BandsManagerModal';
+import { SoundTaggingModal } from './ui/SoundTaggingModal';
+import HelpModal from './ui/settings/HelpModal';
+import { FIELD_NOTES, fieldDescription } from './ui/settings/settingNotes';
+import { addValidatedField } from './ui/settings/validatedField';
+import type { CheckedKey } from './util/settingsValidation';
+import { tr, type LocaleSetting } from './i18n';
 
-type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
-  ? Omit<T, K>
-  : never;
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
-type SettingControlWithoutKey = DistributiveOmit<SettingControl, "key">;
+type SettingControlWithoutKey = DistributiveOmit<SettingControl, 'key'>;
 
-export type ArrangementGroup = "sounds" | "ambience" | "playlists";
+export type ArrangementGroup = 'sounds' | 'ambience' | 'playlists';
 
-export type SoundLibraryLocation = "vault" | "external";
+export type SoundLibraryLocation = 'vault' | 'external';
 
 export interface SoundboardSettings {
   locale: LocaleSetting;
@@ -64,7 +58,7 @@ export interface SoundboardSettings {
   /** The sounds under an "Ambience" folder received the Ambience tag (done once). */
   ambienceFoldersMigrated: boolean;
   simpleView: boolean; // global default: true = simple list
-  folderViewModes: Record<string, "grid" | "simple">; // folderPath -> mode
+  folderViewModes: Record<string, 'grid' | 'simple'>; // folderPath -> mode
   limitTileTitlesToOneLine: boolean; // truncate long tile titles with "..."
   noteIconSizePx: number; // max height for note button thumbnails in px
   toolbarFourFolders: boolean; // if true, show 4 folder dropdowns instead of 2
@@ -77,20 +71,20 @@ export interface SoundboardSettings {
 
   // Arrangement
   arrangementEnabled: boolean;
-  arrangementFirst: ArrangementGroup | "default";
-  arrangementSecond: ArrangementGroup | "default";
-  arrangementThird: ArrangementGroup | "default";
+  arrangementFirst: ArrangementGroup | 'default';
+  arrangementSecond: ArrangementGroup | 'default';
+  arrangementThird: ArrangementGroup | 'default';
 }
 
 export const DEFAULT_SETTINGS: SoundboardSettings = {
-  locale: "system",
-  soundLibraryLocation: "vault",
-  externalSoundFolderPath: "",
+  locale: 'system',
+  soundLibraryLocation: 'vault',
+  externalSoundFolderPath: '',
 
-  rootFolder: "Soundbar",
+  rootFolder: 'Soundbar',
   includeRootFiles: false,
-  folders: ["TTRPG Sounds"],
-  extensions: ["mp3", "ogg", "wav", "m4a", "flac"],
+  folders: ['TTRPG Sounds'],
+  extensions: ['mp3', 'ogg', 'wav', 'm4a', 'flac'],
   defaultFadeInMs: 3000,
   defaultFadeOutMs: 3000,
   stopAllFadeOutMs: 400,
@@ -115,12 +109,12 @@ export const DEFAULT_SETTINGS: SoundboardSettings = {
   iosLockscreenCompatibilityMode: false,
 
   thumbnailFolderEnabled: false,
-  thumbnailFolderPath: "",
+  thumbnailFolderPath: '',
 
   arrangementEnabled: false,
-  arrangementFirst: "default",
-  arrangementSecond: "default",
-  arrangementThird: "default",
+  arrangementFirst: 'default',
+  arrangementSecond: 'default',
+  arrangementThird: 'default',
 };
 
 export class SoundboardSettingTab extends PluginSettingTab {
@@ -132,17 +126,16 @@ export class SoundboardSettingTab extends PluginSettingTab {
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
-    const externalLibraryVisible = () =>
-      this.plugin.settings.soundLibraryLocation === "external";
+    const externalLibraryVisible = () => this.plugin.settings.soundLibraryLocation === 'external';
 
     return [
       {
-        type: "group",
-        heading: tr("settings.language"),
+        type: 'group',
+        heading: tr('settings.language'),
         items: [
           this.renderSetting(
-            tr("settings.language.name"),
-            tr("settings.language.desc"),
+            tr('settings.language.name'),
+            tr('settings.language.desc'),
             (setting) => {
               this.addLanguageDropdown(setting);
             },
@@ -150,34 +143,34 @@ export class SoundboardSettingTab extends PluginSettingTab {
         ],
       },
       {
-        type: "group",
-        heading: tr("settings.library"),
+        type: 'group',
+        heading: tr('settings.library'),
         items: [
           this.helpSetting(),
           this.control(
-            tr("settings.location.name"),
-            "soundLibraryLocation",
+            tr('settings.location.name'),
+            'soundLibraryLocation',
             {
-              type: "dropdown",
+              type: 'dropdown',
               options: {
-                vault: tr("settings.location.vault"),
-                external: tr("settings.location.external"),
+                vault: tr('settings.location.vault'),
+                external: tr('settings.location.external'),
               },
               disabled: !Platform.isDesktopApp,
             },
-            tr("settings.location.desc"),
+            tr('settings.location.desc'),
           ),
-          this.validated("externalSoundFolderPath", externalLibraryVisible),
+          this.validated('externalSoundFolderPath', externalLibraryVisible),
           this.renderSetting(
-            tr("settings.external.name"),
-            tr("settings.external.desc"),
+            tr('settings.external.name'),
+            tr('settings.external.desc'),
             (setting) => {
               setting.addButton((button) =>
                 button
-                  .setButtonText(tr("settings.external.button"))
+                  .setButtonText(tr('settings.external.button'))
                   .setDisabled(
                     !Platform.isDesktopApp ||
-                      this.plugin.settings.soundLibraryLocation !== "external",
+                      this.plugin.settings.soundLibraryLocation !== 'external',
                   )
                   .onClick(() => {
                     void this.plugin.rescan();
@@ -186,139 +179,132 @@ export class SoundboardSettingTab extends PluginSettingTab {
             },
             externalLibraryVisible,
           ),
-          this.validated("rootFolder"),
+          this.validated('rootFolder'),
           this.control(
-            tr("settings.rootFiles.name"),
-            "includeRootFiles",
-            { type: "toggle" },
-            tr("settings.rootFiles.desc"),
+            tr('settings.rootFiles.name'),
+            'includeRootFiles',
+            { type: 'toggle' },
+            tr('settings.rootFiles.desc'),
           ),
-          this.validated("folders"),
-          this.validated("extensions"),
+          this.validated('folders'),
+          this.validated('extensions'),
         ],
       },
       {
-        type: "group",
-        heading: tr("settings.playback"),
+        type: 'group',
+        heading: tr('settings.playback'),
         items: [
-          this.validated("defaultFadeInMs"),
-          this.validated("defaultFadeOutMs"),
-          this.validated("stopAllFadeOutMs"),
+          this.validated('defaultFadeInMs'),
+          this.validated('defaultFadeOutMs'),
+          this.validated('stopAllFadeOutMs'),
           this.control(
-            tr("settings.overlap.name"),
-            "allowOverlap",
-            { type: "toggle" },
-            tr("settings.overlap.desc"),
+            tr('settings.overlap.name'),
+            'allowOverlap',
+            { type: 'toggle' },
+            tr('settings.overlap.desc'),
           ),
           this.control(
-            tr("settings.exclusive.name"),
-            "exclusivePlayback",
-            { type: "toggle" },
-            tr("settings.exclusive.desc"),
+            tr('settings.exclusive.name'),
+            'exclusivePlayback',
+            { type: 'toggle' },
+            tr('settings.exclusive.desc'),
           ),
-          this.control(tr("settings.masterVolume"), "masterVolume", {
-            type: "slider",
+          this.control(tr('settings.masterVolume'), 'masterVolume', {
+            type: 'slider',
             min: 0,
             max: 1,
             step: 0.01,
           }),
           this.control(
-            tr("settings.duckLevel.name"),
-            "duckLevel",
-            { type: "slider", min: 0, max: 1, step: 0.01 },
-            tr("settings.duckLevel.desc"),
+            tr('settings.duckLevel.name'),
+            'duckLevel',
+            { type: 'slider', min: 0, max: 1, step: 0.01 },
+            tr('settings.duckLevel.desc'),
           ),
           this.control(
-            tr("settings.threshold.name"),
-            "mediaElementThresholdMB",
-            { type: "slider", min: 0, max: 512, step: 1 },
-            tr("settings.threshold.desc"),
+            tr('settings.threshold.name'),
+            'mediaElementThresholdMB',
+            { type: 'slider', min: 0, max: 512, step: 1 },
+            tr('settings.threshold.desc'),
           ),
           this.control(
-            tr("settings.cache.name"),
-            "maxAudioCacheMB",
-            { type: "slider", min: 0, max: 2048, step: 16 },
-            tr("settings.cache.desc"),
+            tr('settings.cache.name'),
+            'maxAudioCacheMB',
+            { type: 'slider', min: 0, max: 2048, step: 16 },
+            tr('settings.cache.desc'),
           ),
           this.control(
-            tr("settings.ios.name"),
-            "iosLockscreenCompatibilityMode",
-            { type: "toggle" },
-            tr("settings.ios.desc"),
+            tr('settings.ios.name'),
+            'iosLockscreenCompatibilityMode',
+            { type: 'toggle' },
+            tr('settings.ios.desc'),
           ),
         ],
       },
       {
-        type: "group",
-        heading: tr("settings.tags"),
+        type: 'group',
+        heading: tr('settings.tags'),
         items: [
           this.renderSetting(
-            tr("settings.manageTags"),
-            tr("settings.manageTags.desc"),
+            tr('settings.manageTags'),
+            tr('settings.manageTags.desc'),
             (setting) => {
               setting.addButton((button) =>
-                button.setButtonText(tr("settings.manageTags")).onClick(() => {
+                button.setButtonText(tr('settings.manageTags')).onClick(() => {
                   new TagsManagerModal(this.app, this.plugin).open();
                 }),
               );
             },
           ),
           this.renderSetting(
-            tr("settings.manageBands"),
-            tr("settings.manageBands.desc"),
+            tr('settings.manageBands'),
+            tr('settings.manageBands.desc'),
             (setting) => {
               setting.addButton((button) =>
-                button.setButtonText(tr("settings.manageBands")).onClick(() => {
+                button.setButtonText(tr('settings.manageBands')).onClick(() => {
                   new BandsManagerModal(this.app, this.plugin).open();
                 }),
               );
             },
           ),
-          this.renderSetting(
-            tr("settings.tagSounds"),
-            tr("settings.tagSounds.desc"),
-            (setting) => {
-              setting.addButton((button) =>
-                button.setButtonText(tr("settings.tagSounds")).onClick(() => {
-                  new SoundTaggingModal(this.app, this.plugin).open();
-                }),
-              );
-            },
-          ),
+          this.renderSetting(tr('settings.tagSounds'), tr('settings.tagSounds.desc'), (setting) => {
+            setting.addButton((button) =>
+              button.setButtonText(tr('settings.tagSounds')).onClick(() => {
+                new SoundTaggingModal(this.app, this.plugin).open();
+              }),
+            );
+          }),
           this.control(
-            tr("settings.replaceAmbience.name"),
-            "replaceAmbience",
-            { type: "toggle" },
-            tr("settings.replaceAmbience.desc"),
+            tr('settings.replaceAmbience.name'),
+            'replaceAmbience',
+            { type: 'toggle' },
+            tr('settings.replaceAmbience.desc'),
           ),
         ],
       },
       {
-        type: "group",
-        heading: tr("settings.appearance"),
+        type: 'group',
+        heading: tr('settings.appearance'),
         items: [
           this.control(
-            tr("settings.iconSize.name"),
-            "noteIconSizePx",
-            { type: "slider", min: 16, max: 128, step: 1 },
-            tr("settings.iconSize.desc"),
+            tr('settings.iconSize.name'),
+            'noteIconSizePx',
+            { type: 'slider', min: 16, max: 128, step: 1 },
+            tr('settings.iconSize.desc'),
           ),
         ],
       },
       {
-        type: "group",
-        heading: tr("settings.thumbnails"),
+        type: 'group',
+        heading: tr('settings.thumbnails'),
         items: [
           this.control(
-            tr("settings.thumbFolder.name"),
-            "thumbnailFolderEnabled",
-            { type: "toggle" },
-            tr("settings.thumbFolder.desc"),
+            tr('settings.thumbFolder.name'),
+            'thumbnailFolderEnabled',
+            { type: 'toggle' },
+            tr('settings.thumbFolder.desc'),
           ),
-          this.validated(
-            "thumbnailFolderPath",
-            () => this.plugin.settings.thumbnailFolderEnabled,
-          ),
+          this.validated('thumbnailFolderPath', () => this.plugin.settings.thumbnailFolderEnabled),
         ],
       },
     ];
@@ -332,11 +318,11 @@ export class SoundboardSettingTab extends PluginSettingTab {
     const settings = this.plugin.settings as unknown as Record<string, unknown>;
 
     if (
-      key === "rootFolder" ||
-      key === "externalSoundFolderPath" ||
-      key === "thumbnailFolderPath"
+      key === 'rootFolder' ||
+      key === 'externalSoundFolderPath' ||
+      key === 'thumbnailFolderPath'
     ) {
-      settings[key] = typeof value === "string" ? value.trim() : value;
+      settings[key] = typeof value === 'string' ? value.trim() : value;
     } else {
       settings[key] = value;
     }
@@ -344,21 +330,19 @@ export class SoundboardSettingTab extends PluginSettingTab {
     await this.plugin.saveSettings();
 
     switch (key) {
-      case "masterVolume":
-      case "duckLevel":
+      case 'masterVolume':
+      case 'duckLevel':
         this.plugin.applyMasterVolume();
         break;
-      case "mediaElementThresholdMB":
+      case 'mediaElementThresholdMB':
         this.plugin.engine?.setMediaElementThresholdMB(
           this.plugin.settings.mediaElementThresholdMB,
         );
         break;
-      case "maxAudioCacheMB":
-        this.plugin.engine?.setCacheLimitMB(
-          this.plugin.settings.maxAudioCacheMB,
-        );
+      case 'maxAudioCacheMB':
+        this.plugin.engine?.setCacheLimitMB(this.plugin.settings.maxAudioCacheMB);
         break;
-      case "iosLockscreenCompatibilityMode":
+      case 'iosLockscreenCompatibilityMode':
         this.plugin.engine?.setIOSLockscreenCompatibilityMode(
           this.plugin.settings.iosLockscreenCompatibilityMode,
         );
@@ -366,27 +350,27 @@ export class SoundboardSettingTab extends PluginSettingTab {
     }
 
     const requiresRescan = new Set([
-      "soundLibraryLocation",
-      "externalSoundFolderPath",
-      "rootFolder",
-      "includeRootFiles",
-      "folders",
-      "extensions",
-      "thumbnailFolderEnabled",
-      "thumbnailFolderPath",
+      'soundLibraryLocation',
+      'externalSoundFolderPath',
+      'rootFolder',
+      'includeRootFiles',
+      'folders',
+      'extensions',
+      'thumbnailFolderEnabled',
+      'thumbnailFolderPath',
     ]);
     const requiresViewRefresh = new Set([
-      "toolbarFourFolders",
-      "showAllFoldersOption",
-      "simpleView",
-      "limitTileTitlesToOneLine",
-      "noteIconSizePx",
-      "arrangementEnabled",
-      "arrangementFirst",
-      "arrangementSecond",
-      "arrangementThird",
-      "thumbnailFolderEnabled",
-      "thumbnailFolderPath",
+      'toolbarFourFolders',
+      'showAllFoldersOption',
+      'simpleView',
+      'limitTileTitlesToOneLine',
+      'noteIconSizePx',
+      'arrangementEnabled',
+      'arrangementFirst',
+      'arrangementSecond',
+      'arrangementThird',
+      'thumbnailFolderEnabled',
+      'thumbnailFolderPath',
     ]);
 
     if (requiresRescan.has(key)) {
@@ -439,10 +423,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
   }
 
   /** A free text field with its checks, shared with the legacy rendering. */
-  private validated(
-    key: CheckedKey,
-    visible?: boolean | (() => boolean),
-  ): SettingDefinition {
+  private validated(key: CheckedKey, visible?: boolean | (() => boolean)): SettingDefinition {
     return this.renderSetting(
       FIELD_NOTES[key].name,
       fieldDescription(key),
@@ -454,28 +435,24 @@ export class SoundboardSettingTab extends PluginSettingTab {
   }
 
   private helpSetting(): SettingDefinition {
-    return this.renderSetting(
-      tr("settings.help"),
-      tr("settings.help.desc"),
-      (setting) => {
-        setting.addButton((button) =>
-          button.setButtonText(tr("settings.help.button")).onClick(() => {
-            new HelpModal(this.app).open();
-          }),
-        );
-      },
-    );
+    return this.renderSetting(tr('settings.help'), tr('settings.help.desc'), (setting) => {
+      setting.addButton((button) =>
+        button.setButtonText(tr('settings.help.button')).onClick(() => {
+          new HelpModal(this.app).open();
+        }),
+      );
+    });
   }
 
   /** The language names are written in their own language, so they are not translated. */
   private addLanguageDropdown(setting: Setting): void {
     setting.addDropdown((dd) => {
-      dd.addOption("system", "System / Système");
-      dd.addOption("en", "English");
-      dd.addOption("fr", "Français");
+      dd.addOption('system', 'System / Système');
+      dd.addOption('en', 'English');
+      dd.addOption('fr', 'Français');
       dd.setValue(this.plugin.settings.locale);
       dd.onChange((value) => {
-        if (value !== "system" && value !== "en" && value !== "fr") return;
+        if (value !== 'system' && value !== 'en' && value !== 'fr') return;
         void this.plugin.changeLanguage(value).then(() => {
           // Obsidian 1.13 reads the definitions again; older versions redraw the tab.
           const declarative = this as unknown as { update?: () => void };
@@ -495,21 +472,21 @@ export class SoundboardSettingTab extends PluginSettingTab {
     containerEl.empty();
 
     // Language
-    new Setting(containerEl).setName(tr("settings.language")).setHeading();
+    new Setting(containerEl).setName(tr('settings.language')).setHeading();
     this.addLanguageDropdown(
       new Setting(containerEl)
-        .setName(tr("settings.language.name"))
-        .setDesc(tr("settings.language.desc")),
+        .setName(tr('settings.language.name'))
+        .setDesc(tr('settings.language.desc')),
     );
 
     // Library
-    new Setting(containerEl).setName(tr("settings.library")).setHeading();
+    new Setting(containerEl).setName(tr('settings.library')).setHeading();
 
     new Setting(containerEl)
-      .setName(tr("settings.help"))
-      .setDesc(tr("settings.help.desc"))
+      .setName(tr('settings.help'))
+      .setDesc(tr('settings.help.desc'))
       .addButton((b) =>
-        b.setButtonText(tr("settings.help.button")).onClick(() => {
+        b.setButtonText(tr('settings.help.button')).onClick(() => {
           new HelpModal(this.app).open();
         }),
       );
@@ -526,25 +503,19 @@ export class SoundboardSettingTab extends PluginSettingTab {
     let externalReloadSetting: Setting | undefined;
 
     new Setting(containerEl)
-      .setName(tr("settings.location.name"))
-      .setDesc(
-        tr("settings.location.desc"),
-      )
+      .setName(tr('settings.location.name'))
+      .setDesc(tr('settings.location.desc'))
       .addDropdown((dd) => {
-        dd.addOption("vault", tr("settings.location.vault"));
-        dd.addOption("external", tr("settings.location.external"));
+        dd.addOption('vault', tr('settings.location.vault'));
+        dd.addOption('external', tr('settings.location.external'));
         dd.setValue(this.plugin.settings.soundLibraryLocation);
         dd.setDisabled(!Platform.isDesktopApp);
         dd.onChange((v) => {
-          if (v !== "vault" && v !== "external") return;
+          if (v !== 'vault' && v !== 'external') return;
 
           this.plugin.settings.soundLibraryLocation = v;
-          externalFolderSetting?.setDisabled(
-            !Platform.isDesktopApp || v !== "external",
-          );
-          externalReloadSetting?.setDisabled(
-            !Platform.isDesktopApp || v !== "external",
-          );
+          externalFolderSetting?.setDisabled(!Platform.isDesktopApp || v !== 'external');
+          externalReloadSetting?.setDisabled(!Platform.isDesktopApp || v !== 'external');
 
           void this.plugin.saveSettings();
           this.plugin.requestRescan();
@@ -553,36 +524,30 @@ export class SoundboardSettingTab extends PluginSettingTab {
 
     // The path is checked and the library scanned once, when the field is left
     // (a partial path such as "C:\\" would walk a whole disk).
-    externalFolderSetting = addField("externalSoundFolderPath");
+    externalFolderSetting = addField('externalSoundFolderPath');
 
     externalFolderSetting.setDisabled(
-      !Platform.isDesktopApp ||
-        this.plugin.settings.soundLibraryLocation !== "external",
+      !Platform.isDesktopApp || this.plugin.settings.soundLibraryLocation !== 'external',
     );
 
     externalReloadSetting = new Setting(containerEl)
-      .setName(tr("settings.external.name"))
-      .setDesc(
-        tr("settings.external.desc"),
-      )
+      .setName(tr('settings.external.name'))
+      .setDesc(tr('settings.external.desc'))
       .addButton((b) =>
-        b.setButtonText(tr("settings.external.button")).onClick(() => {
+        b.setButtonText(tr('settings.external.button')).onClick(() => {
           void this.plugin.reloadLibrary();
         }),
       );
 
     externalReloadSetting.setDisabled(
-      !Platform.isDesktopApp ||
-        this.plugin.settings.soundLibraryLocation !== "external",
+      !Platform.isDesktopApp || this.plugin.settings.soundLibraryLocation !== 'external',
     );
 
-    addField("rootFolder");
+    addField('rootFolder');
 
     new Setting(containerEl)
-      .setName(tr("settings.rootFiles.name"))
-      .setDesc(
-        tr("settings.rootFiles.desc"),
-      )
+      .setName(tr('settings.rootFiles.name'))
+      .setDesc(tr('settings.rootFiles.desc'))
       .addToggle((tg) =>
         tg.setValue(this.plugin.settings.includeRootFiles).onChange((v) => {
           this.plugin.settings.includeRootFiles = v;
@@ -591,21 +556,19 @@ export class SoundboardSettingTab extends PluginSettingTab {
         }),
       );
 
-    addField("folders");
-    addField("extensions");
+    addField('folders');
+    addField('extensions');
 
     // Playback
-    new Setting(containerEl).setName(tr("settings.playback")).setHeading();
+    new Setting(containerEl).setName(tr('settings.playback')).setHeading();
 
-    addField("defaultFadeInMs");
-    addField("defaultFadeOutMs");
-    addField("stopAllFadeOutMs");
+    addField('defaultFadeInMs');
+    addField('defaultFadeOutMs');
+    addField('stopAllFadeOutMs');
 
     new Setting(containerEl)
-      .setName(tr("settings.overlap.name"))
-      .setDesc(
-        tr("settings.overlap.desc"),
-      )
+      .setName(tr('settings.overlap.name'))
+      .setDesc(tr('settings.overlap.desc'))
       .addToggle((tg) =>
         tg.setValue(this.plugin.settings.allowOverlap).onChange((v) => {
           this.plugin.settings.allowOverlap = v;
@@ -614,10 +577,8 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName(tr("settings.exclusive.name"))
-      .setDesc(
-        tr("settings.exclusive.desc"),
-      )
+      .setName(tr('settings.exclusive.name'))
+      .setDesc(tr('settings.exclusive.desc'))
       .addToggle((tg) =>
         tg.setValue(this.plugin.settings.exclusivePlayback).onChange((v) => {
           this.plugin.settings.exclusivePlayback = v;
@@ -625,7 +586,7 @@ export class SoundboardSettingTab extends PluginSettingTab {
         }),
       );
 
-    new Setting(containerEl).setName(tr("settings.masterVolume")).addSlider((s) =>
+    new Setting(containerEl).setName(tr('settings.masterVolume')).addSlider((s) =>
       s
         .setLimits(0, 1, 0.01)
         .setValue(this.plugin.settings.masterVolume)
@@ -637,10 +598,8 @@ export class SoundboardSettingTab extends PluginSettingTab {
     );
 
     new Setting(containerEl)
-      .setName(tr("settings.duckLevel.name"))
-      .setDesc(
-        tr("settings.duckLevel.desc"),
-      )
+      .setName(tr('settings.duckLevel.name'))
+      .setDesc(tr('settings.duckLevel.desc'))
       .addSlider((s) =>
         s
           .setLimits(0, 1, 0.01)
@@ -653,10 +612,8 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName(tr("settings.threshold.name"))
-      .setDesc(
-        tr("settings.threshold.descAlt"),
-      )
+      .setName(tr('settings.threshold.name'))
+      .setDesc(tr('settings.threshold.descAlt'))
       .addSlider((s) =>
         s
           .setLimits(0, 512, 1)
@@ -669,10 +626,8 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName(tr("settings.cache.name"))
-      .setDesc(
-        tr("settings.cache.descAlt"),
-      )
+      .setName(tr('settings.cache.name'))
+      .setDesc(tr('settings.cache.descAlt'))
       .addSlider((s) =>
         s
           .setLimits(0, 2048, 16)
@@ -685,61 +640,49 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName(tr("settings.ios.nameAlt"))
-      .setDesc(
-        tr("settings.ios.desc"),
-      )
+      .setName(tr('settings.ios.nameAlt'))
+      .setDesc(tr('settings.ios.desc'))
       .addToggle((tg) =>
-        tg
-          .setValue(this.plugin.settings.iosLockscreenCompatibilityMode)
-          .onChange((v) => {
-            this.plugin.settings.iosLockscreenCompatibilityMode = v;
-            this.plugin.engine?.setIOSLockscreenCompatibilityMode(v);
-            void this.plugin.saveSettings();
-          }),
+        tg.setValue(this.plugin.settings.iosLockscreenCompatibilityMode).onChange((v) => {
+          this.plugin.settings.iosLockscreenCompatibilityMode = v;
+          this.plugin.engine?.setIOSLockscreenCompatibilityMode(v);
+          void this.plugin.saveSettings();
+        }),
       );
 
     // Tags
-    new Setting(containerEl).setName(tr("settings.tags")).setHeading();
+    new Setting(containerEl).setName(tr('settings.tags')).setHeading();
 
     new Setting(containerEl)
-      .setName(tr("settings.manageTags"))
-      .setDesc(
-        tr("settings.manageTags.desc"),
-      )
+      .setName(tr('settings.manageTags'))
+      .setDesc(tr('settings.manageTags.desc'))
       .addButton((button) =>
-        button.setButtonText(tr("settings.manageTags")).onClick(() => {
+        button.setButtonText(tr('settings.manageTags')).onClick(() => {
           new TagsManagerModal(this.app, this.plugin).open();
         }),
       );
 
     new Setting(containerEl)
-      .setName(tr("settings.manageBands"))
-      .setDesc(
-        tr("settings.manageBands.desc"),
-      )
+      .setName(tr('settings.manageBands'))
+      .setDesc(tr('settings.manageBands.desc'))
       .addButton((button) =>
-        button.setButtonText(tr("settings.manageBands")).onClick(() => {
+        button.setButtonText(tr('settings.manageBands')).onClick(() => {
           new BandsManagerModal(this.app, this.plugin).open();
         }),
       );
 
     new Setting(containerEl)
-      .setName(tr("settings.tagSounds"))
-      .setDesc(
-        tr("settings.tagSounds.desc"),
-      )
+      .setName(tr('settings.tagSounds'))
+      .setDesc(tr('settings.tagSounds.desc'))
       .addButton((button) =>
-        button.setButtonText(tr("settings.tagSounds")).onClick(() => {
+        button.setButtonText(tr('settings.tagSounds')).onClick(() => {
           new SoundTaggingModal(this.app, this.plugin).open();
         }),
       );
 
     new Setting(containerEl)
-      .setName(tr("settings.replaceAmbience.name"))
-      .setDesc(
-        tr("settings.replaceAmbience.desc"),
-      )
+      .setName(tr('settings.replaceAmbience.name'))
+      .setDesc(tr('settings.replaceAmbience.desc'))
       .addToggle((tg) =>
         tg.setValue(this.plugin.settings.replaceAmbience).onChange((v) => {
           this.plugin.settings.replaceAmbience = v;
@@ -748,11 +691,11 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     // Appearance
-    new Setting(containerEl).setName(tr("settings.appearance")).setHeading();
+    new Setting(containerEl).setName(tr('settings.appearance')).setHeading();
 
     new Setting(containerEl)
-      .setName(tr("settings.iconSize.name"))
-      .setDesc(tr("settings.iconSize.desc"))
+      .setName(tr('settings.iconSize.name'))
+      .setDesc(tr('settings.iconSize.desc'))
       .addSlider((s) =>
         s
           .setLimits(16, 128, 1)
@@ -765,29 +708,23 @@ export class SoundboardSettingTab extends PluginSettingTab {
       );
 
     // Thumbnails
-    new Setting(containerEl).setName(tr("settings.thumbnails")).setHeading();
+    new Setting(containerEl).setName(tr('settings.thumbnails')).setHeading();
 
-    const thumbFolderSetting = addField("thumbnailFolderPath");
+    const thumbFolderSetting = addField('thumbnailFolderPath');
 
-    thumbFolderSetting.setDisabled(
-      !this.plugin.settings.thumbnailFolderEnabled,
-    );
+    thumbFolderSetting.setDisabled(!this.plugin.settings.thumbnailFolderEnabled);
 
     new Setting(containerEl)
-      .setName(tr("settings.thumbFolder.name"))
-      .setDesc(
-        tr("settings.thumbFolder.desc"),
-      )
+      .setName(tr('settings.thumbFolder.name'))
+      .setDesc(tr('settings.thumbFolder.desc'))
       .addToggle((tg) =>
-        tg
-          .setValue(this.plugin.settings.thumbnailFolderEnabled)
-          .onChange((v) => {
-            this.plugin.settings.thumbnailFolderEnabled = v;
-            void this.plugin.saveSettings();
-            thumbFolderSetting.setDisabled(!v);
-            void this.plugin.rescan();
-            this.plugin.refreshViews();
-          }),
+        tg.setValue(this.plugin.settings.thumbnailFolderEnabled).onChange((v) => {
+          this.plugin.settings.thumbnailFolderEnabled = v;
+          void this.plugin.saveSettings();
+          thumbFolderSetting.setDisabled(!v);
+          void this.plugin.rescan();
+          this.plugin.refreshViews();
+        }),
       );
   }
 }

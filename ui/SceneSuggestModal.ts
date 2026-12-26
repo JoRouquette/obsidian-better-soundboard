@@ -1,6 +1,6 @@
-import { SuggestModal, type App } from "obsidian";
-import type { Scene } from "../util/collections";
-import { tr, trn } from "../i18n";
+import { SuggestModal, type App } from 'obsidian';
+import type { Scene } from '../util/collections';
+import { tr, trn } from '../i18n';
 
 /** Picks a scene to launch from the command palette. */
 export class SceneSuggestModal extends SuggestModal<Scene> {
@@ -10,7 +10,7 @@ export class SceneSuggestModal extends SuggestModal<Scene> {
     private readonly onChoose: (scene: Scene) => void,
   ) {
     super(app);
-    this.setPlaceholder(tr("scenes.toLaunch"));
+    this.setPlaceholder(tr('scenes.toLaunch'));
   }
 
   getSuggestions(query: string): Scene[] {
@@ -20,8 +20,8 @@ export class SceneSuggestModal extends SuggestModal<Scene> {
 
   renderSuggestion(scene: Scene, el: HTMLElement): void {
     el.setText(scene.name);
-    el.createEl("small", {
-      text: ` ${trn("count.sound", scene.paths.length)}`,
+    el.createEl('small', {
+      text: ` ${trn('count.sound', scene.paths.length)}`,
     });
   }
 

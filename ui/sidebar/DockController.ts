@@ -10,15 +10,20 @@ import {
   setVolume,
   toggleAction,
   type DockEntry,
-} from "../../util/dockState";
-import { dockPathsOf, mergeDockPaths, restoreDockEntries, type Scene } from "../../util/collections";
-import type { PlaybackEvent } from "../../audio/AudioEngine";
-import type { LibraryFile } from "../../util/externalFiles";
-import { singleFadeOutMs } from "../../util/fades";
-import { nextRandom } from "../../util/randomPick";
-import { ambiencesToLeave } from "../../util/soundTags";
-import type { PluginPort } from "./ports";
-import { tr } from "../../i18n";
+} from '../../util/dockState';
+import {
+  dockPathsOf,
+  mergeDockPaths,
+  restoreDockEntries,
+  type Scene,
+} from '../../util/collections';
+import type { PlaybackEvent } from '../../audio/AudioEngine';
+import type { LibraryFile } from '../../util/externalFiles';
+import { singleFadeOutMs } from '../../util/fades';
+import { nextRandom } from '../../util/randomPick';
+import { ambiencesToLeave } from '../../util/soundTags';
+import type { PluginPort } from './ports';
+import { tr } from '../../i18n';
 
 /** What the plugin gives the controller: the library it knows and the way to tell the user. */
 export interface DockHost {
@@ -62,7 +67,7 @@ export class DockController {
       try {
         listener();
       } catch (err) {
-        console.error("Better Soundboard: a view could not draw the dock:", err);
+        console.error('Better Soundboard: a view could not draw the dock:', err);
       }
     }
   }
@@ -73,7 +78,7 @@ export class DockController {
 
   /** A music or an ambience already in the dock cannot start twice; an effect always can. */
   isGreyedOut(path: string): boolean {
-    return hasEntry(this.dock, path) && this.host.plugin.getCategoryForPath(path) !== "effect";
+    return hasEntry(this.dock, path) && this.host.plugin.getCategoryForPath(path) !== 'effect';
   }
 
   // ===== Engine and library =====
@@ -89,9 +94,9 @@ export class DockController {
       this.dock = addEntry(this.dock, this.rowOf(file));
       this.dock = applyEventWithInstances(
         this.dock,
-        { type: "start", filePath: path },
+        { type: 'start', filePath: path },
         engine.getPathInstanceCount(path),
-        engine.getPathPlaybackState(path) === "paused",
+        engine.getPathPlaybackState(path) === 'paused',
       );
     }
     // The other open views draw the adopted rows too.
@@ -106,7 +111,7 @@ export class DockController {
       this.dock,
       event,
       engine.getPathInstanceCount(event.filePath),
-      engine.getPathPlaybackState(event.filePath) === "paused",
+      engine.getPathPlaybackState(event.filePath) === 'paused',
     );
     this.changed();
   }
@@ -142,7 +147,7 @@ export class DockController {
   renameDockPath(oldPath: string, newPath: string, isFolder: boolean): void {
     // A row that plays keeps its path: the engine knows the sound under the old one.
     const next = this.dock.flatMap((entry) =>
-      entry.state === "playing" || entry.state === "paused"
+      entry.state === 'playing' || entry.state === 'paused'
         ? [entry]
         : renameEntries([entry], oldPath, newPath, isFolder),
     );
@@ -188,7 +193,7 @@ export class DockController {
     // Unknown to this view (root file, JSON playlist track, library not loaded): the caller plays it.
     if (!file) return false;
     if (this.isGreyedOut(path)) {
-      this.host.notify(tr("dock.alreadyThere", { name: file.basename }));
+      this.host.notify(tr('dock.alreadyThere', { name: file.basename }));
       return true;
     }
     await this.pickPath(path);
@@ -209,11 +214,7 @@ export class DockController {
       inLibrary.filter((path) => this.isGreyedOut(path)),
     );
     if (!pick) {
-      this.host.notify(
-        inLibrary.length > 0
-          ? tr("dock.allThere")
-          : tr("dock.nothing"),
-      );
+      this.host.notify(inLibrary.length > 0 ? tr('dock.allThere') : tr('dock.nothing'));
       return;
     }
     // Remembered at once, so two quick clicks do not draw the same sound;
@@ -239,16 +240,17 @@ export class DockController {
   async launchScene(scene: Scene, run: Run): Promise<void> {
     const plugin = this.host.plugin;
     if (!this.host.hasLibrary()) {
-      this.host.notify(tr("dock.loading"));
+      this.host.notify(tr('dock.loading'));
       return;
     }
     const paths = scene.paths.filter((path) => this.host.file(path) !== undefined);
     if (paths.length === 0) {
-      this.host.notify(tr("dock.sceneEmpty", { name: scene.name }));
+      this.host.notify(tr('dock.sceneEmpty', { name: scene.name }));
       return;
     }
     const missing = scene.paths.length - paths.length;
-    if (missing > 0) this.host.notify(tr("dock.sceneMissing", { name: scene.name, count: missing }));
+    if (missing > 0)
+      this.host.notify(tr('dock.sceneMissing', { name: scene.name, count: missing }));
 
     // With exclusive playback the scene cuts the other sounds once, then its own sounds start together.
     // The lock keeps every playing sound: nothing is cut implicitly.
@@ -259,7 +261,7 @@ export class DockController {
     } else if (plugin.settings.replaceAmbience) {
       // An ambience still loading is not in the engine yet: the dock rows count too.
       const running = [
-        ...plugin.engine.getPlayingFilePaths().map((path) => ({ path, state: "playing" })),
+        ...plugin.engine.getPlayingFilePaths().map((path) => ({ path, state: 'playing' })),
         ...this.dock,
       ];
       for (const path of ambiencesToLeave(running, paths, (p) => plugin.getCategoryForPath(p))) {
@@ -267,9 +269,11 @@ export class DockController {
         if (other) run(plugin.engine.stopByFile(other, this.fadeOutMs()));
       }
     }
-    const paused = paths.filter((path) => this.dock.some((e) => e.path === path && e.state === "paused"));
+    const paused = paths.filter((path) =>
+      this.dock.some((e) => e.path === path && e.state === 'paused'),
+    );
     if (paused.length > 0) {
-      this.host.notify(tr("dock.scenePaused", { name: scene.name, count: paused.length }));
+      this.host.notify(tr('dock.scenePaused', { name: scene.name, count: paused.length }));
     }
     await Promise.allSettled(paths.map((path) => this.playForScene(path)));
   }
@@ -282,9 +286,9 @@ export class DockController {
     if (!file || !entry) return;
     const plugin = this.host.plugin;
     const action = toggleAction(entry);
-    if (action === "pause") {
+    if (action === 'pause') {
       await plugin.engine.pauseByFile(file, this.fadeOutMs());
-    } else if (action === "resume") {
+    } else if (action === 'resume') {
       await plugin.engine.resumeByFile(file, plugin.getFadeInMsForPath(path));
     } else {
       const started = await this.startFile(file);
@@ -320,7 +324,9 @@ export class DockController {
     await Promise.allSettled(
       paths.map((path) => {
         const file = this.host.file(path);
-        return file ? this.host.plugin.engine.stopByFile(file, this.fadeOutMs()) : Promise.resolve();
+        return file
+          ? this.host.plugin.engine.stopByFile(file, this.fadeOutMs())
+          : Promise.resolve();
       }),
     );
   }
@@ -339,7 +345,7 @@ export class DockController {
     );
   }
 
-  private rowOf(file: LibraryFile): Pick<DockEntry, "path" | "name" | "loop" | "volume"> {
+  private rowOf(file: LibraryFile): Pick<DockEntry, 'path' | 'name' | 'loop' | 'volume'> {
     const plugin = this.host.plugin;
     return {
       path: file.path,
@@ -359,7 +365,7 @@ export class DockController {
    */
   private markNotStarted(path: string): void {
     if (this.host.plugin.engine.getPathInstanceCount(path) > 0) return;
-    this.dock = applyEvent(this.dock, { type: "stop", filePath: path, reason: "stopped" });
+    this.dock = applyEvent(this.dock, { type: 'stop', filePath: path, reason: 'stopped' });
     this.changed();
   }
 
@@ -368,7 +374,7 @@ export class DockController {
     const file = this.host.file(path);
     if (!file) return;
     const entry = this.dock.find((e) => e.path === path);
-    if (entry && (entry.state === "playing" || entry.state === "paused")) return;
+    if (entry && (entry.state === 'playing' || entry.state === 'paused')) return;
     this.dock = addEntry(this.dock, this.rowOf(file));
     this.changed();
     this.save();
@@ -387,7 +393,7 @@ export class DockController {
     const { replaceAmbiences = true, skipExclusive = false } = options;
     const plugin = this.host.plugin;
     // An effect can start again while it plays: only the others wait for their loading.
-    const guarded = plugin.getCategoryForPath(file.path) !== "effect";
+    const guarded = plugin.getCategoryForPath(file.path) !== 'effect';
     if (guarded) {
       if (this.starting.has(file.path)) return false;
       this.starting.add(file.path);
@@ -396,11 +402,13 @@ export class DockController {
       if (!(await plugin.prepareBeforeStartingSingle(file, false, skipExclusive))) return false;
       await plugin.engine.play(file, {
         volume: plugin.getEffectiveVolumeForPath(file.path),
-        loop: this.dock.find((e) => e.path === file.path)?.loop ?? plugin.getEffectiveLoopForPath(file.path),
+        loop:
+          this.dock.find((e) => e.path === file.path)?.loop ??
+          plugin.getEffectiveLoopForPath(file.path),
         fadeInMs: plugin.getFadeInMsForPath(file.path),
       });
       // Stop all pressed while the sound was loading: the engine drops it without an event.
-      if (plugin.engine.getPathPlaybackState(file.path) === "none") return false;
+      if (plugin.engine.getPathPlaybackState(file.path) === 'none') return false;
       // The other ambiences leave only once this one really plays.
       if (replaceAmbiences) plugin.replaceOtherAmbiences(file.path);
       // The loop button may have been pressed while the sound was still loading.
@@ -408,8 +416,8 @@ export class DockController {
       if (row) plugin.engine.setLoopByFile(file, row.loop);
       return true;
     } catch (err) {
-      console.error("Better Soundboard: could not play", file.path, err);
-      this.host.notify(tr("dock.playFailed", { name: file.basename }));
+      console.error('Better Soundboard: could not play', file.path, err);
+      this.host.notify(tr('dock.playFailed', { name: file.basename }));
       return false;
     } finally {
       if (guarded) this.starting.delete(file.path);

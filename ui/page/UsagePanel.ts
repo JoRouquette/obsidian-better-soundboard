@@ -1,6 +1,6 @@
-import { Component } from "obsidian";
-import type BetterSoundboardPlugin from "../../main";
-import { addBand, removeBand, renameBand, setBandType } from "../../util/bands";
+import { Component } from 'obsidian';
+import type BetterSoundboardPlugin from '../../main';
+import { addBand, removeBand, renameBand, setBandType } from '../../util/bands';
 import {
   MAX_NAME_LENGTH,
   TAG_TYPES,
@@ -15,48 +15,47 @@ import {
   renameTag,
   tagPath,
   type TagType,
-} from "../../util/soundTags";
-import { DEFAULT_TAG_LISTS } from "../../i18n/defaultTagLists";
-import { listName } from "../../util/defaultTagLists";
-import { createTwisty } from "../tagTwisty";
+} from '../../util/soundTags';
+import { DEFAULT_TAG_LISTS } from '../../i18n/defaultTagLists';
+import { listName } from '../../util/defaultTagLists';
+import { createTwisty } from '../tagTwisty';
 import {
   deleteQuestion,
   validateBandName,
   validateTagName,
   type NameCheck,
-} from "../../util/usageSettings";
-import { addHeading, addHelp, addIconLabel } from "./icons";
-import VolumeSlider from "./VolumeSlider";
-import { bandName, getLocale, tr, trn } from "../../i18n";
+} from '../../util/usageSettings';
+import { addHeading, addHelp, addIconLabel } from './icons';
+import VolumeSlider from './VolumeSlider';
+import { bandName, getLocale, tr, trn } from '../../i18n';
 
 let nextPanel = 0;
 
 /** The name fields of a row: not the number field of a volume slider. */
-const NAME_FIELD = "input[type=text]:not(.bsb-pg-volume-number)";
+const NAME_FIELD = 'input[type=text]:not(.bsb-pg-volume-number)';
 
-type Kind = "tag" | "band";
+type Kind = 'tag' | 'band';
 
-type RowAction =
-  "rename" | "save" | "cancel-rename" | "delete" | "confirm" | "cancel-delete";
+type RowAction = 'rename' | 'save' | 'cancel-rename' | 'delete' | 'confirm' | 'cancel-delete';
 
 const ACTION_ICONS: Record<RowAction, string> = {
-  rename: "pencil",
-  save: "check",
-  "cancel-rename": "x",
-  delete: "trash-2",
-  confirm: "trash-2",
-  "cancel-delete": "x",
+  rename: 'pencil',
+  save: 'check',
+  'cancel-rename': 'x',
+  delete: 'trash-2',
+  confirm: 'trash-2',
+  'cancel-delete': 'x',
 };
 
 const TYPE_LABELS: Record<TagType, string> = {
   get ambience() {
-    return tr("type.ambience");
+    return tr('type.ambience');
   },
   get music() {
-    return tr("type.music");
+    return tr('type.music');
   },
   get effect() {
-    return tr("type.effect");
+    return tr('type.effect');
   },
 };
 
@@ -97,7 +96,7 @@ export default class UsagePanel extends Component {
     band: undefined,
   };
   private busy = false;
-  private signatures: Record<Kind, string> = { tag: "", band: "" };
+  private signatures: Record<Kind, string> = { tag: '', band: '' };
   /** What the user typed in a name field that is open, kept if the list is drawn again. */
   private draft: Record<Kind, string | undefined> = {
     tag: undefined,
@@ -121,16 +120,16 @@ export default class UsagePanel extends Component {
 
   onload(): void {
     this.status = this.host.createDiv({
-      cls: "bsb-pg-scene-status",
-      attr: { role: "status" },
+      cls: 'bsb-pg-scene-status',
+      attr: { role: 'status' },
     });
-    const root = this.host.createDiv({ cls: "bsb-pg-usage" });
-    const tags = this.buildSection(root, "tag");
+    const root = this.host.createDiv({ cls: 'bsb-pg-usage' });
+    const tags = this.buildSection(root, 'tag');
     this.buildDefaultBands(root);
-    const bands = this.buildSection(root, "band");
+    const bands = this.buildSection(root, 'band');
     this.sections = { tag: tags, band: bands };
-    this.renderList("tag");
-    this.renderList("band");
+    this.renderList('tag');
+    this.renderList('band');
     this.syncSignatures();
   }
 
@@ -138,15 +137,12 @@ export default class UsagePanel extends Component {
   refresh(): void {
     if (this.busy || !this.sections) return;
     this.syncListBoxes();
-    for (const kind of ["tag", "band"] as const) {
+    for (const kind of ['tag', 'band'] as const) {
       const signature = this.makeSignature(kind);
       if (signature === this.signatures[kind]) continue;
       this.signatures[kind] = signature;
       const ids = this.items(kind).map((item) => item.id);
-      if (
-        this.editing[kind] !== undefined &&
-        !ids.includes(this.editing[kind])
-      ) {
+      if (this.editing[kind] !== undefined && !ids.includes(this.editing[kind])) {
         this.editing[kind] = undefined;
         this.draft[kind] = undefined;
       }
@@ -161,117 +157,110 @@ export default class UsagePanel extends Component {
   // ===== Structure =====
 
   private buildSection(root: HTMLElement, kind: Kind): Section {
-    const wrap = root.createEl("section", { cls: "bsb-pg-usage-section" });
+    const wrap = root.createEl('section', { cls: 'bsb-pg-usage-section' });
     addHeading(
       wrap,
-      "h3",
-      kind === "tag" ? "tag" : "audio-lines",
-      kind === "tag" ? tr("settings.tags") : tr("usage.yourBands"),
+      'h3',
+      kind === 'tag' ? 'tag' : 'audio-lines',
+      kind === 'tag' ? tr('settings.tags') : tr('usage.yourBands'),
     );
     addHelp(
       wrap,
-      kind === "tag" ? tr("usage.aboutTags") : tr("usage.aboutBands"),
-      kind === "tag" ? tr("usage.tagsHint") : tr("usage.bandsHint"),
+      kind === 'tag' ? tr('usage.aboutTags') : tr('usage.aboutBands'),
+      kind === 'tag' ? tr('usage.tagsHint') : tr('usage.bandsHint'),
     );
     const error = wrap.createDiv({
-      cls: "bsb-pg-scene-error",
-      attr: { role: "alert", id: `${this.uid}-err-${kind}` },
+      cls: 'bsb-pg-scene-error',
+      attr: { role: 'alert', id: `${this.uid}-err-${kind}` },
     });
-    if (kind === "tag") this.buildDefaultLists(wrap);
-    const empty = wrap.createEl("p", {
-      cls: "bsb-pg-lib-hint",
-      text: kind === "tag" ? tr("tags.empty") : tr("bands.empty"),
+    if (kind === 'tag') this.buildDefaultLists(wrap);
+    const empty = wrap.createEl('p', {
+      cls: 'bsb-pg-lib-hint',
+      text: kind === 'tag' ? tr('tags.empty') : tr('bands.empty'),
     });
-    const list = wrap.createEl("ul", {
-      cls: "bsb-pg-usage-list",
+    const list = wrap.createEl('ul', {
+      cls: 'bsb-pg-usage-list',
       attr: {
-        "aria-label":
-          kind === "tag" ? tr("settings.tags") : tr("usage.ownBands"),
+        'aria-label': kind === 'tag' ? tr('settings.tags') : tr('usage.ownBands'),
       },
     });
-    list.setAttribute("role", "list");
-    const add = wrap.createDiv({ cls: "bsb-pg-usage-add" });
-    const label = add.createEl("label", { cls: "bsb-pg-lib-field" });
+    list.setAttribute('role', 'list');
+    const add = wrap.createDiv({ cls: 'bsb-pg-usage-add' });
+    const label = add.createEl('label', { cls: 'bsb-pg-lib-field' });
     label.createSpan({
-      text: kind === "tag" ? tr("tags.new") : tr("bands.new"),
+      text: kind === 'tag' ? tr('tags.new') : tr('bands.new'),
     });
-    const input = label.createEl("input", {
-      type: "text",
-      attr: { maxlength: String(MAX_NAME_LENGTH), autocomplete: "off" },
+    const input = label.createEl('input', {
+      type: 'text',
+      attr: { maxlength: String(MAX_NAME_LENGTH), autocomplete: 'off' },
     });
     let type: HTMLSelectElement | undefined;
-    if (kind === "band") {
-      const typeLabel = add.createEl("label", { cls: "bsb-pg-lib-field" });
-      typeLabel.createSpan({ text: tr("bands.newType") });
-      type = typeLabel.createEl("select");
+    if (kind === 'band') {
+      const typeLabel = add.createEl('label', { cls: 'bsb-pg-lib-field' });
+      typeLabel.createSpan({ text: tr('bands.newType') });
+      type = typeLabel.createEl('select');
       for (const value of TAG_TYPES) {
-        type.createEl("option", { value, text: TYPE_LABELS[value] });
+        type.createEl('option', { value, text: TYPE_LABELS[value] });
       }
-      type.value = "effect";
+      type.value = 'effect';
     }
     let parent: HTMLSelectElement | undefined;
-    if (kind === "tag") {
-      const parentLabel = add.createEl("label", { cls: "bsb-pg-lib-field" });
-      parentLabel.createSpan({ text: tr("tags.parent") });
-      parent = parentLabel.createEl("select");
+    if (kind === 'tag') {
+      const parentLabel = add.createEl('label', { cls: 'bsb-pg-lib-field' });
+      parentLabel.createSpan({ text: tr('tags.parent') });
+      parent = parentLabel.createEl('select');
     }
-    const button = add.createEl("button", {
-      cls: "mod-cta",
-      attr: { type: "button" },
+    const button = add.createEl('button', {
+      cls: 'mod-cta',
+      attr: { type: 'button' },
     });
-    addIconLabel(
-      button,
-      "plus",
-      kind === "tag" ? tr("usage.addTag") : tr("usage.addBand"),
-    );
+    addIconLabel(button, 'plus', kind === 'tag' ? tr('usage.addTag') : tr('usage.addBand'));
 
-    this.registerDomEvent(button, "click", () => this.add(kind));
-    this.registerDomEvent(input, "keydown", (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.isComposing) return;
+    this.registerDomEvent(button, 'click', () => this.add(kind));
+    this.registerDomEvent(input, 'keydown', (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || event.isComposing) return;
       event.preventDefault();
       this.add(kind);
     });
-    this.registerDomEvent(input, "input", () => this.clearError(kind));
-    this.registerDomEvent(list, "click", (event: MouseEvent) => {
-      const target = (event.target as Element | null)?.closest<HTMLElement>(
-        "button[data-action]",
-      );
-      const id = target?.closest<HTMLElement>("li[data-id]")?.dataset.id;
+    this.registerDomEvent(input, 'input', () => this.clearError(kind));
+    this.registerDomEvent(list, 'click', (event: MouseEvent) => {
+      const target = (event.target as Element | null)?.closest<HTMLElement>('button[data-action]');
+      const id = target?.closest<HTMLElement>('li[data-id]')?.dataset.id;
       const action = target?.dataset.action as RowAction | undefined;
       if (target && id !== undefined && action) this.act(kind, id, action);
     });
-    this.registerDomEvent(list, "keydown", (event: KeyboardEvent) => {
+    this.registerDomEvent(list, 'keydown', (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      const id = target?.closest<HTMLElement>("li[data-id]")?.dataset.id;
+      const id = target?.closest<HTMLElement>('li[data-id]')?.dataset.id;
       if (id === undefined || event.isComposing) return;
       if (target?.matches(NAME_FIELD)) {
-        if (event.key === "Enter") {
+        if (event.key === 'Enter') {
           event.preventDefault();
-          this.act(kind, id, "save");
-        } else if (event.key === "Escape") {
+          this.act(kind, id, 'save');
+        } else if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
-          this.act(kind, id, "cancel-rename");
+          this.act(kind, id, 'cancel-rename');
         }
       } else if (
-        event.key === "Escape" &&
+        event.key === 'Escape' &&
         this.confirming[kind] === id &&
-        target?.closest(".bsb-pg-usage-confirm")
+        target?.closest('.bsb-pg-usage-confirm')
       ) {
         event.preventDefault();
         event.stopPropagation();
-        this.act(kind, id, "cancel-delete");
+        this.act(kind, id, 'cancel-delete');
       }
     });
-    this.registerDomEvent(list, "change", (event: Event) => {
+    this.registerDomEvent(list, 'change', (event: Event) => {
       const target = event.target as HTMLSelectElement | null;
-      const id = target?.closest<HTMLElement>("li[data-id]")?.dataset.id;
-      if (target?.matches("select") && id !== undefined) {
-        if (kind === "tag") this.changeParent(id, target.value);
+      const id = target?.closest<HTMLElement>('li[data-id]')?.dataset.id;
+      if (target?.matches('select') && id !== undefined) {
+        if (kind === 'tag') this.changeParent(id, target.value);
         else this.changeType(id, target.value);
       }
     });
-    this.registerDomEvent(list, "input", (event: Event) => {
+    this.registerDomEvent(list, 'input', (event: Event) => {
       const target = event.target as HTMLInputElement | null;
       if (target?.matches(NAME_FIELD)) this.draft[kind] = target.value;
     });
@@ -279,24 +268,22 @@ export default class UsagePanel extends Component {
   }
 
   private buildDefaultLists(wrap: HTMLElement): void {
-    const group = wrap.createEl("fieldset", { cls: "bsb-tag-lists" });
-    group.createEl("legend", { text: tr("lists.title") });
-    const hint = group.createEl("p", {
-      cls: "bsb-pg-lib-hint",
-      text: tr("lists.hint"),
+    const group = wrap.createEl('fieldset', { cls: 'bsb-tag-lists' });
+    group.createEl('legend', { text: tr('lists.title') });
+    const hint = group.createEl('p', {
+      cls: 'bsb-pg-lib-hint',
+      text: tr('lists.hint'),
       attr: { id: `${this.uid}-lists` },
     });
-    group.setAttr("aria-describedby", hint.id);
+    group.setAttr('aria-describedby', hint.id);
     this.listBoxes.clear();
     for (const list of DEFAULT_TAG_LISTS) {
       const name = listName(list.name, getLocale());
-      const label = group.createEl("label", { cls: "bsb-pg-lib-tag" });
-      const box = label.createEl("input", { type: "checkbox" });
+      const label = group.createEl('label', { cls: 'bsb-pg-lib-tag' });
+      const box = label.createEl('input', { type: 'checkbox' });
       label.createSpan({ text: name });
       this.listBoxes.set(list.id, box);
-      this.registerDomEvent(box, "change", () =>
-        this.toggleList(list.id, name, box.checked),
-      );
+      this.registerDomEvent(box, 'change', () => this.toggleList(list.id, name, box.checked));
     }
     this.syncListBoxes();
   }
@@ -307,34 +294,34 @@ export default class UsagePanel extends Component {
   }
 
   private toggleList(id: string, name: string, on: boolean): void {
-    if (this.blocked("tag")) {
+    if (this.blocked('tag')) {
       this.syncListBoxes();
       return;
     }
-    this.clearError("tag");
+    this.clearError('tag');
     this.confirming.tag = undefined;
     this.editing.tag = undefined;
     this.change(() => this.plugin.setTagList(id, on));
-    this.renderList("tag");
-    this.announce(tr(on ? "lists.added" : "lists.removed", { name }));
+    this.renderList('tag');
+    this.announce(tr(on ? 'lists.added' : 'lists.removed', { name }));
   }
 
   private buildDefaultBands(root: HTMLElement): void {
-    const wrap = root.createEl("section", { cls: "bsb-pg-usage-section" });
-    addHeading(wrap, "h3", "sliders-horizontal", tr("usage.defaultBands"));
-    addHelp(wrap, tr("usage.aboutDefaultBands"), tr("usage.defaultBandsHint"));
+    const wrap = root.createEl('section', { cls: 'bsb-pg-usage-section' });
+    addHeading(wrap, 'h3', 'sliders-horizontal', tr('usage.defaultBands'));
+    addHelp(wrap, tr('usage.aboutDefaultBands'), tr('usage.defaultBandsHint'));
     this.defaultsError = wrap.createDiv({
-      cls: "bsb-pg-scene-error",
-      attr: { role: "alert" },
+      cls: 'bsb-pg-scene-error',
+      attr: { role: 'alert' },
     });
-    const list = wrap.createEl("ul", {
-      cls: "bsb-pg-usage-list",
-      attr: { "aria-label": tr("usage.defaultBands"), role: "list" },
+    const list = wrap.createEl('ul', {
+      cls: 'bsb-pg-usage-list',
+      attr: { 'aria-label': tr('usage.defaultBands'), role: 'list' },
     });
     for (const type of TAG_TYPES) {
-      const row = list.createEl("li", { cls: "bsb-pg-usage-row" });
+      const row = list.createEl('li', { cls: 'bsb-pg-usage-row' });
       row.createSpan({
-        cls: "bsb-pg-usage-name",
+        cls: 'bsb-pg-usage-name',
         text: bandName(type),
       });
       this.buildSlider(row, type, bandName(type));
@@ -344,10 +331,10 @@ export default class UsagePanel extends Component {
   private buildSlider(row: HTMLElement, id: string, name: string): void {
     this.dropSlider(id);
     const slider = new VolumeSlider(row, {
-      label: tr("usage.volumeOfBand", { name }),
+      label: tr('usage.volumeOfBand', { name }),
       hideLabel: true,
       value01: this.volumeOf(id),
-      attrs: { "data-band": id, "data-key": `slider:${id}` },
+      attrs: { 'data-band': id, 'data-key': `slider:${id}` },
       onInput: (value) => this.writeVolume(id, slider, value),
     });
     this.addChild(slider);
@@ -363,7 +350,7 @@ export default class UsagePanel extends Component {
   // ===== Reading the plugin =====
 
   private items(kind: Kind): Item[] {
-    if (kind === "tag") {
+    if (kind === 'tag') {
       return orderTags(this.plugin.getSoundTags()).map(({ tag, depth }) => ({
         id: tag.id,
         name: tag.name,
@@ -381,27 +368,20 @@ export default class UsagePanel extends Component {
 
   private volumeOf(id: string): number {
     if (isTagType(id)) return this.plugin.getBandVolumes()[id];
-    return (
-      this.plugin.getUserBands().find((band) => band.id === id)?.volume ?? 1
-    );
+    return this.plugin.getUserBands().find((band) => band.id === id)?.volume ?? 1;
   }
 
   /** What decides whether a list must be drawn again: the ids, names and types, not the volumes. */
   private makeSignature(kind: Kind): string {
     return JSON.stringify(
-      this.items(kind).map((item) => [
-        item.id,
-        item.name,
-        item.type,
-        item.parentId,
-      ]),
+      this.items(kind).map((item) => [item.id, item.name, item.type, item.parentId]),
     );
   }
 
   private syncSignatures(): void {
     this.signatures = {
-      tag: this.makeSignature("tag"),
-      band: this.makeSignature("band"),
+      tag: this.makeSignature('tag'),
+      band: this.makeSignature('band'),
     };
   }
   /** Called by the plugin when a volume moves elsewhere. Puts the sliders in line with it, except the one the user holds. */
@@ -418,9 +398,7 @@ export default class UsagePanel extends Component {
     if (!section) return;
     const active = section.list.ownerDocument.activeElement;
     const key =
-      active !== null && section.list.contains(active)
-        ? active.getAttribute("data-key")
-        : null;
+      active !== null && section.list.contains(active) ? active.getAttribute('data-key') : null;
     this.renderList(kind);
     if (key !== null && !this.focusKey(key)) section.input.focus();
   }
@@ -429,24 +407,21 @@ export default class UsagePanel extends Component {
     const section = this.sections?.[kind];
     if (!section) return;
     const items = this.items(kind);
-    if (kind === "band") {
+    if (kind === 'band') {
       for (const id of [...this.sliders.keys()]) {
         if (!isTagType(id)) this.dropSlider(id);
       }
     }
     if (section.parent) {
       const chosen = section.parent.value;
-      this.fillParents(
-        section.parent,
-        parentChoices(this.plugin.getSoundTags()),
-      );
+      this.fillParents(section.parent, parentChoices(this.plugin.getSoundTags()));
       section.parent.value = chosen;
-      if (section.parent.selectedIndex < 0) section.parent.value = "";
+      if (section.parent.selectedIndex < 0) section.parent.value = '';
     }
     const tags = this.plugin.getSoundTags();
     const tree = tags.some((tag) => tag.parentId);
     const folded =
-      kind === "tag"
+      kind === 'tag'
         ? new Map(foldTags(tags, this.unfolded).map((row) => [row.tag.id, row]))
         : undefined;
     section.list.empty();
@@ -455,9 +430,9 @@ export default class UsagePanel extends Component {
     for (const item of items) {
       const fold = folded?.get(item.id);
       if (folded && !fold) continue;
-      const row = section.list.createEl("li", {
-        cls: "bsb-pg-usage-row",
-        attr: { "data-id": item.id, "data-depth": String(item.depth ?? 0) },
+      const row = section.list.createEl('li', {
+        cls: 'bsb-pg-usage-row',
+        attr: { 'data-id': item.id, 'data-depth': String(item.depth ?? 0) },
       });
       if (fold && tree) {
         const twisty = createTwisty(row, fold, item.name, () => {
@@ -466,11 +441,10 @@ export default class UsagePanel extends Component {
           this.dropHiddenState(kind);
           this.focusKey(`tag:${item.id}:twisty`);
         });
-        twisty.setAttribute("data-key", `tag:${item.id}:twisty`);
-        twisty.setAttribute("data-depth", String(item.depth ?? 0));
+        twisty.setAttribute('data-key', `tag:${item.id}:twisty`);
+        twisty.setAttribute('data-depth', String(item.depth ?? 0));
       }
-      if (this.confirming[kind] === item.id)
-        this.renderConfirm(row, kind, item);
+      if (this.confirming[kind] === item.id) this.renderConfirm(row, kind, item);
       else if (this.editing[kind] === item.id) this.renderEdit(row, kind, item);
       else this.renderItem(row, kind, item);
     }
@@ -486,43 +460,40 @@ export default class UsagePanel extends Component {
     cls?: string,
     describedBy?: string,
   ): void {
-    const control = row.createEl("button", {
+    const control = row.createEl('button', {
       cls,
       attr: {
-        type: "button",
-        "data-action": action,
-        "data-key": `${kind}:${item.id}:${action}`,
-        "aria-label": label,
-        ...(describedBy ? { "aria-describedby": describedBy } : {}),
+        type: 'button',
+        'data-action': action,
+        'data-key': `${kind}:${item.id}:${action}`,
+        'aria-label': label,
+        ...(describedBy ? { 'aria-describedby': describedBy } : {}),
       },
     });
     addIconLabel(control, ACTION_ICONS[action], text);
   }
 
   private renderItem(row: HTMLElement, kind: Kind, item: Item): void {
-    row.createSpan({ cls: "bsb-pg-usage-name", text: item.name });
-    if (kind === "tag") {
-      const select = row.createEl("select", {
+    row.createSpan({ cls: 'bsb-pg-usage-name', text: item.name });
+    if (kind === 'tag') {
+      const select = row.createEl('select', {
         attr: {
-          "aria-label": tr("tags.parentOf", { name: item.name }),
-          "data-key": `tag:${item.id}:parent`,
+          'aria-label': tr('tags.parentOf', { name: item.name }),
+          'data-key': `tag:${item.id}:parent`,
         },
       });
-      this.fillParents(
-        select,
-        parentChoices(this.plugin.getSoundTags(), item.id),
-      );
-      select.value = item.parentId ?? "";
+      this.fillParents(select, parentChoices(this.plugin.getSoundTags(), item.id));
+      select.value = item.parentId ?? '';
     }
-    if (kind === "band" && item.type !== undefined) {
-      const select = row.createEl("select", {
+    if (kind === 'band' && item.type !== undefined) {
+      const select = row.createEl('select', {
         attr: {
-          "aria-label": tr("usage.typeOfBand", { name: item.name }),
-          "data-key": `band:${item.id}:type`,
+          'aria-label': tr('usage.typeOfBand', { name: item.name }),
+          'data-key': `band:${item.id}:type`,
         },
       });
       for (const type of TAG_TYPES) {
-        select.createEl("option", { value: type, text: TYPE_LABELS[type] });
+        select.createEl('option', { value: type, text: TYPE_LABELS[type] });
       }
       select.value = item.type;
       this.buildSlider(row, item.id, item.name);
@@ -531,69 +502,66 @@ export default class UsagePanel extends Component {
       row,
       kind,
       item,
-      "rename",
-      tr("common.rename"),
-      tr("rename.label", { name: item.name }),
+      'rename',
+      tr('common.rename'),
+      tr('rename.label', { name: item.name }),
     );
     this.button(
       row,
       kind,
       item,
-      "delete",
-      tr("common.delete"),
-      tr("usage.delete", { name: item.name }),
+      'delete',
+      tr('common.delete'),
+      tr('usage.delete', { name: item.name }),
     );
   }
 
   private renderEdit(row: HTMLElement, kind: Kind, item: Item): void {
-    row.createEl("input", {
-      type: "text",
+    row.createEl('input', {
+      type: 'text',
       attr: {
         maxlength: String(MAX_NAME_LENGTH),
-        autocomplete: "off",
+        autocomplete: 'off',
         value: this.draft[kind] ?? item.name,
-        "aria-label": tr(
-          kind === "tag" ? "usage.newTagName" : "usage.newBandName",
-          { name: item.name },
-        ),
-        "data-key": `${kind}:${item.id}:input`,
+        'aria-label': tr(kind === 'tag' ? 'usage.newTagName' : 'usage.newBandName', {
+          name: item.name,
+        }),
+        'data-key': `${kind}:${item.id}:input`,
       },
     });
     this.button(
       row,
       kind,
       item,
-      "save",
-      tr("common.save"),
-      tr("usage.saveName", { name: item.name }),
-      "mod-cta",
+      'save',
+      tr('common.save'),
+      tr('usage.saveName', { name: item.name }),
+      'mod-cta',
     );
     this.button(
       row,
       kind,
       item,
-      "cancel-rename",
-      tr("common.cancel"),
-      tr("usage.cancelRenaming", { name: item.name }),
+      'cancel-rename',
+      tr('common.cancel'),
+      tr('usage.cancelRenaming', { name: item.name }),
     );
   }
 
   private renderConfirm(row: HTMLElement, kind: Kind, item: Item): void {
-    row.addClass("is-confirming");
+    row.addClass('is-confirming');
     const count =
-      kind === "tag"
-        ? this.plugin.getTagUsage(item.id)
-        : this.plugin.getBandUsage(item.id);
+      kind === 'tag' ? this.plugin.getTagUsage(item.id) : this.plugin.getBandUsage(item.id);
     this.shownCount = count;
     const group = row.createDiv({
-      cls: "bsb-pg-usage-confirm",
+      cls: 'bsb-pg-usage-confirm',
       attr: {
-        role: "group",
-        "aria-label": tr("usage.delete", { name: item.name }),
+        role: 'group',
+        'aria-label': tr('usage.delete', { name: item.name }),
       },
     });
     const questionId = `${this.uid}-q-${kind}`;
-    group.createEl("p", {
+    group.createEl('p', {
       text: this.question(kind, item, count),
       attr: { id: questionId },
     });
@@ -601,25 +569,23 @@ export default class UsagePanel extends Component {
       group,
       kind,
       item,
-      "confirm",
-      tr("common.confirmDeleteShort"),
-      tr("usage.confirmDelete", { name: item.name }),
-      "mod-warning",
+      'confirm',
+      tr('common.confirmDeleteShort'),
+      tr('usage.confirmDelete', { name: item.name }),
+      'mod-warning',
       questionId,
     );
     this.button(
       group,
       kind,
       item,
-      "cancel-delete",
-      tr("common.cancel"),
-      tr("usage.cancelDeleting", { name: item.name }),
+      'cancel-delete',
+      tr('common.cancel'),
+      tr('usage.cancelDeleting', { name: item.name }),
     );
   }
   private focusKey(key: string): boolean {
-    const target = this.host.querySelector<HTMLElement>(
-      `[data-key="${CSS.escape(key)}"]`,
-    );
+    const target = this.host.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
     if (!target) return false;
     target.focus();
     if (target.matches('input[type="text"]')) {
@@ -642,7 +608,7 @@ export default class UsagePanel extends Component {
   }
 
   private validate(kind: Kind, raw: string, exceptId?: string): NameCheck {
-    return kind === "tag"
+    return kind === 'tag'
       ? validateTagName(this.plugin.getSoundTags(), raw, exceptId)
       : validateBandName(this.plugin.getUserBands(), raw, exceptId);
   }
@@ -652,21 +618,19 @@ export default class UsagePanel extends Component {
     if (!section) return;
     section.error.textContent = message;
     if (field) {
-      field.setAttribute("aria-invalid", "true");
-      field.setAttribute("aria-describedby", section.error.id);
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', section.error.id);
     }
   }
 
   private clearError(kind: Kind): void {
     const section = this.sections?.[kind];
     if (!section) return;
-    section.error.textContent = "";
-    this.host
-      .querySelectorAll(`[aria-describedby="${section.error.id}"]`)
-      .forEach((field) => {
-        field.removeAttribute("aria-invalid");
-        field.removeAttribute("aria-describedby");
-      });
+    section.error.textContent = '';
+    this.host.querySelectorAll(`[aria-describedby="${section.error.id}"]`).forEach((field) => {
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
+    });
   }
   private announce(message: string): void {
     if (this.status) this.status.textContent = message;
@@ -694,32 +658,22 @@ export default class UsagePanel extends Component {
       return;
     }
     this.change(() => {
-      if (kind === "tag") {
-        unfoldTo(
-          this.plugin.getSoundTags(),
-          this.unfolded,
-          section.parent?.value || undefined,
-        );
+      if (kind === 'tag') {
+        unfoldTo(this.plugin.getSoundTags(), this.unfolded, section.parent?.value || undefined);
         this.plugin.setSoundTags(
-          addTag(
-            this.plugin.getSoundTags(),
-            check.name,
-            section.parent?.value || undefined,
-          ),
+          addTag(this.plugin.getSoundTags(), check.name, section.parent?.value || undefined),
         );
       } else {
         const chosen = section.type?.value;
-        const type = isTagType(chosen) ? chosen : "effect";
-        this.plugin.setUserBands(
-          addBand(this.plugin.getUserBands(), check.name, type),
-        );
+        const type = isTagType(chosen) ? chosen : 'effect';
+        this.plugin.setUserBands(addBand(this.plugin.getUserBands(), check.name, type));
       }
     });
-    section.input.value = "";
+    section.input.value = '';
     this.clearError(kind);
     this.renderList(kind);
     this.announce(
-      tr(kind === "tag" ? "usage.tagAdded" : "usage.bandAdded", {
+      tr(kind === 'tag' ? 'usage.tagAdded' : 'usage.bandAdded', {
         name: check.name,
       }),
     );
@@ -731,34 +685,34 @@ export default class UsagePanel extends Component {
     if (!item) return;
     this.clearError(kind);
     switch (action) {
-      case "rename":
+      case 'rename':
         this.draft[kind] = undefined;
         this.editing[kind] = id;
         this.confirming[kind] = undefined;
         this.renderList(kind);
         this.focusKey(`${kind}:${id}:input`);
         break;
-      case "cancel-rename":
+      case 'cancel-rename':
         this.draft[kind] = undefined;
         this.editing[kind] = undefined;
         this.renderList(kind);
         this.focusKey(`${kind}:${id}:rename`);
         break;
-      case "save":
+      case 'save':
         this.commitRename(kind, item);
         break;
-      case "delete":
+      case 'delete':
         this.confirming[kind] = id;
         this.editing[kind] = undefined;
         this.renderList(kind);
         this.focusKey(`${kind}:${id}:confirm`);
         break;
-      case "cancel-delete":
+      case 'cancel-delete':
         this.confirming[kind] = undefined;
         this.renderList(kind);
         this.focusKey(`${kind}:${id}:delete`);
         break;
-      case "confirm":
+      case 'confirm':
         this.confirmDelete(kind, item);
         break;
     }
@@ -781,17 +735,13 @@ export default class UsagePanel extends Component {
         return;
       }
       this.change(() => {
-        if (kind === "tag") {
-          this.plugin.setSoundTags(
-            renameTag(this.plugin.getSoundTags(), item.id, check.name),
-          );
+        if (kind === 'tag') {
+          this.plugin.setSoundTags(renameTag(this.plugin.getSoundTags(), item.id, check.name));
         } else {
-          this.plugin.setUserBands(
-            renameBand(this.plugin.getUserBands(), item.id, check.name),
-          );
+          this.plugin.setUserBands(renameBand(this.plugin.getUserBands(), item.id, check.name));
         }
       });
-      this.announce(tr("usage.renamed", { old: item.name, name: check.name }));
+      this.announce(tr('usage.renamed', { old: item.name, name: check.name }));
     }
     this.draft[kind] = undefined;
     this.editing[kind] = undefined;
@@ -802,13 +752,11 @@ export default class UsagePanel extends Component {
   private confirmDelete(kind: Kind, item: Item): void {
     if (this.blocked(kind)) return;
     const count =
-      kind === "tag"
-        ? this.plugin.getTagUsage(item.id)
-        : this.plugin.getBandUsage(item.id);
+      kind === 'tag' ? this.plugin.getTagUsage(item.id) : this.plugin.getBandUsage(item.id);
     if (this.shownCount !== undefined && count !== this.shownCount) {
       this.renderList(kind);
       this.announce(
-        tr("usage.countChanged", {
+        tr('usage.countChanged', {
           question: this.question(kind, item, count),
         }),
       );
@@ -817,20 +765,16 @@ export default class UsagePanel extends Component {
     }
     const position = this.shownIds(kind).indexOf(item.id);
     this.change(() => {
-      if (kind === "tag") {
-        this.plugin.setSoundTags(
-          removeTag(this.plugin.getSoundTags(), item.id),
-        );
+      if (kind === 'tag') {
+        this.plugin.setSoundTags(removeTag(this.plugin.getSoundTags(), item.id));
       } else {
-        this.plugin.setUserBands(
-          removeBand(this.plugin.getUserBands(), item.id),
-        );
+        this.plugin.setUserBands(removeBand(this.plugin.getUserBands(), item.id));
       }
     });
     this.confirming[kind] = undefined;
     this.renderList(kind);
     this.announce(
-      tr(kind === "tag" ? "usage.tagDeleted" : "usage.bandDeleted", {
+      tr(kind === 'tag' ? 'usage.tagDeleted' : 'usage.bandDeleted', {
         name: item.name,
       }),
     );
@@ -853,31 +797,23 @@ export default class UsagePanel extends Component {
 
   /** The rows on screen: a folded branch hides some of the items. */
   private shownIds(kind: Kind): string[] {
-    const rows =
-      this.sections?.[kind].list.querySelectorAll<HTMLElement>("li[data-id]");
-    return Array.from(rows ?? [], (row) => row.getAttribute("data-id") ?? "");
+    const rows = this.sections?.[kind].list.querySelectorAll<HTMLElement>('li[data-id]');
+    return Array.from(rows ?? [], (row) => row.getAttribute('data-id') ?? '');
   }
 
   /** The delete question; a tag with children also says where they go. */
   private question(kind: Kind, item: Item, count: number): string {
     const base = deleteQuestion(kind, item.name, count);
-    if (kind !== "tag") return base;
-    const children = this.plugin
-      .getSoundTags()
-      .filter((tag) => tag.parentId === item.id).length;
-    return children === 0
-      ? base
-      : `${base} ${trn("usage.deleteTagChildren", children)}`;
+    if (kind !== 'tag') return base;
+    const children = this.plugin.getSoundTags().filter((tag) => tag.parentId === item.id).length;
+    return children === 0 ? base : `${base} ${trn('usage.deleteTagChildren', children)}`;
   }
 
-  private fillParents(
-    select: HTMLSelectElement,
-    choices: readonly { id: string }[],
-  ): void {
+  private fillParents(select: HTMLSelectElement, choices: readonly { id: string }[]): void {
     select.empty();
-    select.createEl("option", { value: "", text: tr("tags.noParent") });
+    select.createEl('option', { value: '', text: tr('tags.noParent') });
     for (const choice of choices)
-      select.createEl("option", {
+      select.createEl('option', {
         value: choice.id,
         text: tagPath(this.plugin.getSoundTags(), choice.id),
       });
@@ -887,38 +823,30 @@ export default class UsagePanel extends Component {
     const tags = this.plugin.getSoundTags();
     const name = tags.find((tag) => tag.id === id)?.name;
     if (name === undefined) return;
-    if (this.blocked("tag")) {
-      this.renderList("tag");
+    if (this.blocked('tag')) {
+      this.renderList('tag');
       this.focusKey(`tag:${id}:parent`);
       return;
     }
-    this.clearError("tag");
+    this.clearError('tag');
     unfoldTo(tags, this.unfolded, value || undefined);
-    this.change(() =>
-      this.plugin.setSoundTags(moveTag(tags, id, value || undefined)),
-    );
-    this.renderList("tag");
+    this.change(() => this.plugin.setSoundTags(moveTag(tags, id, value || undefined)));
+    this.renderList('tag');
     this.focusKey(`tag:${id}:parent`);
-    this.announce(tr("usage.tagMoved", { name }));
+    this.announce(tr('usage.tagMoved', { name }));
   }
 
   private changeType(id: string, value: string): void {
     const band = this.plugin.getUserBands().find((b) => b.id === id);
     if (!band || !isTagType(value)) return;
-    if (this.blocked("band")) {
-      this.renderList("band");
+    if (this.blocked('band')) {
+      this.renderList('band');
       this.focusKey(`band:${id}:type`);
       return;
     }
-    this.clearError("band");
-    this.change(() =>
-      this.plugin.setUserBands(
-        setBandType(this.plugin.getUserBands(), id, value),
-      ),
-    );
-    this.announce(
-      tr("usage.typeChanged", { name: band.name, type: TYPE_LABELS[value] }),
-    );
+    this.clearError('band');
+    this.change(() => this.plugin.setUserBands(setBandType(this.plugin.getUserBands(), id, value)));
+    this.announce(tr('usage.typeChanged', { name: band.name, type: TYPE_LABELS[value] }));
   }
 
   private writeVolume(id: string, slider: VolumeSlider, volume: number): void {
@@ -928,13 +856,13 @@ export default class UsagePanel extends Component {
       if (isDefault && this.defaultsError) {
         this.defaultsError.textContent = reason;
       } else {
-        this.showError("band", reason);
+        this.showError('band', reason);
       }
       slider.setValue(this.volumeOf(id));
       return;
     }
-    if (this.defaultsError) this.defaultsError.textContent = "";
-    this.clearError("band");
+    if (this.defaultsError) this.defaultsError.textContent = '';
+    this.clearError('band');
     this.change(() => this.plugin.setBandVolumeFromSlider(id, volume));
   }
 }

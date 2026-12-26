@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RescanScheduler, TimerApi } from "../util/rescanScheduler";
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RescanScheduler, TimerApi } from '../util/rescanScheduler';
 
 function makeTimers(): TimerApi {
   return {
@@ -9,7 +9,7 @@ function makeTimers(): TimerApi {
   };
 }
 
-describe("RescanScheduler", () => {
+describe('RescanScheduler', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -17,7 +17,7 @@ describe("RescanScheduler", () => {
     vi.useRealTimers();
   });
 
-  it("debounces a burst into a single run", async () => {
+  it('debounces a burst into a single run', async () => {
     const run = vi.fn(async () => undefined);
     const s = new RescanScheduler(run, makeTimers(), { delayMs: 300, maxWaitMs: 1500 });
     s.request();
@@ -29,7 +29,7 @@ describe("RescanScheduler", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it("caps the wait during a continuous burst", async () => {
+  it('caps the wait during a continuous burst', async () => {
     const run = vi.fn(async () => undefined);
     const s = new RescanScheduler(run, makeTimers(), { delayMs: 300, maxWaitMs: 1000 });
     for (let i = 0; i < 20; i++) {
@@ -40,7 +40,7 @@ describe("RescanScheduler", () => {
     expect(run.mock.calls.length).toBeLessThanOrEqual(3);
   });
 
-  it("runs once more after a request made while a run is in flight", async () => {
+  it('runs once more after a request made while a run is in flight', async () => {
     let release: () => void = () => undefined;
     const run = vi
       .fn<() => Promise<void>>()
@@ -64,7 +64,7 @@ describe("RescanScheduler", () => {
     expect(run).toHaveBeenCalledTimes(2);
   });
 
-  it("dispose cancels the pending run and prevents restarts", async () => {
+  it('dispose cancels the pending run and prevents restarts', async () => {
     const run = vi.fn(async () => undefined);
     const s = new RescanScheduler(run, makeTimers(), { delayMs: 100 });
     s.request();
@@ -76,7 +76,7 @@ describe("RescanScheduler", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("dispose during a run drops the dirty follow-up", async () => {
+  it('dispose during a run drops the dirty follow-up', async () => {
     let release: () => void = () => undefined;
     const run = vi.fn(() => new Promise<void>((r) => (release = r)));
     const s = new RescanScheduler(run, makeTimers(), { delayMs: 50 });
@@ -89,11 +89,11 @@ describe("RescanScheduler", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it("reports errors and keeps working", async () => {
+  it('reports errors and keeps working', async () => {
     const onError = vi.fn();
     const run = vi
       .fn<() => Promise<void>>()
-      .mockRejectedValueOnce(new Error("boom"))
+      .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValue(undefined);
     const s = new RescanScheduler(run, makeTimers(), { delayMs: 10, onError });
     s.request();

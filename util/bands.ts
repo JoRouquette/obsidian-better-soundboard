@@ -6,14 +6,8 @@
  * Pure functions: no DOM, no engine.
  */
 
-import {
-  TAG_TYPES,
-  UNTAGGED_TYPE,
-  cleanName,
-  isTagType,
-  type TagType,
-} from "./soundTags";
-import { reservedBandType } from "../i18n";
+import { TAG_TYPES, UNTAGGED_TYPE, cleanName, isTagType, type TagType } from './soundTags';
+import { reservedBandType } from '../i18n';
 
 /** Volume of each default band, 0 to 1. */
 export type BandVolumes = Record<TagType, number>;
@@ -47,13 +41,13 @@ export const DEFAULT_BAND_VOLUMES: BandVolumes = {
 
 /** Names of the default bands in the interface. */
 export const DEFAULT_BAND_NAMES: Record<TagType, string> = {
-  music: "Music",
-  ambience: "Ambience",
-  effect: "Effect",
+  music: 'Music',
+  ambience: 'Ambience',
+  effect: 'Effect',
 };
 
 function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 export function clamp01(value: number, fallback = 1): number {
@@ -66,25 +60,16 @@ export function sanitizeBandVolumes(raw: unknown): BandVolumes {
   const out: BandVolumes = { ...DEFAULT_BAND_VOLUMES };
   for (const type of TAG_TYPES) {
     const value = source[type];
-    if (typeof value === "number") out[type] = clamp01(value);
+    if (typeof value === 'number') out[type] = clamp01(value);
   }
   return out;
 }
 
-function nameTaken(
-  bands: readonly UserBand[],
-  name: string,
-  exceptId?: string,
-): boolean {
+function nameTaken(bands: readonly UserBand[], name: string, exceptId?: string): boolean {
   const lower = name.toLowerCase();
-  const isDefault = TAG_TYPES.some(
-    (type) => DEFAULT_BAND_NAMES[type].toLowerCase() === lower,
-  );
+  const isDefault = TAG_TYPES.some((type) => DEFAULT_BAND_NAMES[type].toLowerCase() === lower);
   return (
-    isDefault ||
-    bands.some(
-      (band) => band.id !== exceptId && band.name.toLowerCase() === lower,
-    )
+    isDefault || bands.some((band) => band.id !== exceptId && band.name.toLowerCase() === lower)
   );
 }
 
@@ -95,7 +80,7 @@ export function sanitizeUserBands(raw: unknown): UserBand[] {
   const ids = new Set<string>();
   for (const item of raw) {
     if (!isRecord(item)) continue;
-    const id = typeof item.id === "string" ? item.id.trim() : "";
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
     const name = cleanName(item.name);
     if (
       !id ||
@@ -111,7 +96,7 @@ export function sanitizeUserBands(raw: unknown): UserBand[] {
       id,
       name,
       type: isTagType(item.type) ? item.type : UNTAGGED_TYPE,
-      volume: typeof item.volume === "number" ? clamp01(item.volume) : 1,
+      volume: typeof item.volume === 'number' ? clamp01(item.volume) : 1,
     });
   }
   return out;
@@ -140,26 +125,16 @@ export function addBand(
   return [...bands, { id: newBandId(bands), name: clean, type, volume: 1 }];
 }
 
-export function renameBand(
-  bands: readonly UserBand[],
-  id: string,
-  name: string,
-): UserBand[] {
+export function renameBand(bands: readonly UserBand[], id: string, name: string): UserBand[] {
   const clean = cleanName(name);
   const own = bands.find((band) => band.id === id);
   const keeps = own?.name.toLowerCase() === clean.toLowerCase();
   if (!clean || (!keeps && (reservedBandType(clean) || nameTaken(bands, clean, id))))
     return [...bands];
-  return bands.map((band) =>
-    band.id === id ? { ...band, name: clean } : band,
-  );
+  return bands.map((band) => (band.id === id ? { ...band, name: clean } : band));
 }
 
-export function setBandType(
-  bands: readonly UserBand[],
-  id: string,
-  type: TagType,
-): UserBand[] {
+export function setBandType(bands: readonly UserBand[], id: string, type: TagType): UserBand[] {
   return bands.map((band) => (band.id === id ? { ...band, type } : band));
 }
 
@@ -175,13 +150,10 @@ export function setBandVolume(
   volume: number,
 ): { volumes: BandVolumes; bands: UserBand[] } {
   const clean = clamp01(volume);
-  if (isTagType(id))
-    return { volumes: { ...volumes, [id]: clean }, bands: [...bands] };
+  if (isTagType(id)) return { volumes: { ...volumes, [id]: clean }, bands: [...bands] };
   return {
     volumes: { ...volumes },
-    bands: bands.map((band) =>
-      band.id === id ? { ...band, volume: clean } : band,
-    ),
+    bands: bands.map((band) => (band.id === id ? { ...band, volume: clean } : band)),
   };
 }
 
@@ -191,9 +163,7 @@ export function activeBand(
   volumes: BandVolumes,
   bands: readonly UserBand[],
 ): ActiveBand {
-  const over = sound?.overwrite
-    ? bands.find((band) => band.id === sound.overwrite)
-    : undefined;
+  const over = sound?.overwrite ? bands.find((band) => band.id === sound.overwrite) : undefined;
   if (over) return { id: over.id, type: over.type, volume: over.volume };
   const type = isTagType(sound?.band) ? sound.band : UNTAGGED_TYPE;
   return { id: type, type, volume: volumes[type] };

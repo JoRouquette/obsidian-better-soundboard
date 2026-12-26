@@ -1,12 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PendingFade, type FadeTimers } from "../util/pendingFade";
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PendingFade, type FadeTimers } from '../util/pendingFade';
 
 const timers: FadeTimers = {
   set: (handler, ms) => setTimeout(handler, ms) as unknown as number,
   clear: (id) => clearTimeout(id as unknown as ReturnType<typeof setTimeout>),
 };
 
-describe("PendingFade", () => {
+describe('PendingFade', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -14,7 +14,7 @@ describe("PendingFade", () => {
     vi.useRealTimers();
   });
 
-  it("runs the end action once, then settles", async () => {
+  it('runs the end action once, then settles', async () => {
     const fade = new PendingFade(timers);
     const onEnd = vi.fn();
     const done = fade.begin();
@@ -29,7 +29,7 @@ describe("PendingFade", () => {
     expect(fade.active).toBe(false);
   });
 
-  it("cancel settles the promise and the stale timer never acts", async () => {
+  it('cancel settles the promise and the stale timer never acts', async () => {
     const fade = new PendingFade(timers);
     const onEnd = vi.fn();
     const done = fade.begin();
@@ -42,7 +42,7 @@ describe("PendingFade", () => {
     expect(fade.active).toBe(false);
   });
 
-  it("begin cancels the fade that was pending", async () => {
+  it('begin cancels the fade that was pending', async () => {
     const fade = new PendingFade(timers);
     const first = vi.fn();
     const second = vi.fn();
@@ -59,7 +59,7 @@ describe("PendingFade", () => {
     expect(second).toHaveBeenCalledTimes(1);
   });
 
-  it("end settles a fade whose timer is run by someone else", async () => {
+  it('end settles a fade whose timer is run by someone else', async () => {
     const fade = new PendingFade(timers);
     const done = fade.begin();
     fade.end();
@@ -67,18 +67,18 @@ describe("PendingFade", () => {
     expect(fade.active).toBe(false);
   });
 
-  it("settles even when the end action throws", async () => {
+  it('settles even when the end action throws', async () => {
     const fade = new PendingFade(timers);
     const done = fade.begin();
     fade.after(10, () => {
-      throw new Error("boom");
+      throw new Error('boom');
     });
-    await expect(vi.advanceTimersByTimeAsync(10)).rejects.toThrow("boom");
+    await expect(vi.advanceTimersByTimeAsync(10)).rejects.toThrow('boom');
     await done;
     expect(fade.active).toBe(false);
   });
 
-  it("cancel without a pending fade does nothing", () => {
+  it('cancel without a pending fade does nothing', () => {
     const fade = new PendingFade(timers);
     expect(() => fade.cancel()).not.toThrow();
   });

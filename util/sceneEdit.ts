@@ -1,5 +1,5 @@
-import type { Scene } from "./collections";
-import { tr, allTexts } from "../i18n";
+import type { Scene } from './collections';
+import { tr, allTexts } from '../i18n';
 
 /** Most rows the sound picker shows at once, as the tag window of the sidebar does. */
 export const MAX_PICKER_ROWS = 100;
@@ -14,32 +14,29 @@ export function applyScenePaths(
   id: string,
   paths: readonly string[],
 ): readonly Scene[] | null {
-  const unique = [...new Set(paths.filter((path) => path !== ""))];
+  const unique = [...new Set(paths.filter((path) => path !== ''))];
   const scene = scenes.find((entry) => entry.id === id);
   if (!scene || unique.length === 0) return null;
   const same =
-    unique.length === scene.paths.length &&
-    unique.every((path, i) => path === scene.paths[i]);
+    unique.length === scene.paths.length && unique.every((path, i) => path === scene.paths[i]);
   if (same) return scenes;
-  return scenes.map((entry) =>
-    entry.id === id ? { ...entry, paths: unique } : entry,
-  );
+  return scenes.map((entry) => (entry.id === id ? { ...entry, paths: unique } : entry));
 }
 
 /** The first "Scene k" free in every language, for a scene the user did not name. */
 export function freeSceneName(scenes: readonly Scene[]): string {
   let k = 1;
   const taken = (n: number) => {
-    const names = allTexts("scenes.defaultName", { n });
+    const names = allTexts('scenes.defaultName', { n });
     return scenes.some((scene) => names.includes(scene.name));
   };
   while (taken(k)) k++;
-  return tr("scenes.defaultName", { n: k });
+  return tr('scenes.defaultName', { n: k });
 }
 
 /** Adds a sound at the end. A sound already in the scene is not added twice. */
 export function addPath(paths: readonly string[], path: string): string[] {
-  if (path === "" || paths.includes(path)) return [...paths];
+  if (path === '' || paths.includes(path)) return [...paths];
   return [...paths, path];
 }
 
@@ -55,13 +52,8 @@ export function removePath(paths: readonly string[], path: string): string[] {
 }
 
 /** Moves a sound from one place to another. A place outside the list leaves it as it is. */
-export function reorderPath(
-  paths: readonly string[],
-  from: number,
-  to: number,
-): string[] {
-  const inside = (i: number): boolean =>
-    Number.isInteger(i) && i >= 0 && i < paths.length;
+export function reorderPath(paths: readonly string[], from: number, to: number): string[] {
+  const inside = (i: number): boolean => Number.isInteger(i) && i >= 0 && i < paths.length;
   const next = [...paths];
   if (!inside(from) || !inside(to) || from === to) return next;
   const [moved] = next.splice(from, 1);
@@ -71,11 +63,7 @@ export function reorderPath(
 }
 
 /** Moves a sound by `delta` places. At either end of the list nothing moves. */
-export function movePath(
-  paths: readonly string[],
-  path: string,
-  delta: number,
-): string[] {
+export function movePath(paths: readonly string[], path: string, delta: number): string[] {
   const index = paths.indexOf(path);
   if (index < 0) return [...paths];
   return reorderPath(paths, index, index + delta);
@@ -85,15 +73,10 @@ export function movePath(
  * Puts another sound where `oldPath` was. When the scene already holds the new
  * sound, the old one only goes away: a sound is never twice in a scene.
  */
-export function replacePath(
-  paths: readonly string[],
-  oldPath: string,
-  newPath: string,
-): string[] {
+export function replacePath(paths: readonly string[], oldPath: string, newPath: string): string[] {
   const index = paths.indexOf(oldPath);
-  if (index < 0 || newPath === "" || newPath === oldPath) return [...paths];
-  if (paths.includes(newPath))
-    return paths.filter((entry) => entry !== oldPath);
+  if (index < 0 || newPath === '' || newPath === oldPath) return [...paths];
+  if (paths.includes(newPath)) return paths.filter((entry) => entry !== oldPath);
   const next = [...paths];
   next[index] = newPath;
   return next;
@@ -101,15 +84,15 @@ export function replacePath(
 
 /** The name of a sound as the page shows it: the file name without its extension. */
 export function soundName(path: string): string {
-  const file = path.slice(path.lastIndexOf("/") + 1);
-  const dot = file.lastIndexOf(".");
+  const file = path.slice(path.lastIndexOf('/') + 1);
+  const dot = file.lastIndexOf('.');
   return dot > 0 ? file.slice(0, dot) : file;
 }
 
 /** The folder of a sound, or an empty text for a sound at the root. */
 export function soundFolder(path: string): string {
-  const slash = path.lastIndexOf("/");
-  return slash < 0 ? "" : path.slice(0, slash);
+  const slash = path.lastIndexOf('/');
+  return slash < 0 ? '' : path.slice(0, slash);
 }
 
 export interface SceneRow {
@@ -139,9 +122,9 @@ export function sceneRows(
 }
 
 export type ScenePanelState =
-  | { kind: "none" }
+  | { kind: 'none' }
   | {
-      kind: "scene";
+      kind: 'scene';
       scene: Scene;
       /** The scene that was open is gone: the panel shows the first one and says so. */
       fellBack: boolean;
@@ -155,10 +138,10 @@ export function scenePanelState(
   libraryReady: boolean,
 ): ScenePanelState {
   const first = scenes[0];
-  if (!first) return { kind: "none" };
+  if (!first) return { kind: 'none' };
   const chosen = scenes.find((scene) => scene.id === selectedId);
   return {
-    kind: "scene",
+    kind: 'scene',
     scene: chosen ?? first,
     fellBack: selectedId !== undefined && chosen === undefined,
     libraryReady,
@@ -166,12 +149,8 @@ export function scenePanelState(
 }
 
 /** The sentence a screen reader hears after a move. `index` starts at 0. */
-export function moveAnnouncement(
-  name: string,
-  index: number,
-  total: number,
-): string {
-  return tr("scenes.moved", { name, position: index + 1, total });
+export function moveAnnouncement(name: string, index: number, total: number): string {
+  return tr('scenes.moved', { name, position: index + 1, total });
 }
 
 export interface PickerSound {
@@ -191,18 +170,17 @@ export function pickerSounds<T extends PickerSound>(
   const words = query
     .toLowerCase()
     .split(/\s+/)
-    .filter((word) => word !== "");
+    .filter((word) => word !== '');
   const matching = files
     .filter((file) => !exclude.includes(file.path))
     .filter((file) => {
-      const text =
-        `${soundName(file.path)} ${soundFolder(file.path)}`.toLowerCase();
+      const text = `${soundName(file.path)} ${soundFolder(file.path)}`.toLowerCase();
       return words.every((word) => text.includes(word));
     })
     .sort(
       (a, b) =>
-        soundName(a.path).localeCompare(soundName(b.path), "en") ||
-        a.path.localeCompare(b.path, "en"),
+        soundName(a.path).localeCompare(soundName(b.path), 'en') ||
+        a.path.localeCompare(b.path, 'en'),
     );
   return { items: matching.slice(0, Math.max(0, max)), total: matching.length };
 }

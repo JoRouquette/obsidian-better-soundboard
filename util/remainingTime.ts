@@ -13,5 +13,5 @@ export function formatRemaining(seconds: number): string {
   const whole = Math.max(0, Math.ceil(seconds));
   const minutes = Math.floor(whole / 60);
   const rest = whole % 60;
-  return `${minutes}:${rest.toString().padStart(2, "0")}`;
+  return `${minutes}:${rest.toString().padStart(2, '0')}`;
 }

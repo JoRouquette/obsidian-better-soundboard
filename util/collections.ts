@@ -7,8 +7,8 @@
  * user removes a favourite or a scene.
  */
 
-import type { DockEntry } from "./dockState";
-import { tr } from "../i18n";
+import type { DockEntry } from './dockState';
+import { tr } from '../i18n';
 
 export const MAX_RECENTS = 10;
 export const MAX_SCENE_NAME = 60;
@@ -28,14 +28,14 @@ export interface Collections {
   dockPaths: string[];
 }
 
-const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export function emptyCollections(): Collections {
   return { favorites: [], recents: [], scenes: [], dockPaths: [] };
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
 /** Keeps the non-empty strings, once each, in their order. */
@@ -44,7 +44,7 @@ function cleanPathList(raw: unknown): string[] {
   const items: unknown[] = raw;
   const out: string[] = [];
   for (const item of items) {
-    if (typeof item === "string" && item !== "" && !out.includes(item)) out.push(item);
+    if (typeof item === 'string' && item !== '' && !out.includes(item)) out.push(item);
   }
   return out;
 }
@@ -52,7 +52,7 @@ function cleanPathList(raw: unknown): string[] {
 /** Trimmed, limited in length; an empty name gets the fallback. */
 export function cleanSceneName(name: string, fallback: string): string {
   const trimmed = name.trim().slice(0, MAX_SCENE_NAME).trim();
-  return trimmed === "" ? fallback : trimmed;
+  return trimmed === '' ? fallback : trimmed;
 }
 
 /** Reads the scenes of data.json: bad entries are dropped, ids stay unique. */
@@ -63,13 +63,16 @@ export function sanitizeScenes(raw: unknown): Scene[] {
   for (const item of items) {
     if (!isRecord(item)) continue;
     const { id, name } = item;
-    if (typeof id !== "string" || id === "" || FORBIDDEN_KEYS.has(id)) continue;
+    if (typeof id !== 'string' || id === '' || FORBIDDEN_KEYS.has(id)) continue;
     if (out.some((scene) => scene.id === id)) continue;
     const paths = cleanPathList(item.paths);
     if (paths.length === 0) continue;
     out.push({
       id,
-      name: cleanSceneName(typeof name === "string" ? name : "", tr("scenes.defaultName", { n: out.length + 1 })),
+      name: cleanSceneName(
+        typeof name === 'string' ? name : '',
+        tr('scenes.defaultName', { n: out.length + 1 }),
+      ),
       paths,
     });
   }
@@ -141,7 +144,7 @@ export function addScene(
   const cleaned = cleanPathList([...paths]);
   if (cleaned.length === 0) return [...scenes];
   const id = newSceneId(scenes, stamp);
-  const fallback = tr("scenes.defaultName", { n: scenes.length + 1 });
+  const fallback = tr('scenes.defaultName', { n: scenes.length + 1 });
   return [...scenes, { id, name: cleanSceneName(name, fallback), paths: cleaned }];
 }
 
@@ -198,7 +201,7 @@ export function restoreDockEntries(
     out.push({
       path,
       name: sound.name,
-      state: "stopped",
+      state: 'stopped',
       loop: sound.loop,
       volume: Math.min(1, Math.max(0, Number.isFinite(sound.volume) ? sound.volume : 1)),
       instances: 0,

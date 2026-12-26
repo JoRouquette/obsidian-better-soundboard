@@ -3,12 +3,11 @@
  * a deletion would touch. Pure functions: no DOM, no plugin, so each rule can be unit tested.
  */
 
-import type { UserBand } from "./bands";
-import { MAX_NAME_LENGTH, type SoundTag } from "./soundTags";
-import { bandName, reservedBandType, tr, trn } from "../i18n";
+import type { UserBand } from './bands';
+import { MAX_NAME_LENGTH, type SoundTag } from './soundTags';
+import { bandName, reservedBandType, tr, trn } from '../i18n';
 
-export type NameCheck =
-  { ok: true; name: string } | { ok: false; message: string };
+export type NameCheck = { ok: true; name: string } | { ok: false; message: string };
 
 /** The parts of a sound entry that tags and bands are counted from. */
 export interface UsagePref {
@@ -18,11 +17,11 @@ export interface UsagePref {
 
 function checkLength(raw: string): NameCheck | null {
   const name = raw.trim();
-  if (name === "") return { ok: false, message: tr("usage.typeName") };
+  if (name === '') return { ok: false, message: tr('usage.typeName') };
   if (name.length > MAX_NAME_LENGTH) {
     return {
       ok: false,
-      message: tr("usage.nameTooLong", { max: MAX_NAME_LENGTH }),
+      message: tr('usage.nameTooLong', { max: MAX_NAME_LENGTH }),
     };
   }
   return null;
@@ -38,13 +37,11 @@ export function validateTagName(
   if (refused) return refused;
   const name = raw.trim();
   const lower = name.toLowerCase();
-  const clash = tags.find(
-    (tag) => tag.id !== exceptId && tag.name.toLowerCase() === lower,
-  );
+  const clash = tags.find((tag) => tag.id !== exceptId && tag.name.toLowerCase() === lower);
   if (clash) {
     return {
       ok: false,
-      message: tr("usage.tagExists", { name: clash.name }),
+      message: tr('usage.tagExists', { name: clash.name }),
     };
   }
   return { ok: true, name };
@@ -67,26 +64,21 @@ export function validateBandName(
   if (reserved !== undefined) {
     return {
       ok: false,
-      message: tr("usage.defaultBandName", { name: bandName(reserved) }),
+      message: tr('usage.defaultBandName', { name: bandName(reserved) }),
     };
   }
-  const clash = bands.find(
-    (band) => band.id !== exceptId && band.name.toLowerCase() === lower,
-  );
+  const clash = bands.find((band) => band.id !== exceptId && band.name.toLowerCase() === lower);
   if (clash) {
     return {
       ok: false,
-      message: tr("usage.bandExists", { name: clash.name }),
+      message: tr('usage.bandExists', { name: clash.name }),
     };
   }
   return { ok: true, name };
 }
 
 /** How many sounds carry the tag. */
-export function tagUsageCount(
-  prefs: Readonly<Record<string, UsagePref>>,
-  tagId: string,
-): number {
+export function tagUsageCount(prefs: Readonly<Record<string, UsagePref>>, tagId: string): number {
   let count = 0;
   for (const pref of Object.values(prefs)) {
     if (pref.tags?.includes(tagId)) count++;
@@ -95,10 +87,7 @@ export function tagUsageCount(
 }
 
 /** How many sounds play with this band instead of their default band. */
-export function bandUsageCount(
-  prefs: Readonly<Record<string, UsagePref>>,
-  bandId: string,
-): number {
+export function bandUsageCount(prefs: Readonly<Record<string, UsagePref>>, bandId: string): number {
   let count = 0;
   for (const pref of Object.values(prefs)) {
     if (pref.overwrite === bandId) count++;
@@ -107,17 +96,13 @@ export function bandUsageCount(
 }
 
 /** The question before a deletion: what goes, and what stays. */
-export function deleteQuestion(
-  kind: "tag" | "band",
-  name: string,
-  count: number,
-): string {
-  if (kind === "tag") {
+export function deleteQuestion(kind: 'tag' | 'band', name: string, count: number): string {
+  if (kind === 'tag') {
     return count === 0
-      ? tr("usage.deleteTagUnused", { name })
-      : trn("usage.deleteTagUsed", count, { name });
+      ? tr('usage.deleteTagUnused', { name })
+      : trn('usage.deleteTagUsed', count, { name });
   }
   return count === 0
-    ? tr("usage.deleteBandUnused", { name })
-    : trn("usage.deleteBandUsed", count, { name });
+    ? tr('usage.deleteBandUnused', { name })
+    : trn('usage.deleteBandUsed', count, { name });
 }

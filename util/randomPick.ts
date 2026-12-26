@@ -37,7 +37,10 @@ export function nextRandom(
   }
 
   const r = random();
-  const index = Math.min(pool.length - 1, Math.max(0, Math.floor(Number.isFinite(r) ? r * pool.length : 0)));
-  const path = pool[index] ?? available[0] ?? "";
+  const index = Math.min(
+    pool.length - 1,
+    Math.max(0, Math.floor(Number.isFinite(r) ? r * pool.length : 0)),
+  );
+  const path = pool[index] ?? available[0] ?? '';
   return { path, played: [...memory, path] };
 }

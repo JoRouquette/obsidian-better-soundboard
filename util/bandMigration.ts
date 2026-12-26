@@ -7,8 +7,8 @@
  * that each sound behaves and sounds as it did. The tags stay as sort tags, in the same order.
  */
 
-import { clamp01 } from "./bands";
-import { UNTAGGED_TYPE, isTagType, type TagType } from "./soundTags";
+import { clamp01 } from './bands';
+import { UNTAGGED_TYPE, isTagType, type TagType } from './soundTags';
 
 /** A tag as schema 2 saved it: only what the migration reads. */
 export interface LegacyTag {
@@ -22,14 +22,14 @@ export function readLegacyTags(raw: unknown): LegacyTag[] {
   if (!Array.isArray(raw)) return [];
   const out: LegacyTag[] = [];
   for (const item of raw) {
-    if (typeof item !== "object" || item === null) continue;
+    if (typeof item !== 'object' || item === null) continue;
     const entry = item as Record<string, unknown>;
-    const id = typeof entry.id === "string" ? entry.id.trim() : "";
+    const id = typeof entry.id === 'string' ? entry.id.trim() : '';
     if (!id || out.some((tag) => tag.id === id)) continue;
     out.push({
       id,
       type: isTagType(entry.type) ? entry.type : UNTAGGED_TYPE,
-      volume: typeof entry.volume === "number" ? clamp01(entry.volume) : 1,
+      volume: typeof entry.volume === 'number' ? clamp01(entry.volume) : 1,
     });
   }
   return out;
@@ -52,8 +52,7 @@ export function migratePrefsToBands<P extends MigratablePref>(
 ): Record<string, P> {
   const out: Record<string, P> = {};
   for (const [key, pref] of Object.entries(prefs)) {
-    const main =
-      pref.band === undefined ? firstKnown(pref.tags, legacyTags) : undefined;
+    const main = pref.band === undefined ? firstKnown(pref.tags, legacyTags) : undefined;
     if (!main) {
       out[key] = pref;
       continue;

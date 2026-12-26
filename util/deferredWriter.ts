@@ -8,7 +8,7 @@
  * - flushIfPending(): safety flush (hidden window, unload) that writes only when
  *   a deferred change is waiting, so an idle plugin never rewrites data.json.
  */
-import type { TimerApi } from "./rescanScheduler";
+import type { TimerApi } from './rescanScheduler';
 
 export interface DeferredWriterOptions {
   delayMs?: number;

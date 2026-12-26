@@ -13,9 +13,9 @@ import {
   type SortOrder,
   type TreeFile,
   type TreeSource,
-} from "./libraryTree";
+} from './libraryTree';
 
-export const LIBRARY_MODES = ["all", "favorites", "recent"] as const;
+export const LIBRARY_MODES = ['all', 'favorites', 'recent'] as const;
 export type LibraryMode = (typeof LIBRARY_MODES)[number];
 
 /** At most this many rows are drawn at once: a big library is not drawn in one block. */
@@ -23,7 +23,7 @@ export const MAX_ROWS = 300;
 
 /** A mode read from saved state: anything unknown is "all". */
 export function parseLibraryMode(raw: unknown): LibraryMode {
-  return LIBRARY_MODES.find((mode) => mode === raw) ?? "all";
+  return LIBRARY_MODES.find((mode) => mode === raw) ?? 'all';
 }
 
 export interface LibraryViewInput {
@@ -43,7 +43,7 @@ export interface LibraryViewInput {
 }
 
 export interface LibraryRow {
-  kind: "folder" | "file";
+  kind: 'folder' | 'file';
   path: string;
   name: string;
   /** 0 for a top folder or a sound of a flat list. */
@@ -81,15 +81,9 @@ function keepTagged(
 ): FolderNode[] {
   if (tagIds.length === 0) return [...nodes];
   const walk = (node: FolderNode): FolderNode | null => {
-    const children = node.children
-      .map(walk)
-      .filter((child): child is FolderNode => child !== null);
-    const files = node.files.filter((file) =>
-      hasEveryTag(file.path, tagIds, tagIdsOf),
-    );
-    return files.length > 0 || children.length > 0
-      ? { ...node, files, children }
-      : null;
+    const children = node.children.map(walk).filter((child): child is FolderNode => child !== null);
+    const files = node.files.filter((file) => hasEveryTag(file.path, tagIds, tagIdsOf));
+    return files.length > 0 || children.length > 0 ? { ...node, files, children } : null;
   };
   return nodes.map(walk).filter((node): node is FolderNode => node !== null);
 }
@@ -104,7 +98,7 @@ function flatten(
   for (const node of nodes) {
     const open = isOpen(node.path);
     out.push({
-      kind: "folder",
+      kind: 'folder',
       path: node.path,
       name: node.name,
       depth,
@@ -115,7 +109,7 @@ function flatten(
     flatten(node.children, depth + 1, node.path, isOpen, out);
     for (const file of node.files) {
       out.push({
-        kind: "file",
+        kind: 'file',
         path: file.path,
         name: file.name,
         depth: depth + 1,
@@ -128,7 +122,7 @@ function flatten(
 
 function flatRows(files: readonly TreeFile[]): LibraryRow[] {
   return files.map((file) => ({
-    kind: "file",
+    kind: 'file',
     path: file.path,
     name: file.name,
     depth: 0,
@@ -156,15 +150,11 @@ export function libraryView(input: LibraryViewInput): LibraryView {
   const needle = input.query.trim().toLowerCase();
   const tree = buildTree(source, order);
 
-  if (mode === "all") {
+  if (mode === 'all') {
     const tagged = keepTagged(tree, tagIds, tagIdsOf);
-    const filtered = filterTree(tagged, input.query, (file) =>
-      tagTextOf(file.path),
-    );
-    const everythingOpen = needle !== "" || tagIds.length > 0;
-    const opened = everythingOpen
-      ? new Set(folderPaths(filtered))
-      : input.openFolders;
+    const filtered = filterTree(tagged, input.query, (file) => tagTextOf(file.path));
+    const everythingOpen = needle !== '' || tagIds.length > 0;
+    const opened = everythingOpen ? new Set(folderPaths(filtered)) : input.openFolders;
     const rows: LibraryRow[] = [];
     flatten(filtered, 0, null, (path) => opened.has(path), rows);
     return limited(rows, treeFiles(filtered).length);
@@ -172,14 +162,14 @@ export function libraryView(input: LibraryViewInput): LibraryView {
 
   const known = new Map<string, TreeFile>();
   for (const file of treeFiles(tree)) known.set(file.path, file);
-  const stored = mode === "favorites" ? input.favorites : input.recents;
+  const stored = mode === 'favorites' ? input.favorites : input.recents;
   const files: TreeFile[] = [];
   for (const path of stored) {
     const file = known.get(path);
     if (!file || files.some((entry) => entry.path === path)) continue;
     if (!hasEveryTag(path, tagIds, tagIdsOf)) continue;
     if (
-      needle !== "" &&
+      needle !== '' &&
       !file.name.toLowerCase().includes(needle) &&
       !tagTextOf(path).toLowerCase().includes(needle)
     ) {
@@ -187,6 +177,6 @@ export function libraryView(input: LibraryViewInput): LibraryView {
     }
     files.push(file);
   }
-  const shown = mode === "favorites" ? sortFiles(files, order) : files;
+  const shown = mode === 'favorites' ? sortFiles(files, order) : files;
   return limited(flatRows(shown), shown.length);
 }

@@ -1,6 +1,6 @@
-import { Modal, Setting, type App } from "obsidian";
-import { MAX_SCENE_NAME } from "../../util/collections";
-import { tr } from "../../i18n";
+import { Modal, Setting, type App } from 'obsidian';
+import { MAX_SCENE_NAME } from '../../util/collections';
+import { tr } from '../../i18n';
 
 export interface SceneNameOptions {
   title: string;
@@ -27,13 +27,13 @@ export class SceneNameModal extends Modal {
     this.setTitle(this.options.title);
     const { contentEl } = this;
 
-    new Setting(contentEl).setName(tr("common.name")).addText((text) => {
+    new Setting(contentEl).setName(tr('common.name')).addText((text) => {
       text.setValue(this.name).onChange((value) => {
         this.name = value;
       });
       text.inputEl.maxLength = MAX_SCENE_NAME;
-      text.inputEl.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") this.submit();
+      text.inputEl.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') this.submit();
       });
       window.setTimeout(() => text.inputEl.focus(), 0);
     });
@@ -49,11 +49,11 @@ export class SceneNameModal extends Modal {
     if (onDelete) {
       let armed = false;
       actions.addButton((button) =>
-        button.setButtonText(tr("scenes.delete")).onClick(() => {
+        button.setButtonText(tr('scenes.delete')).onClick(() => {
           if (!armed) {
             armed = true;
-            button.setButtonText(tr("common.clickAgainDelete"));
-            button.buttonEl.addClass("mod-warning");
+            button.setButtonText(tr('common.clickAgainDelete'));
+            button.buttonEl.addClass('mod-warning');
             return;
           }
           onDelete();

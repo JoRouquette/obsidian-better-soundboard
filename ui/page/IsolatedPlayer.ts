@@ -1,14 +1,14 @@
-import { Component } from "obsidian";
-import type BetterSoundboardPlugin from "../../main";
-import { getLibraryFileResourcePath } from "../../util/externalFiles";
+import { Component } from 'obsidian';
+import type BetterSoundboardPlugin from '../../main';
+import { getLibraryFileResourcePath } from '../../util/externalFiles';
 import {
   IDLE,
   isActive,
   playbackReducer,
   type PlaybackEvent,
   type PlaybackState,
-} from "../../util/isolatedPlayback";
-import { tr } from "../../i18n";
+} from '../../util/isolatedPlayback';
+import { tr } from '../../i18n';
 
 /** Listening volume at the start of a session; it is never saved. */
 export const DEFAULT_LISTEN_VOLUME = 0.5;
@@ -32,7 +32,7 @@ export default class IsolatedPlayer extends Component {
   }
 
   onunload(): void {
-    this.dispatch({ type: "close" });
+    this.dispatch({ type: 'close' });
     this.release();
     this.listeners.clear();
   }
@@ -59,44 +59,44 @@ export default class IsolatedPlayer extends Component {
   start(path: string): void {
     const file = this.plugin.findLibraryFileByPath(path);
     this.release();
-    this.dispatch({ type: "start", path });
+    this.dispatch({ type: 'start', path });
     if (!file) {
-      this.dispatch({ type: "error", path, message: tr("player.error") });
+      this.dispatch({ type: 'error', path, message: tr('player.error') });
       return;
     }
-    const audio = this.host.doc.createEl("audio");
+    const audio = this.host.doc.createEl('audio');
     audio.volume = this.volume;
     // An element that was replaced can still fire late: only the current one counts.
     const current = (): boolean => this.audio === audio;
-    audio.addEventListener("playing", () => {
-      if (current()) this.dispatch({ type: "playing", path });
+    audio.addEventListener('playing', () => {
+      if (current()) this.dispatch({ type: 'playing', path });
     });
-    audio.addEventListener("ended", () => {
-      if (current()) this.dispatch({ type: "ended", path });
+    audio.addEventListener('ended', () => {
+      if (current()) this.dispatch({ type: 'ended', path });
     });
-    audio.addEventListener("error", () => {
+    audio.addEventListener('error', () => {
       if (current()) {
-        this.dispatch({ type: "error", path, message: tr("player.error") });
+        this.dispatch({ type: 'error', path, message: tr('player.error') });
       }
     });
     this.audio = audio;
     audio.src = getLibraryFileResourcePath(this.plugin.app, file);
     audio.play().catch((error: unknown) => {
       // A pause() of our own rejects a pending play() with an AbortError.
-      if (!current() || (error as Error | undefined)?.name === "AbortError") {
+      if (!current() || (error as Error | undefined)?.name === 'AbortError') {
         return;
       }
-      this.dispatch({ type: "error", path, message: tr("player.error") });
+      this.dispatch({ type: 'error', path, message: tr('player.error') });
     });
   }
 
   stop(): void {
-    this.dispatch({ type: "stop" });
+    this.dispatch({ type: 'stop' });
   }
 
   /** The user left the Library tab. */
   leave(): void {
-    this.dispatch({ type: "leave" });
+    this.dispatch({ type: 'leave' });
   }
 
   private dispatch(event: PlaybackEvent): void {
@@ -112,7 +112,7 @@ export default class IsolatedPlayer extends Component {
     this.audio = undefined;
     if (!audio) return;
     audio.pause();
-    audio.removeAttribute("src");
+    audio.removeAttribute('src');
     audio.load();
   }
 }

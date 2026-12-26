@@ -1,12 +1,12 @@
-import { Notice, TFile } from "../stubs/obsidian";
-import type { PlaybackEvent } from "../../audio/AudioEngine";
-import { DockController, type DockHost } from "../../ui/sidebar/DockController";
-import type { EnginePort, PluginPort } from "../../ui/sidebar/ports";
-import type { LibraryFile } from "../../util/externalFiles";
-import type { DockEntry } from "../../util/dockState";
-import type { Scene } from "../../util/collections";
+import { Notice, TFile } from '../stubs/obsidian';
+import type { PlaybackEvent } from '../../audio/AudioEngine';
+import { DockController, type DockHost } from '../../ui/sidebar/DockController';
+import type { EnginePort, PluginPort } from '../../ui/sidebar/ports';
+import type { LibraryFile } from '../../util/externalFiles';
+import type { DockEntry } from '../../util/dockState';
+import type { Scene } from '../../util/collections';
 
-export type Category = "ambience" | "music" | "effect";
+export type Category = 'ambience' | 'music' | 'effect';
 
 export interface PlayOptions {
   volume: number;
@@ -17,7 +17,7 @@ export interface PlayOptions {
 /** Records every call the view makes to the audio engine and answers with what a real one would. */
 export class FakeEngine implements EnginePort {
   readonly calls: Array<[string, ...unknown[]]> = [];
-  readonly states = new Map<string, "playing" | "paused">();
+  readonly states = new Map<string, 'playing' | 'paused'>();
   readonly instances = new Map<string, number>();
   failPlay = false;
   /** Stop all pressed while the sound loads: play returns without a playback. */
@@ -29,32 +29,32 @@ export class FakeEngine implements EnginePort {
   }
 
   play(file: TFile, options: PlayOptions): Promise<void> {
-    this.calls.push(["play", file.path, options]);
-    if (this.failPlay) return Promise.reject(new Error("engine failure"));
+    this.calls.push(['play', file.path, options]);
+    if (this.failPlay) return Promise.reject(new Error('engine failure'));
     if (!this.dropOnPlay) {
-      this.states.set(file.path, "playing");
+      this.states.set(file.path, 'playing');
       this.instances.set(file.path, (this.instances.get(file.path) ?? 0) + 1);
     }
     return Promise.resolve();
   }
   stopByFile(file: TFile, fadeOutMs: number): Promise<void> {
-    this.calls.push(["stopByFile", file.path, fadeOutMs]);
+    this.calls.push(['stopByFile', file.path, fadeOutMs]);
     return Promise.resolve();
   }
   stopAll(fadeOutMs: number): Promise<void> {
-    this.calls.push(["stopAll", fadeOutMs]);
+    this.calls.push(['stopAll', fadeOutMs]);
     return Promise.resolve();
   }
   pauseByFile(file: TFile, fadeOutMs: number): Promise<void> {
-    this.calls.push(["pauseByFile", file.path, fadeOutMs]);
+    this.calls.push(['pauseByFile', file.path, fadeOutMs]);
     return Promise.resolve();
   }
   resumeByFile(file: TFile, fadeInMs: number): Promise<void> {
-    this.calls.push(["resumeByFile", file.path, fadeInMs]);
+    this.calls.push(['resumeByFile', file.path, fadeInMs]);
     return Promise.resolve();
   }
   setLoopByFile(file: TFile, loop: boolean): void {
-    this.calls.push(["setLoopByFile", file.path, loop]);
+    this.calls.push(['setLoopByFile', file.path, loop]);
   }
   getPlayingFilePaths(): string[] {
     return this.playingPaths;
@@ -62,14 +62,14 @@ export class FakeEngine implements EnginePort {
   getPathInstanceCount(path: string): number {
     return this.instances.get(path) ?? 0;
   }
-  getPathPlaybackState(path: string): "playing" | "paused" | "none" {
-    return this.states.get(path) ?? "none";
+  getPathPlaybackState(path: string): 'playing' | 'paused' | 'none' {
+    return this.states.get(path) ?? 'none';
   }
   getPathProgress(): null {
     return null;
   }
-  getGlobalPlaybackState(): "none" {
-    return "none";
+  getGlobalPlaybackState(): 'none' {
+    return 'none';
   }
   on(): () => void {
     return () => undefined;
@@ -105,7 +105,7 @@ export class FakePlugin implements PluginPort {
   prepareResult = true;
 
   getCategoryForPath(path: string): Category {
-    return this.categories.get(path) ?? "effect";
+    return this.categories.get(path) ?? 'effect';
   }
   getEffectiveVolumeForPath(path: string): number {
     return this.effectiveVolumes.get(path) ?? this.volumes.get(path) ?? 1;
@@ -141,9 +141,13 @@ export class FakePlugin implements PluginPort {
   setDockPaths(paths: readonly string[]): void {
     this.collections.dockPaths = [...paths];
     this.savedDocks.push([...paths]);
-    this.events.push("save");
+    this.events.push('save');
   }
-  prepareBeforeStartingSingle(file: TFile, flag: boolean, skipExclusive: boolean): Promise<boolean> {
+  prepareBeforeStartingSingle(
+    file: TFile,
+    flag: boolean,
+    skipExclusive: boolean,
+  ): Promise<boolean> {
     this.prepared.push([file.path, flag, skipExclusive]);
     return Promise.resolve(this.prepareResult);
   }
@@ -202,15 +206,15 @@ interface ControllerInternals {
 
 const run = (promise: Promise<unknown>): void => {
   promise.catch((err: unknown) => {
-    console.error("Better Soundboard: sidebar action failed:", err);
+    console.error('Better Soundboard: sidebar action failed:', err);
   });
 };
 
 function internalsOf(controller: DockController, restored: boolean): DockInternals {
   const inner = controller as unknown as ControllerInternals;
   // A renamed private field must break the harness, not silently pass the tests.
-  if (!("restored" in inner) || !("starting" in inner) || !("randomMemory" in inner)) {
-    throw new Error("DockController no longer has the fields the harness drives");
+  if (!('restored' in inner) || !('starting' in inner) || !('randomMemory' in inner)) {
+    throw new Error('DockController no longer has the fields the harness drives');
   }
   inner.restored = restored;
   return {
@@ -233,7 +237,8 @@ function internalsOf(controller: DockController, restored: boolean): DockInterna
     restoreDock: () => controller.restore(),
     playRandom: (scope, paths) => controller.playRandom(scope, paths, run),
     playPath: (path) => controller.playPath(path),
-    renameDockPath: (oldPath, newPath, isFolder) => controller.renameDockPath(oldPath, newPath, isFolder),
+    renameDockPath: (oldPath, newPath, isFolder) =>
+      controller.renameDockPath(oldPath, newPath, isFolder),
     launchScene: (scene) => controller.launchScene(scene, run),
     adoptRunning: () => controller.adoptRunning(),
     handleEvent: (event) => controller.handleEvent(event),
@@ -269,7 +274,7 @@ export function makeViews(
     const close = controller.subscribe(() => {
       redraws.count++;
       seen.rows = [...controller.entries];
-      plugin.events.push("redraw");
+      plugin.events.push('redraw');
     });
     return { dock, redraws, seen, close };
   });
@@ -289,7 +294,23 @@ export function makeHarness(files: readonly string[] = [], restored = true): Har
     },
   };
 }
-export function row(path: string, state: DockEntry["state"], extra: Partial<DockEntry> = {}): DockEntry {
-  const name = path.split("/").pop()?.replace(/\.[^.]+$/, "") ?? path;
-  return { path, name, state, loop: false, volume: 1, instances: state === "stopped" ? 0 : 1, ...extra };
+export function row(
+  path: string,
+  state: DockEntry['state'],
+  extra: Partial<DockEntry> = {},
+): DockEntry {
+  const name =
+    path
+      .split('/')
+      .pop()
+      ?.replace(/\.[^.]+$/, '') ?? path;
+  return {
+    path,
+    name,
+    state,
+    loop: false,
+    volume: 1,
+    instances: state === 'stopped' ? 0 : 1,
+    ...extra,
+  };
 }
