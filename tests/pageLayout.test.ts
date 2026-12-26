@@ -12,4 +12,9 @@ describe('layout of the setup page', () => {
     const rule = /\n\.bsb-pg > \* \{([^}]*)\}/.exec(CSS);
     expect(rule?.[1]).toMatch(/flex-shrink:\s*0\s*;/);
   });
+
+  it('leaves no strip above the tab bar, whatever padding Obsidian gives the view', () => {
+    const rule = /\n\.workspace-leaf-content \.view-content\.bsb-pg \{([^}]*)\}/.exec(CSS);
+    expect(rule?.[1]).toMatch(/padding-top:\s*0\s*;/);
+  });
 });
