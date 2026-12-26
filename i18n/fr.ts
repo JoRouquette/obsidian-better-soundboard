@@ -384,6 +384,31 @@ export const fr: Record<TranslationKey, string> = {
   'info.playlists': 'Playlists JSON',
   'info.unknown': '—',
   'info.none': 'Aucune',
+  'delete.confirm': 'Supprimer',
+  'delete.label': 'Supprimer {name}',
+  'delete.title': 'Supprimer {name}\u202f?',
+  'delete.toSystemTrash': 'Le fichier part dans la corbeille du système.',
+  'delete.toVaultTrash': 'Le fichier part dans la corbeille du coffre (dossier .trash).',
+  'delete.permanent':
+    "Le fichier est effacé définitivement\u00a0: c'est le réglage d'Obsidian pour les fichiers supprimés.",
+  'delete.scenes': 'Il sera retiré des scènes\u00a0: {names}.',
+  'delete.playlists':
+    'Ces playlists JSON le citent encore et ne sont pas modifiées\u00a0: {names}.',
+  'delete.notes.one': '{count} note a un bouton vers ce son, qui ne marchera plus.',
+  'delete.notes.other': '{count} notes ont un bouton vers ce son, qui ne marchera plus.',
+  'delete.links.one': '{count} note a un lien ou une intégration vers ce fichier, qui sera cassé.',
+  'delete.links.other':
+    '{count} notes ont un lien ou une intégration vers ce fichier, qui seront cassés.',
+  'delete.checking': 'Recherche des notes qui utilisent ce son…',
+  'delete.toTrashSetting':
+    "Le fichier est supprimé selon le réglage d'Obsidian pour les fichiers supprimés.",
+  'delete.notesUnknown':
+    "Certaines notes n'ont pas pu être lues\u00a0: elles peuvent avoir un bouton vers ce son.",
+  'delete.done': '{name} supprimé.',
+  'delete.doneNotSaved': "{name} supprimé, mais les listes n'ont pas pu être enregistrées.",
+  'delete.playing': '{name} est en cours de lecture\u00a0: arrêtez-le avant de le supprimer.',
+  'delete.docked': '{name} est dans le dock\u00a0: retirez-le avant de le supprimer.',
+  'delete.failed': "{name} n'a pas pu être supprimé\u00a0: {message}",
   'detail.sceneGone': "Cette scène n'existe plus.",
   'detail.added': '{name} ajouté à {scene}.',
   'detail.addFailed': "Le son n'a pas pu être ajouté à la scène.",

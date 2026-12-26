@@ -46,6 +46,16 @@ import {
   writeExternalFileText,
 } from './util/externalFiles';
 import {
+  deleteRefusal,
+  deleteSound,
+  forgetSound,
+  trashModeOf,
+  type DeleteDeps,
+  type DeleteOutcome,
+  type DeleteRefusal,
+  type TrashMode,
+} from './util/deleteSound';
+import {
   createJsonPlaylistDocument,
   JsonPlaylistDocument,
   parseJsonPlaylistDocument,
@@ -1332,6 +1342,60 @@ export default class BetterSoundboardPlugin extends Plugin {
       path,
       newPath,
     );
+  }
+
+  /**
+   * Where a deleted file goes. `getConfig` is not part of the public API: without it the setting
+   * is unknown, while a setting that was never chosen means the system trash.
+   */
+  getTrashMode(): TrashMode {
+    const vault = this.app.vault as unknown as { getConfig?: (key: string) => unknown };
+    if (typeof vault.getConfig !== 'function') return 'unknown';
+    return trashModeOf(vault.getConfig('trashOption'));
+  }
+
+  /**
+   * Deletes the file of a sound the way Obsidian is set to, then takes it out
+   * of the favourites, recents and scenes. Its tags and volume stay, so a
+   * restored file finds them again. Vault sounds only, like renaming.
+   */
+  deleteSoundFile(path: string, isolated: PlaybackState): Promise<DeleteOutcome> {
+    return deleteSound(this.deleteDeps(path, isolated), path);
+  }
+
+  /** Why the sound cannot be deleted now, to say it before asking. */
+  getDeleteRefusal(path: string, isolated: PlaybackState): DeleteRefusal | null {
+    return deleteRefusal(this.deleteDeps(path, isolated), path);
+  }
+
+  /** Notes that link or embed the file, as Obsidian indexes them. */
+  getNotesWithLinkTo(path: string): string[] {
+    return Object.entries(this.app.metadataCache.resolvedLinks)
+      .filter(([, targets]) => path in targets)
+      .map(([notePath]) => notePath);
+  }
+
+  private deleteDeps(path: string, isolated: PlaybackState): DeleteDeps {
+    const fileAt = () => this.app.vault.getAbstractFileByPath(path);
+    return {
+      writeBlocked: () => this.getWriteBlocker() !== null,
+      isPlaying: (target) =>
+        isSoundBusy(target, this.engine, this.dockController.entries, isolated),
+      isDocked: (target) => this.dockController.entries.some((row) => row.path === target),
+      exists: () => this.getRenameBlocker(path) === null,
+      stillThere: () => fileAt() instanceof TFile,
+      trash: async () => {
+        const file = fileAt();
+        if (!(file instanceof TFile)) throw new Error(tr('rename.fileGone'));
+        await this.app.fileManager.trashFile(file);
+      },
+      forget: async (target) => {
+        this.collections = forgetSound(this.collections, target);
+        this.collectionsChanged();
+        await this.saveSettings();
+        return !this.lastWriteFailed;
+      },
+    };
   }
 
   /** Names of the JSON playlists whose tracks include the sound. */
