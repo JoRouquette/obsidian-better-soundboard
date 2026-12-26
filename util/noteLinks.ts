@@ -6,20 +6,15 @@
  */
 
 const SCHEME = /bsb-(?:exclusive-)?sound:/g;
-const OPENERS = new Set(["(", "<"]);
-const TERMINATORS = new Set([")", ">", '"', "'"]);
+const OPENERS = new Set(['(', '<']);
+const TERMINATORS = new Set([')', '>', '"', "'"]);
 
 type Encode = (path: string) => string;
 
-const encodeSegments: Encode = (path) =>
-  path.split("/").map(encodeURIComponent).join("/");
+const encodeSegments: Encode = (path) => path.split('/').map(encodeURIComponent).join('/');
 
 /** The ways a path can be written in a link: as is, or percent-encoded. */
-const FORMS: readonly Encode[] = [
-  (path) => path,
-  (path) => encodeURI(path),
-  encodeSegments,
-];
+const FORMS: readonly Encode[] = [(path) => path, (path) => encodeURI(path), encodeSegments];
 
 function endsHere(text: string, index: number): boolean {
   if (index >= text.length) return true;
@@ -43,19 +38,16 @@ function findHits(text: string, path: string): Hit[] {
     const at = match.index;
     if (at === 0 || !OPENERS.has(text[at - 1])) continue;
     let start = at + match[0].length;
-    while (text[start] === "/") start++;
+    while (text[start] === '/') start++;
     for (const encode of FORMS) {
       const candidate = encode(path);
-      if (
-        text.startsWith(candidate, start) &&
-        endsHere(text, start + candidate.length)
-      ) {
+      if (text.startsWith(candidate, start) && endsHere(text, start + candidate.length)) {
         hits.push({
           scheme: at,
           start,
           end: start + candidate.length,
           encode,
-          bare: encode === FORMS[0] && text[at - 1] !== "<",
+          bare: encode === FORMS[0] && text[at - 1] !== '<',
         });
         break;
       }
@@ -83,16 +75,12 @@ export function rewriteNoteLinks(
   if (hits.length === 0) return { text, count: 0 };
   // A bare link whose new path holds a space or a bracket gets angle brackets.
   const needsBrackets = /[\s()]/.test(newPath);
-  let out = "";
+  let out = '';
   let cursor = 0;
   for (const hit of hits) {
     if (hit.bare && needsBrackets) {
       out +=
-        text.slice(cursor, hit.scheme) +
-        "<" +
-        text.slice(hit.scheme, hit.start) +
-        newPath +
-        ">";
+        text.slice(cursor, hit.scheme) + '<' + text.slice(hit.scheme, hit.start) + newPath + '>';
     } else {
       out += text.slice(cursor, hit.start) + hit.encode(newPath);
     }

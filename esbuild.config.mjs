@@ -1,42 +1,42 @@
 // esbuild.config.mjs
-import esbuild from "esbuild";
+import esbuild from 'esbuild';
 
-const isWatch = globalThis.process?.argv.includes("--watch") ?? false;
+const isWatch = globalThis.process?.argv.includes('--watch') ?? false;
 
 const ctx = await esbuild.context({
-  entryPoints: ["main.ts"],
+  entryPoints: ['main.ts'],
   bundle: true,
-  outfile: "main.js",
-  format: "cjs",
-  platform: "browser",
-  target: "es2018",
-  sourcemap: isWatch ? "inline" : false,
+  outfile: 'main.js',
+  format: 'cjs',
+  platform: 'browser',
+  target: 'es2018',
+  sourcemap: isWatch ? 'inline' : false,
   external: [
-    "obsidian",
-    "electron",
-    "codemirror",
-    "@codemirror/autocomplete",
-    "@codemirror/closebrackets",
-    "@codemirror/collab",
-    "@codemirror/commands",
-    "@codemirror/fold",
-    "@codemirror/gutter",
-    "@codemirror/highlight",
-    "@codemirror/history",
-    "@codemirror/language",
-    "@codemirror/lint",
-    "@codemirror/matchbrackets",
-    "@codemirror/panel",
-    "@codemirror/rangeset",
-    "@codemirror/rectangular-selection",
-    "@codemirror/search",
-    "@codemirror/state",
-    "@codemirror/stream-parser",
-    "@codemirror/text",
-    "@codemirror/tooltip",
-    "@codemirror/view"
+    'obsidian',
+    'electron',
+    'codemirror',
+    '@codemirror/autocomplete',
+    '@codemirror/closebrackets',
+    '@codemirror/collab',
+    '@codemirror/commands',
+    '@codemirror/fold',
+    '@codemirror/gutter',
+    '@codemirror/highlight',
+    '@codemirror/history',
+    '@codemirror/language',
+    '@codemirror/lint',
+    '@codemirror/matchbrackets',
+    '@codemirror/panel',
+    '@codemirror/rangeset',
+    '@codemirror/rectangular-selection',
+    '@codemirror/search',
+    '@codemirror/state',
+    '@codemirror/stream-parser',
+    '@codemirror/text',
+    '@codemirror/tooltip',
+    '@codemirror/view',
   ],
-  logLevel: "info"
+  logLevel: 'info',
 });
 
 if (isWatch) {

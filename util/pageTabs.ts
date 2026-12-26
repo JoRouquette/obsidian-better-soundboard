@@ -1,11 +1,11 @@
 /** The sections of the setup page, in the order of the tab bar. */
-export const PAGE_TABS = ["library", "scene", "settings"] as const;
+export const PAGE_TABS = ['library', 'scene', 'settings'] as const;
 
 export type PageTab = (typeof PAGE_TABS)[number];
 
 /** Reads the tab saved in the view state; anything unknown opens the library. */
 export function parsePageTab(raw: unknown): PageTab {
-  return PAGE_TABS.find((tab) => tab === raw) ?? "library";
+  return PAGE_TABS.find((tab) => tab === raw) ?? 'library';
 }
 
 /**
@@ -16,13 +16,13 @@ export function tabForKey(current: PageTab, key: string): PageTab | null {
   const last = PAGE_TABS.length - 1;
   const index = PAGE_TABS.indexOf(current);
   switch (key) {
-    case "ArrowRight":
+    case 'ArrowRight':
       return PAGE_TABS[index === last ? 0 : index + 1];
-    case "ArrowLeft":
+    case 'ArrowLeft':
       return PAGE_TABS[index === 0 ? last : index - 1];
-    case "Home":
+    case 'Home':
       return PAGE_TABS[0];
-    case "End":
+    case 'End':
       return PAGE_TABS[last];
     default:
       return null;

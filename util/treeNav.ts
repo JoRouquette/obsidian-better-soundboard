@@ -5,22 +5,22 @@
 
 export interface NavRow {
   path: string;
-  kind: "folder" | "file";
+  kind: 'folder' | 'file';
   parent: string | null;
   /** Folders only. */
   open: boolean;
 }
 
 export type NavAction =
-  | { type: "focus"; path: string }
-  | { type: "open"; path: string }
-  | { type: "close"; path: string }
-  | { type: "toggle"; path: string }
-  | { type: "preview"; path: string };
+  | { type: 'focus'; path: string }
+  | { type: 'open'; path: string }
+  | { type: 'close'; path: string }
+  | { type: 'toggle'; path: string }
+  | { type: 'preview'; path: string };
 
 function focusAt(rows: readonly NavRow[], index: number): NavAction | null {
   const row = rows[index];
-  return row ? { type: "focus", path: row.path } : null;
+  return row ? { type: 'focus', path: row.path } : null;
 }
 
 /**
@@ -38,41 +38,37 @@ export function navigate(
   const row = index >= 0 ? rows[index] : undefined;
 
   if (!row) {
-    if (key === "ArrowDown" || key === "ArrowUp" || key === "Home")
-      return focusAt(rows, 0);
-    if (key === "End") return focusAt(rows, rows.length - 1);
+    if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Home') return focusAt(rows, 0);
+    if (key === 'End') return focusAt(rows, rows.length - 1);
     return null;
   }
 
   switch (key) {
-    case "ArrowDown":
+    case 'ArrowDown':
       return index < rows.length - 1 ? focusAt(rows, index + 1) : null;
-    case "ArrowUp":
+    case 'ArrowUp':
       return index > 0 ? focusAt(rows, index - 1) : null;
-    case "Home":
+    case 'Home':
       return index > 0 ? focusAt(rows, 0) : null;
-    case "End":
+    case 'End':
       return index < rows.length - 1 ? focusAt(rows, rows.length - 1) : null;
-    case "ArrowRight": {
-      if (row.kind !== "folder") return null;
-      if (!row.open) return { type: "open", path: row.path };
+    case 'ArrowRight': {
+      if (row.kind !== 'folder') return null;
+      if (!row.open) return { type: 'open', path: row.path };
       const child = rows[index + 1];
-      return child && child.parent === row.path
-        ? { type: "focus", path: child.path }
-        : null;
+      return child && child.parent === row.path ? { type: 'focus', path: child.path } : null;
     }
-    case "ArrowLeft": {
-      if (row.kind === "folder" && row.open)
-        return { type: "close", path: row.path };
+    case 'ArrowLeft': {
+      if (row.kind === 'folder' && row.open) return { type: 'close', path: row.path };
       const parent = row.parent;
       if (parent === null) return null;
       return rows.some((candidate) => candidate.path === parent)
-        ? { type: "focus", path: parent }
+        ? { type: 'focus', path: parent }
         : null;
     }
-    case "Enter":
+    case 'Enter':
       return {
-        type: row.kind === "folder" ? "toggle" : "preview",
+        type: row.kind === 'folder' ? 'toggle' : 'preview',
         path: row.path,
       };
     default:
@@ -85,7 +81,6 @@ export function focusTarget(
   rows: readonly NavRow[],
   selected: string | undefined,
 ): string | undefined {
-  if (selected !== undefined && rows.some((row) => row.path === selected))
-    return selected;
+  if (selected !== undefined && rows.some((row) => row.path === selected)) return selected;
   return rows[0]?.path;
 }

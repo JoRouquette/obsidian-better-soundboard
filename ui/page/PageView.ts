@@ -1,31 +1,32 @@
-import { ItemView, Platform, type WorkspaceLeaf } from "obsidian";
-import type BetterSoundboardPlugin from "../../main";
-import { parseLibraryMode, type LibraryMode } from "../../util/libraryView";
-import IsolatedPlayer from "./IsolatedPlayer";
-import LibraryPanel from "./LibraryPanel";
-import { addIconLabel } from "./icons";
-import ScenePanel from "./ScenePanel";
-import UsagePanel from "./UsagePanel";
-import {
-  PAGE_TABS,
-  parsePageTab,
-  tabForKey,
-  type PageTab,
-} from "../../util/pageTabs";
-import { tr } from "../../i18n";
+import { ItemView, Platform, type WorkspaceLeaf } from 'obsidian';
+import type BetterSoundboardPlugin from '../../main';
+import { parseLibraryMode, type LibraryMode } from '../../util/libraryView';
+import IsolatedPlayer from './IsolatedPlayer';
+import LibraryPanel from './LibraryPanel';
+import { addIconLabel } from './icons';
+import ScenePanel from './ScenePanel';
+import UsagePanel from './UsagePanel';
+import { PAGE_TABS, parsePageTab, tabForKey, type PageTab } from '../../util/pageTabs';
+import { tr } from '../../i18n';
 
-export const VIEW_TYPE_BSB_PAGE = "bsb-page-view";
+export const VIEW_TYPE_BSB_PAGE = 'bsb-page-view';
 
 const TAB_LABELS: Record<PageTab, string> = {
-  get library() { return tr("settings.library"); },
-  get scene() { return tr("page.scene"); },
-  get settings() { return tr("page.usage"); },
+  get library() {
+    return tr('settings.library');
+  },
+  get scene() {
+    return tr('page.scene');
+  },
+  get settings() {
+    return tr('page.usage');
+  },
 };
 
 const TAB_ICONS: Record<PageTab, string> = {
-  library: "library",
-  scene: "clapperboard",
-  settings: "sliders-horizontal",
+  library: 'library',
+  scene: 'clapperboard',
+  settings: 'sliders-horizontal',
 };
 
 let nextInstance = 0;
@@ -35,11 +36,11 @@ let nextInstance = 0;
  * The sidebar stays the player. Desktop only; on mobile the page only says so.
  */
 export default class PageView extends ItemView {
-  private tab: PageTab = "library";
+  private tab: PageTab = 'library';
   private readonly idPrefix = `bsb-pg-${nextInstance++}`;
   private tabButtons = new Map<PageTab, HTMLButtonElement>();
   private panels = new Map<PageTab, HTMLElement>();
-  private libraryMode: LibraryMode = "all";
+  private libraryMode: LibraryMode = 'all';
   private libraryPanel: LibraryPanel | undefined;
   private scenePanel: ScenePanel | undefined;
   private usagePanel: UsagePanel | undefined;
@@ -58,11 +59,11 @@ export default class PageView extends ItemView {
   }
 
   getDisplayText(): string {
-    return tr("page.title");
+    return tr('page.title');
   }
 
   getIcon(): string {
-    return "sliders-horizontal";
+    return 'sliders-horizontal';
   }
 
   getState(): Record<string, unknown> {
@@ -71,14 +72,12 @@ export default class PageView extends ItemView {
 
   async setState(state: unknown): Promise<void> {
     const raw: Record<string, unknown> =
-      state && typeof state === "object"
-        ? (state as Record<string, unknown>)
-        : {};
+      state && typeof state === 'object' ? (state as Record<string, unknown>) : {};
     if (raw.mode !== undefined) {
       this.libraryMode = parseLibraryMode(raw.mode);
       this.libraryPanel?.setMode(this.libraryMode);
     }
-    if (typeof raw.scene === "string" && raw.scene !== "") {
+    if (typeof raw.scene === 'string' && raw.scene !== '') {
       this.sceneId = raw.scene;
       this.scenePanel?.setSelected(this.sceneId);
     }
@@ -87,14 +86,14 @@ export default class PageView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
-    this.contentEl.addClass("bsb-pg");
+    this.contentEl.addClass('bsb-pg');
     this.build();
     await Promise.resolve();
   }
 
   async onClose(): Promise<void> {
     this.contentEl.empty();
-    this.contentEl.removeClass("bsb-pg");
+    this.contentEl.removeClass('bsb-pg');
     this.tabButtons.clear();
     this.panels.clear();
     this.libraryPanel = undefined;
@@ -127,37 +126,34 @@ export default class PageView extends ItemView {
     this.panels.clear();
 
     if (!Platform.isDesktop) {
-      contentEl.createEl("p", {
-        cls: "bsb-pg-mobile",
-        text: tr("page.desktopOnly"),
+      contentEl.createEl('p', {
+        cls: 'bsb-pg-mobile',
+        text: tr('page.desktopOnly'),
       });
       return;
     }
 
     const tabList = contentEl.createDiv({
-      cls: "bsb-pg-tabs",
-      attr: { role: "tablist", "aria-label": tr("page.sections") },
+      cls: 'bsb-pg-tabs',
+      attr: { role: 'tablist', 'aria-label': tr('page.sections') },
     });
     for (const tab of PAGE_TABS) {
-      const button = tabList.createEl("button", {
-        cls: "bsb-pg-tab",
+      const button = tabList.createEl('button', {
+        cls: 'bsb-pg-tab',
         attr: {
-          type: "button",
-          role: "tab",
+          type: 'button',
+          role: 'tab',
           id: `${this.idPrefix}-tab-${tab}`,
-          "aria-controls": `${this.idPrefix}-panel-${tab}`,
+          'aria-controls': `${this.idPrefix}-panel-${tab}`,
         },
       });
       addIconLabel(button, TAB_ICONS[tab], TAB_LABELS[tab]);
       this.tabButtons.set(tab, button);
-      this.registerDomEvent(button, "click", () => this.select(tab, true));
+      this.registerDomEvent(button, 'click', () => this.select(tab, true));
     }
-    this.registerDomEvent(tabList, "keydown", (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
-        return;
-      const focused = PAGE_TABS.find(
-        (tab) => this.tabButtons.get(tab) === event.target,
-      );
+    this.registerDomEvent(tabList, 'keydown', (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const focused = PAGE_TABS.find((tab) => this.tabButtons.get(tab) === event.target);
       if (!focused) return;
       const target = tabForKey(focused, event.key);
       if (!target) return;
@@ -166,7 +162,7 @@ export default class PageView extends ItemView {
     });
 
     // Leaving the tabs puts the Tab stop back on the selected one.
-    this.registerDomEvent(tabList, "focusout", (event: FocusEvent) => {
+    this.registerDomEvent(tabList, 'focusout', (event: FocusEvent) => {
       const next = event.relatedTarget;
       // No instanceof: in a popout window the node belongs to another realm.
       if (next && tabList.contains(next as Node)) return;
@@ -175,21 +171,21 @@ export default class PageView extends ItemView {
 
     for (const tab of PAGE_TABS) {
       const panel = contentEl.createDiv({
-        cls: "bsb-pg-panel",
+        cls: 'bsb-pg-panel',
         attr: {
-          role: "tabpanel",
+          role: 'tabpanel',
           id: `${this.idPrefix}-panel-${tab}`,
-          "aria-labelledby": `${this.idPrefix}-tab-${tab}`,
+          'aria-labelledby': `${this.idPrefix}-tab-${tab}`,
           // A panel without control must be reachable with Tab itself.
-          ...(tab === "library" ? {} : { tabindex: "0" }),
+          ...(tab === 'library' ? {} : { tabindex: '0' }),
         },
       });
       // The tab already names the panel on screen; the heading stays for the structure of the page.
-      panel.createEl("h2", {
-        cls: "bsb-pg-heading",
+      panel.createEl('h2', {
+        cls: 'bsb-pg-heading',
         text: TAB_LABELS[tab],
       });
-      if (tab === "library") {
+      if (tab === 'library') {
         this.player = new IsolatedPlayer(panel, this.plugin);
         this.addChild(this.player);
         // A page that is hidden (another sheet in the pane, another tab) ends the listening.
@@ -198,12 +194,8 @@ export default class PageView extends ItemView {
           this.player?.leave();
           this.scenePanel?.leave();
         };
-        this.registerEvent(
-          this.app.workspace.on("active-leaf-change", stopWhenHidden),
-        );
-        this.registerEvent(
-          this.app.workspace.on("layout-change", stopWhenHidden),
-        );
+        this.registerEvent(this.app.workspace.on('active-leaf-change', stopWhenHidden));
+        this.registerEvent(this.app.workspace.on('layout-change', stopWhenHidden));
         this.libraryPanel = new LibraryPanel(
           panel,
           this.plugin,
@@ -215,16 +207,11 @@ export default class PageView extends ItemView {
           },
         );
         this.addChild(this.libraryPanel);
-      } else if (tab === "scene") {
-        this.scenePanel = new ScenePanel(
-          panel,
-          this.plugin,
-          this.sceneId,
-          (id) => {
-            this.sceneId = id;
-            this.app.workspace.requestSaveLayout();
-          },
-        );
+      } else if (tab === 'scene') {
+        this.scenePanel = new ScenePanel(panel, this.plugin, this.sceneId, (id) => {
+          this.sceneId = id;
+          this.app.workspace.requestSaveLayout();
+        });
         this.addChild(this.scenePanel);
       } else {
         this.usagePanel = new UsagePanel(panel, this.plugin);
@@ -243,13 +230,13 @@ export default class PageView extends ItemView {
   private select(tab: PageTab, chosen: boolean): void {
     this.tab = tab;
     // Listening belongs to the Library tab: leaving it ends the sound.
-    if (tab !== "library") this.player?.leave();
-    if (tab !== "scene") this.scenePanel?.leave();
+    if (tab !== 'library') this.player?.leave();
+    if (tab !== 'scene') this.scenePanel?.leave();
     for (const candidate of PAGE_TABS) {
       const active = candidate === tab;
       const button = this.tabButtons.get(candidate);
-      button?.setAttr("aria-selected", String(active));
-      button?.setAttr("tabindex", active ? "0" : "-1");
+      button?.setAttr('aria-selected', String(active));
+      button?.setAttr('tabindex', active ? '0' : '-1');
       const panel = this.panels.get(candidate);
       if (panel) panel.hidden = !active;
     }
@@ -262,9 +249,7 @@ export default class PageView extends ItemView {
   /** Moves the focus between the tabs without choosing one: Enter or Space chooses. */
   private moveFocus(tab: PageTab): void {
     for (const candidate of PAGE_TABS) {
-      this.tabButtons
-        .get(candidate)
-        ?.setAttr("tabindex", candidate === tab ? "0" : "-1");
+      this.tabButtons.get(candidate)?.setAttr('tabindex', candidate === tab ? '0' : '-1');
     }
     this.tabButtons.get(tab)?.focus();
   }

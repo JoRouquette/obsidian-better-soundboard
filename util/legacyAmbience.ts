@@ -5,24 +5,19 @@
  * Pure module (no Obsidian API).
  */
 
-import { clamp01 } from "./bands";
-import type { TagType } from "./soundTags";
+import { clamp01 } from './bands';
+import type { TagType } from './soundTags';
 
 /** The global ambience volume the settings used to hold; kept in a saved file as an unknown key. */
 export function legacyAmbienceVolume(settings: unknown): unknown {
-  return typeof settings === "object" && settings !== null
-    ? (settings as Record<string, unknown>)["ambienceVolume"]
+  return typeof settings === 'object' && settings !== null
+    ? (settings as Record<string, unknown>)['ambienceVolume']
     : undefined;
 }
 
 /** The old folder rule: any folder of the path is named "ambience". */
 export function isLegacyAmbiencePath(path: string): boolean {
-  return path
-    .toLowerCase()
-    .replace(/\\/g, "/")
-    .split("/")
-    .slice(0, -1)
-    .includes("ambience");
+  return path.toLowerCase().replace(/\\/g, '/').split('/').slice(0, -1).includes('ambience');
 }
 
 interface BandedPref {
@@ -49,7 +44,7 @@ export function migrateAmbienceFolders<P extends BandedPref>(input: {
   volume: unknown;
 }): AmbienceMigration<P> {
   const { prefs, paths, keyOf } = input;
-  const global = typeof input.volume === "number" ? clamp01(input.volume) : 1;
+  const global = typeof input.volume === 'number' ? clamp01(input.volume) : 1;
   const outPrefs: Record<string, P> = { ...prefs };
   let moved = 0;
   for (const path of paths) {
@@ -57,7 +52,7 @@ export function migrateAmbienceFolders<P extends BandedPref>(input: {
     const key = keyOf(path);
     const pref = outPrefs[key];
     if ((pref?.tags ?? []).length > 0 || pref?.band !== undefined) continue;
-    const next: BandedPref = { ...(pref ?? {}), band: "ambience" };
+    const next: BandedPref = { ...(pref ?? {}), band: 'ambience' };
     const volume = clamp01(pref?.volume ?? 1) * global;
     if (volume !== 1) next.volume = volume;
     else delete next.volume;

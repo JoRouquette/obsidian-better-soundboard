@@ -1,26 +1,17 @@
 /** Turning a default tag list on or off. Pure functions. */
 
-import { DEFAULT_TAG_LISTS } from "../i18n/defaultTagLists";
-import {
-  addTag,
-  parentChoices,
-  removeTag,
-  tagLineage,
-  type SoundTag,
-} from "./soundTags";
+import { DEFAULT_TAG_LISTS } from '../i18n/defaultTagLists';
+import { addTag, parentChoices, removeTag, tagLineage, type SoundTag } from './soundTags';
 
 /** The name of a `French|English` entry in the given language. */
-export function listName(entry: string, locale: "en" | "fr"): string {
-  const [fr, en] = entry.split("|") as [string, string];
-  return locale === "fr" ? fr : en;
+export function listName(entry: string, locale: 'en' | 'fr'): string {
+  const [fr, en] = entry.split('|') as [string, string];
+  return locale === 'fr' ? fr : en;
 }
 
 /** A tag that already carries the name, in either language. */
-function findNamed(
-  tags: readonly SoundTag[],
-  entry: string,
-): SoundTag | undefined {
-  const names = entry.split("|").map((name) => name.toLowerCase());
+function findNamed(tags: readonly SoundTag[], entry: string): SoundTag | undefined {
+  const names = entry.split('|').map((name) => name.toLowerCase());
   return tags.find((tag) => names.includes(tag.name.toLowerCase()));
 }
 
@@ -31,7 +22,7 @@ function findNamed(
 export function addDefaultList(
   tags: readonly SoundTag[],
   listId: string,
-  locale: "en" | "fr",
+  locale: 'en' | 'fr',
 ): SoundTag[] {
   const list = DEFAULT_TAG_LISTS.find((candidate) => candidate.id === listId);
   if (!list) return [...tags];
@@ -65,13 +56,11 @@ export function switchDefaultList(
   tags: readonly SoundTag[],
   listId: string,
   on: boolean,
-  locale: "en" | "fr",
+  locale: 'en' | 'fr',
   soundPrefs: Record<string, { tags?: string[] } | undefined>,
 ): SoundTag[] {
   if (on) return addDefaultList(tags, listId, locale);
-  const used = new Set(
-    Object.values(soundPrefs).flatMap((pref) => pref?.tags ?? []),
-  );
+  const used = new Set(Object.values(soundPrefs).flatMap((pref) => pref?.tags ?? []));
   return removeDefaultList(tags, listId, used);
 }
 

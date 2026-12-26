@@ -11,7 +11,7 @@ export interface TreeFile {
 export interface TreePlaylist {
   path: string;
   name: string;
-  kind: "folder" | "json";
+  kind: 'folder' | 'json';
   tracks: TreeFile[];
 }
 
@@ -27,19 +27,19 @@ export interface FolderNode {
   children: FolderNode[];
 }
 
-export type SortOrder = "asc" | "desc";
+export type SortOrder = 'asc' | 'desc';
 
 function lastSegment(path: string): string {
-  const parts = path.split("/").filter((part) => part.length > 0);
+  const parts = path.split('/').filter((part) => part.length > 0);
   return parts.length > 0 ? parts[parts.length - 1] : path;
 }
 
 /** Sorts by file name, numbers compared as numbers ("2" before "10"). */
 export function sortFiles(files: readonly TreeFile[], order: SortOrder): TreeFile[] {
-  const sign = order === "asc" ? 1 : -1;
+  const sign = order === 'asc' ? 1 : -1;
   return [...files].sort(
     (a, b) =>
-      sign * a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
+      sign * a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }),
   );
 }
 
@@ -52,20 +52,18 @@ export function buildTree(source: TreeSource, order: SortOrder): FolderNode[] {
   return source.topFolders.map((folder) => {
     const content = source.byFolder[folder];
     const subFolders = (content?.playlists ?? [])
-      .filter((playlist) => playlist.kind === "folder")
+      .filter((playlist) => playlist.kind === 'folder')
       .sort(
         (a, b) =>
-          (order === "asc" ? 1 : -1) *
-          a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
+          (order === 'asc' ? 1 : -1) *
+          a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }),
       )
-      .map(
-        (playlist): FolderNode => ({
-          path: playlist.path,
-          name: playlist.name,
-          files: sortFiles(playlist.tracks, order),
-          children: [],
-        }),
-      );
+      .map((playlist): FolderNode => ({
+        path: playlist.path,
+        name: playlist.name,
+        files: sortFiles(playlist.tracks, order),
+        children: [],
+      }));
     return {
       path: folder,
       name: lastSegment(folder),
@@ -111,7 +109,7 @@ export function filterTree(
   extraText?: ExtraText,
 ): FolderNode[] {
   const needle = query.trim().toLowerCase();
-  if (needle === "") return [...tree];
+  if (needle === '') return [...tree];
   return tree
     .map((node) => filterNode(node, needle, extraText))
     .filter((node): node is FolderNode => node !== null);

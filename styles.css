@@ -264,7 +264,7 @@
   cursor: pointer;
 }
 
-.bsb-note-button-designer-checkbox input[type="checkbox"] {
+.bsb-note-button-designer-checkbox input[type='checkbox'] {
   flex: 0 0 auto;
   width: 16px;
   min-width: 16px;
@@ -281,8 +281,7 @@
   min-width: 0;
 }
 
-.bsb-playlist-editor-field
-  .bsb-note-button-designer-checkbox-input[type="checkbox"] {
+.bsb-playlist-editor-field .bsb-note-button-designer-checkbox-input[type='checkbox'] {
   width: 16px;
   min-width: 16px;
   max-width: 16px;
@@ -347,8 +346,7 @@
 /* Playing state: glow around the image, but still no filled box */
 .bsb-stop.bsb-note-thumb.playing img {
   border: none;
-  box-shadow: 0 0 0 2px
-    color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 60%, transparent);
 }
 
 .markdown-rendered button.bsb-stop.bsb-note-thumb,
@@ -591,7 +589,7 @@
 /* The flex title loses the native marker: a caret drawn with two borders replaces it. */
 .bsb-sb .bsb-sb-folder-title::before,
 .bsb-sb .bsb-sb-mix-title::before {
-  content: "";
+  content: '';
   flex: 0 0 auto;
   width: 5px;
   height: 5px;
@@ -777,18 +775,13 @@
   --bsb-pg-space-4: var(--size-4-6);
   --bsb-pg-row-height: calc(var(--size-4-6) + var(--size-4-1));
   /* The padding above, the tab, and the line under the bar (border-box). */
-  --bsb-pg-tabs-height: calc(
-    var(--size-4-4) + var(--size-4-9) + var(--border-width)
-  );
+  --bsb-pg-tabs-height: calc(var(--size-4-4) + var(--size-4-9) + var(--border-width));
   /* Where a focused control must stop under the sticky bars (WCAG 2.4.11). */
   --bsb-pg-sticky-offset: calc(
-    var(--bsb-pg-tabs-height) + var(--bsb-pg-toolbar-height) +
-      var(--bsb-pg-space-2)
+    var(--bsb-pg-tabs-height) + var(--bsb-pg-toolbar-height) + var(--bsb-pg-space-2)
   );
   --bsb-pg-indent: calc(var(--bsb-pg-icon-size) + var(--bsb-pg-space-1));
-  --bsb-pg-toolbar-height: calc(
-    var(--bsb-pg-row-height) + var(--bsb-pg-space-2) * 2
-  );
+  --bsb-pg-toolbar-height: calc(var(--bsb-pg-row-height) + var(--bsb-pg-space-2) * 2);
   --bsb-pg-content-width: calc(var(--file-line-width) * 1.6);
   --bsb-pg-radius: var(--radius-m);
   --bsb-pg-radius-s: var(--radius-s);
@@ -800,14 +793,8 @@
   --bsb-pg-surface: var(--background-primary);
   --bsb-pg-surface-raised: var(--background-secondary);
   --bsb-pg-border: var(--background-modifier-border);
-  --bsb-pg-hover: var(
-    --nav-item-background-hover,
-    var(--background-modifier-hover)
-  );
-  --bsb-pg-selected: var(
-    --nav-item-background-selected,
-    var(--background-modifier-active-hover)
-  );
+  --bsb-pg-hover: var(--nav-item-background-hover, var(--background-modifier-hover));
+  --bsb-pg-selected: var(--nav-item-background-selected, var(--background-modifier-active-hover));
   --bsb-pg-accent: var(--interactive-accent);
   --bsb-pg-on-accent: var(--text-on-accent);
   --bsb-pg-error: var(--text-error);
@@ -948,7 +935,7 @@
   color: var(--text-normal);
 }
 
-.bsb-pg .bsb-pg-tab[aria-selected="true"] {
+.bsb-pg .bsb-pg-tab[aria-selected='true'] {
   border-bottom-color: var(--interactive-accent);
   color: var(--text-normal);
   font-weight: var(--font-semibold);
@@ -1017,7 +1004,7 @@
   min-height: var(--bsb-pg-row-height);
 }
 
-.bsb-pg-lib-mode[aria-pressed="true"] {
+.bsb-pg-lib-mode[aria-pressed='true'] {
   background: var(--bsb-pg-accent);
   color: var(--bsb-pg-on-accent);
   font-weight: var(--font-semibold);
@@ -1074,15 +1061,12 @@
 /* The offsets and the height are estimates (window, header and status bar are not measured): confirm them on screen. */
 .bsb-pg-lib-detail {
   position: sticky;
-  top: calc(
-    var(--bsb-pg-tabs-height) + var(--bsb-pg-toolbar-height) +
-      var(--bsb-pg-space-2)
-  );
+  top: calc(var(--bsb-pg-tabs-height) + var(--bsb-pg-toolbar-height) + var(--bsb-pg-space-2));
   box-sizing: border-box;
   min-width: 0;
   max-height: calc(
-    100vh - var(--header-height) - var(--bsb-pg-tabs-height) -
-      var(--bsb-pg-toolbar-height) - var(--bsb-pg-space-2) - var(--size-4-12)
+    100vh - var(--header-height) - var(--bsb-pg-tabs-height) - var(--bsb-pg-toolbar-height) -
+      var(--bsb-pg-space-2) - var(--size-4-12)
   );
   overflow-y: auto;
   padding: var(--bsb-pg-space-3);
@@ -1189,20 +1173,20 @@
 }
 
 /* One step of indentation is the width of the chevron and its gap. */
-.bsb-pg-lib-row[aria-level="2"] {
+.bsb-pg-lib-row[aria-level='2'] {
   padding-left: calc(var(--bsb-pg-space-2) + var(--bsb-pg-indent));
 }
 
-.bsb-pg-lib-row[aria-level="3"] {
+.bsb-pg-lib-row[aria-level='3'] {
   padding-left: calc(var(--bsb-pg-space-2) + var(--bsb-pg-indent) * 2);
 }
 
-.bsb-pg-lib-row[aria-level="4"] {
+.bsb-pg-lib-row[aria-level='4'] {
   padding-left: calc(var(--bsb-pg-space-2) + var(--bsb-pg-indent) * 3);
 }
 
-.bsb-pg-lib-row[aria-level="5"],
-.bsb-pg-lib-row[aria-level="6"] {
+.bsb-pg-lib-row[aria-level='5'],
+.bsb-pg-lib-row[aria-level='6'] {
   padding-left: calc(var(--bsb-pg-space-2) + var(--bsb-pg-indent) * 4);
 }
 
@@ -1229,7 +1213,7 @@
 }
 
 /* The accent bar tells the selection; the text keeps its weight, so the row does not change width. */
-.bsb-pg-lib-row[aria-selected="true"] {
+.bsb-pg-lib-row[aria-selected='true'] {
   background: var(--bsb-pg-selected);
   box-shadow: inset 3px 0 0 var(--bsb-pg-accent);
 }
@@ -1349,7 +1333,7 @@
 
 /* The row that plays: the square icon, the button that stays, and a mark that does not move the text. */
 .bsb-pg-lib-row.is-playing::after {
-  content: "";
+  content: '';
   position: absolute;
   inset-block: var(--size-4-1);
   inset-inline-start: var(--size-4-1);
@@ -1401,13 +1385,13 @@
   min-height: var(--bsb-pg-row-height);
 }
 
-.bsb-pg-lib-favorite[aria-pressed="true"] {
+.bsb-pg-lib-favorite[aria-pressed='true'] {
   background: var(--bsb-pg-accent);
   color: var(--bsb-pg-on-accent);
 }
 
 /* A favourite sound shows a filled star, so the state is not told by the colour alone. */
-.bsb-pg-lib-favorite[aria-pressed="true"] .svg-icon {
+.bsb-pg-lib-favorite[aria-pressed='true'] .svg-icon {
   fill: currentcolor;
 }
 
@@ -1590,7 +1574,7 @@
   outline-offset: 1px;
 }
 
-.bsb-pg-tagfield-input[aria-invalid="true"] {
+.bsb-pg-tagfield-input[aria-invalid='true'] {
   border-color: var(--text-error);
 }
 
@@ -1747,7 +1731,7 @@
   border-radius: var(--radius-m);
 }
 
-.bsb-pg-scene-row[draggable="true"] {
+.bsb-pg-scene-row[draggable='true'] {
   cursor: grab;
 }
 
@@ -1771,7 +1755,7 @@
 }
 
 .bsb-pg-scene-name::before {
-  content: counter(bsb-scene) ". ";
+  content: counter(bsb-scene) '. ';
   color: var(--text-muted);
 }
 
@@ -1853,7 +1837,7 @@
   overflow-wrap: anywhere;
 }
 
-.bsb-pg-usage-row input[type="text"]:not(.bsb-pg-volume-number) {
+.bsb-pg-usage-row input[type='text']:not(.bsb-pg-volume-number) {
   flex: 1 1 12em;
   min-width: 0;
 }
@@ -1927,9 +1911,7 @@
 .bsb-pg-volume .bsb-pg-volume-range::-webkit-slider-thumb {
   width: var(--slider-thumb-width);
   height: var(--slider-thumb-height);
-  margin-top: calc(
-    (var(--slider-track-height) - var(--slider-thumb-height)) / 2
-  );
+  margin-top: calc((var(--slider-track-height) - var(--slider-thumb-height)) / 2);
   border: 2px solid var(--interactive-accent);
   border-radius: 50%;
   background: var(--background-primary);
@@ -1956,8 +1938,7 @@
   position: absolute;
   top: 0;
   left: calc(
-    var(--bsb-pg-volume-thumb) / 2 + (100% - var(--bsb-pg-volume-thumb)) *
-      var(--bsb-pg-volume-at)
+    var(--bsb-pg-volume-thumb) / 2 + (100% - var(--bsb-pg-volume-thumb)) * var(--bsb-pg-volume-at)
   );
   transform: translateX(-50%);
   font-variant-numeric: tabular-nums;
@@ -1966,7 +1947,7 @@
 }
 
 .bsb-pg-volume-mark::before {
-  content: "";
+  content: '';
   display: block;
   width: 1px;
   height: var(--size-4-1);
@@ -1974,19 +1955,19 @@
   background: var(--text-faint);
 }
 
-.bsb-pg-volume-mark[data-mark="25"] {
+.bsb-pg-volume-mark[data-mark='25'] {
   --bsb-pg-volume-at: 0.25;
 }
 
-.bsb-pg-volume-mark[data-mark="50"] {
+.bsb-pg-volume-mark[data-mark='50'] {
   --bsb-pg-volume-at: 0.5;
 }
 
-.bsb-pg-volume-mark[data-mark="75"] {
+.bsb-pg-volume-mark[data-mark='75'] {
   --bsb-pg-volume-at: 0.75;
 }
 
-.bsb-pg-volume-mark[data-mark="100"] {
+.bsb-pg-volume-mark[data-mark='100'] {
   --bsb-pg-volume-at: 1;
 }
 
@@ -2038,7 +2019,7 @@
   min-width: 0;
 }
 
-.bsb-pg-usage-add input[type="text"] {
+.bsb-pg-usage-add input[type='text'] {
   min-width: 0;
   width: 100%;
 }
@@ -2078,22 +2059,20 @@
   margin: var(--size-2-1) 0;
 }
 
-input[aria-invalid="true"] {
+input[aria-invalid='true'] {
   border-color: var(--background-modifier-error);
 }
 
 /* Tag tree: each level is indented. */
-.bsb-tag-branch[data-depth="1"],
-.bsb-pg-usage-row[data-depth="1"] > .bsb-pg-usage-name:first-child,
-.bsb-tag-row:not(.bsb-tag-manage)[data-depth="1"]
-  > .setting-item-info:first-child {
+.bsb-tag-branch[data-depth='1'],
+.bsb-pg-usage-row[data-depth='1'] > .bsb-pg-usage-name:first-child,
+.bsb-tag-row:not(.bsb-tag-manage)[data-depth='1'] > .setting-item-info:first-child {
   padding-inline-start: var(--size-4-4);
 }
 
-.bsb-tag-branch[data-depth="2"],
-.bsb-pg-usage-row[data-depth="2"] > .bsb-pg-usage-name:first-child,
-.bsb-tag-row:not(.bsb-tag-manage)[data-depth="2"]
-  > .setting-item-info:first-child {
+.bsb-tag-branch[data-depth='2'],
+.bsb-pg-usage-row[data-depth='2'] > .bsb-pg-usage-name:first-child,
+.bsb-tag-row:not(.bsb-tag-manage)[data-depth='2'] > .setting-item-info:first-child {
   padding-inline-start: var(--size-4-8);
 }
 
@@ -2116,11 +2095,11 @@ input[aria-invalid="true"] {
   justify-content: flex-start;
 }
 
-.bsb-tag-manage[data-depth="1"] > .setting-item-control {
+.bsb-tag-manage[data-depth='1'] > .setting-item-control {
   padding-inline-start: var(--size-4-4);
 }
 
-.bsb-tag-manage[data-depth="2"] > .setting-item-control {
+.bsb-tag-manage[data-depth='2'] > .setting-item-control {
   padding-inline-start: var(--size-4-8);
 }
 
@@ -2163,13 +2142,13 @@ input[aria-invalid="true"] {
 }
 
 /* In these two lists the button follows the indent of its tag. */
-.bsb-pg-usage-row > .bsb-tag-twisty[data-depth="1"],
-.bsb-tag-row > .bsb-tag-twisty[data-depth="1"] {
+.bsb-pg-usage-row > .bsb-tag-twisty[data-depth='1'],
+.bsb-tag-row > .bsb-tag-twisty[data-depth='1'] {
   margin-inline-start: var(--size-4-4);
 }
 
-.bsb-pg-usage-row > .bsb-tag-twisty[data-depth="2"],
-.bsb-tag-row > .bsb-tag-twisty[data-depth="2"] {
+.bsb-pg-usage-row > .bsb-tag-twisty[data-depth='2'],
+.bsb-tag-row > .bsb-tag-twisty[data-depth='2'] {
   margin-inline-start: var(--size-4-8);
 }
 

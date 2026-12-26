@@ -1,7 +1,7 @@
-import { App, FuzzySuggestModal } from "obsidian";
-import type BetterSoundboardPlugin from "../main";
-import type { LibraryFile } from "../util/externalFiles";
-import { tr } from "../i18n";
+import { App, FuzzySuggestModal } from 'obsidian';
+import type BetterSoundboardPlugin from '../main';
+import type { LibraryFile } from '../util/externalFiles';
+import { tr } from '../i18n';
 
 export interface QuickPlayItem {
   file: LibraryFile;
@@ -13,15 +13,11 @@ export class QuickPlayModal extends FuzzySuggestModal<QuickPlayItem> {
   private plugin: BetterSoundboardPlugin;
   private items: QuickPlayItem[];
 
-  constructor(
-    app: App,
-    plugin: BetterSoundboardPlugin,
-    items: QuickPlayItem[],
-  ) {
+  constructor(app: App, plugin: BetterSoundboardPlugin, items: QuickPlayItem[]) {
     super(app);
     this.plugin = plugin;
     this.items = items;
-    this.setPlaceholder(tr("quickPlay.placeholder"));
+    this.setPlaceholder(tr('quickPlay.placeholder'));
   }
 
   getItems(): QuickPlayItem[] {
@@ -29,7 +25,7 @@ export class QuickPlayModal extends FuzzySuggestModal<QuickPlayItem> {
   }
 
   getItemText(item: QuickPlayItem): string {
-    if (item.context && item.context !== "(root)") {
+    if (item.context && item.context !== '(root)') {
       return `${item.label} — ${item.context}`;
     }
     return item.label;

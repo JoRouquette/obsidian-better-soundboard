@@ -1,16 +1,16 @@
-import { Component, Menu, setIcon } from "obsidian";
-import type BetterSoundboardPlugin from "../../main";
-import type { TreeFile } from "../../util/libraryTree";
-import { sceneOf } from "../../util/collections";
-import { isListening, type PlaybackState } from "../../util/isolatedPlayback";
-import { addPath } from "../../util/sceneEdit";
+import { Component, Menu, setIcon } from 'obsidian';
+import type BetterSoundboardPlugin from '../../main';
+import type { TreeFile } from '../../util/libraryTree';
+import { sceneOf } from '../../util/collections';
+import { isListening, type PlaybackState } from '../../util/isolatedPlayback';
+import { addPath } from '../../util/sceneEdit';
 import {
   bandOptions,
   classificationHelp,
   normalizeClassification,
   parseDefaultBand,
-} from "../../util/soundClassification";
-import { tagPath, type SoundTag } from "../../util/soundTags";
+} from '../../util/soundClassification';
+import { tagPath, type SoundTag } from '../../util/soundTags';
 import {
   addTagAndAssign,
   applyTagResult,
@@ -21,11 +21,11 @@ import {
   pickOnEnter,
   removeTagId,
   type TagOption,
-} from "../../util/tagField";
-import { addIconLabel } from "./icons";
-import type IsolatedPlayer from "./IsolatedPlayer";
-import VolumeSlider from "./VolumeSlider";
-import { tr } from "../../i18n";
+} from '../../util/tagField';
+import { addIconLabel } from './icons';
+import type IsolatedPlayer from './IsolatedPlayer';
+import VolumeSlider from './VolumeSlider';
+import { tr } from '../../i18n';
 
 let nextDetail = 0;
 
@@ -60,9 +60,9 @@ interface DetailElements {
  */
 export default class SoundDetail extends Component {
   private file: TreeFile | undefined;
-  private pillSignature = "";
-  private optionSignature = "";
-  private bandSignature = "";
+  private pillSignature = '';
+  private optionSignature = '';
+  private bandSignature = '';
   private options: TagOption[] = [];
   private listOpen = false;
   private activeIndex = -1;
@@ -85,122 +85,122 @@ export default class SoundDetail extends Component {
 
   onload(): void {
     const host = this.host;
-    const name = host.createEl("h3", { cls: "bsb-pg-lib-name" });
-    const path = host.createEl("p", { cls: "bsb-pg-lib-path" });
+    const name = host.createEl('h3', { cls: 'bsb-pg-lib-name' });
+    const path = host.createEl('p', { cls: 'bsb-pg-lib-path' });
 
-    const listenBox = host.createDiv({ cls: "bsb-pg-lib-listen" });
-    const listenRow = listenBox.createDiv({ cls: "bsb-pg-lib-listenrow" });
-    const listen = listenRow.createEl("button", {
-      cls: "bsb-pg-lib-listenbtn",
-      attr: { type: "button" },
+    const listenBox = host.createDiv({ cls: 'bsb-pg-lib-listen' });
+    const listenRow = listenBox.createDiv({ cls: 'bsb-pg-lib-listenrow' });
+    const listen = listenRow.createEl('button', {
+      cls: 'bsb-pg-lib-listenbtn',
+      attr: { type: 'button' },
     });
-    const listenIcon = listen.createSpan({ cls: "bsb-pg-lib-listenicon" });
-    const listenLabel = listen.createSpan({ text: tr("common.listen") });
+    const listenIcon = listen.createSpan({ cls: 'bsb-pg-lib-listenicon' });
+    const listenLabel = listen.createSpan({ text: tr('common.listen') });
     const listenStatus = listenRow.createDiv({
-      cls: "bsb-pg-lib-listenstatus",
-      attr: { role: "status" },
+      cls: 'bsb-pg-lib-listenstatus',
+      attr: { role: 'status' },
     });
     const listenError = listenRow.createDiv({
-      cls: "bsb-pg-lib-listenerror",
-      attr: { role: "alert" },
+      cls: 'bsb-pg-lib-listenerror',
+      attr: { role: 'alert' },
     });
     // The listening volume is local and never saved: the preview follows the slider.
     const volume = new VolumeSlider(listenRow, {
-      label: tr("detail.volume"),
+      label: tr('detail.volume'),
       value01: this.player.getVolume(),
       onInput: (value) => this.player.setVolume(value),
     });
     this.addChild(volume);
     // The short line stays on screen. The keys are a tooltip on the button and a description for a screen reader.
-    const previewNote = tr("detail.previewNote");
-    const previewKeys = tr("detail.previewKeys");
-    listenBox.createEl("p", {
-      cls: "bsb-pg-lib-hint",
+    const previewNote = tr('detail.previewNote');
+    const previewKeys = tr('detail.previewKeys');
+    listenBox.createEl('p', {
+      cls: 'bsb-pg-lib-hint',
       text: previewNote,
       attr: { id: `${this.id}-preview` },
     });
-    listenBox.createEl("span", {
-      cls: "bsb-pg-sronly",
+    listenBox.createEl('span', {
+      cls: 'bsb-pg-sronly',
       text: previewKeys,
       attr: { id: `${this.id}-keys` },
     });
-    listen.setAttr("aria-describedby", `${this.id}-preview ${this.id}-keys`);
-    listen.setAttr("title", `${previewNote} ${previewKeys}`);
+    listen.setAttr('aria-describedby', `${this.id}-preview ${this.id}-keys`);
+    listen.setAttr('title', `${previewNote} ${previewKeys}`);
 
-    const actions = host.createDiv({ cls: "bsb-pg-lib-actions" });
-    const favorite = actions.createEl("button", {
-      cls: "bsb-pg-lib-favorite",
-      attr: { type: "button", "aria-pressed": "false" },
+    const actions = host.createDiv({ cls: 'bsb-pg-lib-actions' });
+    const favorite = actions.createEl('button', {
+      cls: 'bsb-pg-lib-favorite',
+      attr: { type: 'button', 'aria-pressed': 'false' },
     });
-    addIconLabel(favorite, "star", tr("detail.favorite"));
+    addIconLabel(favorite, 'star', tr('detail.favorite'));
 
-    const rename = actions.createEl("button", {
-      cls: "bsb-pg-lib-renamebtn",
-      attr: { type: "button" },
+    const rename = actions.createEl('button', {
+      cls: 'bsb-pg-lib-renamebtn',
+      attr: { type: 'button' },
     });
-    addIconLabel(rename, "pencil", tr("common.rename"));
-    const renameHint = host.createEl("p", { cls: "bsb-pg-lib-hint" });
+    addIconLabel(rename, 'pencil', tr('common.rename'));
+    const renameHint = host.createEl('p', { cls: 'bsb-pg-lib-hint' });
 
-    const scene = actions.createEl("button", {
-      cls: "bsb-pg-lib-scenebtn",
-      attr: { type: "button", "aria-haspopup": "menu" },
+    const scene = actions.createEl('button', {
+      cls: 'bsb-pg-lib-scenebtn',
+      attr: { type: 'button', 'aria-haspopup': 'menu' },
     });
-    addIconLabel(scene, "list-plus", tr("detail.addToScene"));
-    const sceneHint = host.createEl("p", { cls: "bsb-pg-lib-hint" });
+    addIconLabel(scene, 'list-plus', tr('detail.addToScene'));
+    const sceneHint = host.createEl('p', { cls: 'bsb-pg-lib-hint' });
     const sceneStatus = host.createDiv({
-      cls: "bsb-pg-lib-scenestatus",
-      attr: { role: "status" },
+      cls: 'bsb-pg-lib-scenestatus',
+      attr: { role: 'status' },
     });
 
     // Tags: the pills of the sound, then a combobox to add one (or to create it).
-    const tags = host.createEl("fieldset", { cls: "bsb-pg-lib-sorttags" });
-    addIconLabel(tags.createEl("legend"), "tag", tr("settings.tags"));
-    const tagField = tags.createDiv({ cls: "bsb-pg-tagfield" });
-    const tagPills = tagField.createEl("ul", {
-      cls: "bsb-pg-tagpills",
-      attr: { role: "list", "aria-label": tr("detail.tagsOfSound") },
+    const tags = host.createEl('fieldset', { cls: 'bsb-pg-lib-sorttags' });
+    addIconLabel(tags.createEl('legend'), 'tag', tr('settings.tags'));
+    const tagField = tags.createDiv({ cls: 'bsb-pg-tagfield' });
+    const tagPills = tagField.createEl('ul', {
+      cls: 'bsb-pg-tagpills',
+      attr: { role: 'list', 'aria-label': tr('detail.tagsOfSound') },
     });
-    const tagInput = tagField.createEl("input", {
-      cls: "bsb-pg-tagfield-input",
-      type: "text",
+    const tagInput = tagField.createEl('input', {
+      cls: 'bsb-pg-tagfield-input',
+      type: 'text',
       attr: {
-        role: "combobox",
-        "aria-label": tr("detail.addTag"),
-        placeholder: tr("detail.addTag"),
-        "aria-autocomplete": "list",
-        "aria-expanded": "false",
-        "aria-controls": `${this.id}-taglist`,
-        autocomplete: "off",
-        spellcheck: "false",
+        role: 'combobox',
+        'aria-label': tr('detail.addTag'),
+        placeholder: tr('detail.addTag'),
+        'aria-autocomplete': 'list',
+        'aria-expanded': 'false',
+        'aria-controls': `${this.id}-taglist`,
+        autocomplete: 'off',
+        spellcheck: 'false',
       },
     });
-    const tagList = tags.createEl("ul", {
-      cls: "bsb-pg-tagsuggest",
+    const tagList = tags.createEl('ul', {
+      cls: 'bsb-pg-tagsuggest',
       attr: {
         id: `${this.id}-taglist`,
-        role: "listbox",
-        "aria-label": tr("detail.tagSuggestions"),
+        role: 'listbox',
+        'aria-label': tr('detail.tagSuggestions'),
       },
     });
     tagList.hidden = true;
     const tagError = tags.createDiv({
-      cls: "bsb-pg-tagfield-error",
-      attr: { id: `${this.id}-tagerror`, role: "alert" },
+      cls: 'bsb-pg-tagfield-error',
+      attr: { id: `${this.id}-tagerror`, role: 'alert' },
     });
     const tagStatus = tags.createDiv({
-      cls: "bsb-pg-tagfield-status",
-      attr: { role: "status" },
+      cls: 'bsb-pg-tagfield-status',
+      attr: { role: 'status' },
     });
 
-    const classify = host.createDiv({ cls: "bsb-pg-lib-classify" });
-    const band = this.createSelect(classify, tr("band.default"));
-    const overwrite = this.createSelect(classify, tr("band.overwrite"));
+    const classify = host.createDiv({ cls: 'bsb-pg-lib-classify' });
+    const band = this.createSelect(classify, tr('band.default'));
+    const overwrite = this.createSelect(classify, tr('band.overwrite'));
     // The text depends on the chosen band, and says when a band no longer exists: it stays on screen.
-    const help = classify.createEl("p", {
-      cls: "bsb-pg-lib-hint",
+    const help = classify.createEl('p', {
+      cls: 'bsb-pg-lib-hint',
       attr: { id: `${this.id}-help` },
     });
-    overwrite.setAttr("aria-describedby", `${this.id}-help`);
+    overwrite.setAttr('aria-describedby', `${this.id}-help`);
 
     this.els = {
       name,
@@ -226,60 +226,49 @@ export default class SoundDetail extends Component {
       help,
     };
 
-    this.registerDomEvent(favorite, "click", () => {
+    this.registerDomEvent(favorite, 'click', () => {
       if (this.file) this.plugin.toggleFavoritePath(this.file.path);
     });
-    this.registerDomEvent(rename, "click", () => {
+    this.registerDomEvent(rename, 'click', () => {
       if (this.file) this.onRename(this.file);
     });
-    this.registerDomEvent(scene, "click", () => this.openSceneMenu());
-    this.registerDomEvent(listen, "click", () => {
+    this.registerDomEvent(scene, 'click', () => this.openSceneMenu());
+    this.registerDomEvent(listen, 'click', () => {
       if (!this.file) return;
-      if (isListening(this.player.getState(), this.file.path))
-        this.player.stop();
+      if (isListening(this.player.getState(), this.file.path)) this.player.stop();
       else this.player.start(this.file.path);
     });
-    this.registerDomEvent(tagInput, "input", () => {
+    this.registerDomEvent(tagInput, 'input', () => {
       // The next keystroke silences the last announcement.
       this.armedRemoval = undefined;
-      this.speak("status", "");
-      this.setTagError("");
+      this.speak('status', '');
+      this.setTagError('');
       this.listOpen = true;
       this.activeIndex = -1;
       this.renderSuggestions();
     });
     // The list opens on a click in the field, not on the focus: Tab through the field stays quiet.
-    this.registerDomEvent(tagInput, "click", () => this.openSuggestions());
-    this.registerDomEvent(tagInput, "keydown", (event) =>
-      this.onTagKeydown(event),
-    );
-    this.registerDomEvent(tagInput, "blur", () => {
+    this.registerDomEvent(tagInput, 'click', () => this.openSuggestions());
+    this.registerDomEvent(tagInput, 'keydown', (event) => this.onTagKeydown(event));
+    this.registerDomEvent(tagInput, 'blur', () => {
       this.armedRemoval = undefined;
       this.closeSuggestions();
     });
     // The mouse must not take the focus from the field: a click on a line keeps typing possible.
-    this.registerDomEvent(tagList, "mousedown", (event) =>
-      event.preventDefault(),
-    );
-    this.registerDomEvent(tagList, "click", (event) => {
-      const line = (event.target as HTMLElement).closest<HTMLElement>(
-        "[data-index]",
-      );
+    this.registerDomEvent(tagList, 'mousedown', (event) => event.preventDefault());
+    this.registerDomEvent(tagList, 'click', (event) => {
+      const line = (event.target as HTMLElement).closest<HTMLElement>('[data-index]');
       const option = this.options[Number(line?.dataset.index)];
       if (option) this.assignTag(optionName(option));
     });
-    this.registerDomEvent(tagPills, "click", (event) => {
-      const button = (event.target as HTMLElement).closest<HTMLElement>(
-        "[data-tag-id]",
-      );
+    this.registerDomEvent(tagPills, 'click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-tag-id]');
       const id = button?.dataset.tagId;
       if (id) this.removeTag(id);
     });
-    this.registerDomEvent(band, "change", () => this.writeBands());
-    this.registerDomEvent(overwrite, "change", () => this.writeBands());
-    this.stopListening = this.player.onChange((state) =>
-      this.renderListening(state),
-    );
+    this.registerDomEvent(band, 'change', () => this.writeBands());
+    this.registerDomEvent(overwrite, 'change', () => this.writeBands());
+    this.stopListening = this.player.onChange((state) => this.renderListening(state));
   }
 
   onunload(): void {
@@ -290,7 +279,7 @@ export default class SoundDetail extends Component {
   show(file: TreeFile | undefined): void {
     if (file?.path !== this.file?.path) {
       this.wasActive = false;
-      this.els?.sceneStatus.setText("");
+      this.els?.sceneStatus.setText('');
       this.resetTagField();
     }
     this.file = file;
@@ -305,30 +294,22 @@ export default class SoundDetail extends Component {
     els.name.setText(file.name);
     els.path.setText(file.path);
     const favorite = this.plugin.getCollections().favorites.includes(file.path);
-    els.favorite.setAttr("aria-pressed", String(favorite));
-    els.favorite.toggleClass("is-active", favorite);
-    els.listen.setAttr(
-      "aria-label",
-      tr("detail.listenTo", { name: file.name }),
-    );
-    els.rename.setAttr("aria-label", tr("rename.label", { name: file.name }));
+    els.favorite.setAttr('aria-pressed', String(favorite));
+    els.favorite.toggleClass('is-active', favorite);
+    els.listen.setAttr('aria-label', tr('detail.listenTo', { name: file.name }));
+    els.rename.setAttr('aria-label', tr('rename.label', { name: file.name }));
     const blocker = this.plugin.getRenameBlocker(file.path);
     els.rename.hidden = blocker !== null;
     els.renameHint.hidden = blocker === null;
-    if (els.renameHint.textContent !== (blocker ?? ""))
-      els.renameHint.setText(blocker ?? "");
+    if (els.renameHint.textContent !== (blocker ?? '')) els.renameHint.setText(blocker ?? '');
     const inScenes = this.plugin.sceneSoundExists(file.path);
     els.scene.hidden = !inScenes;
-    els.scene.setAttr(
-      "aria-label",
-      tr("detail.addToSceneNamed", { name: file.name }),
-    );
+    els.scene.setAttr('aria-label', tr('detail.addToSceneNamed', { name: file.name }));
     els.sceneHint.hidden = inScenes;
     const sceneHint = this.plugin.isSceneLibraryReady()
-      ? tr("detail.cannotJoin")
-      : tr("detail.notLoaded");
-    if (els.sceneHint.textContent !== sceneHint)
-      els.sceneHint.setText(sceneHint);
+      ? tr('detail.cannotJoin')
+      : tr('detail.notLoaded');
+    if (els.sceneHint.textContent !== sceneHint) els.sceneHint.setText(sceneHint);
     this.renderTags(file.path);
     this.renderBands(file.path);
     this.renderListening(this.player.getState());
@@ -352,15 +333,10 @@ export default class SoundDetail extends Component {
     }
     if (scenes.length > 0) menu.addSeparator();
     menu.addItem((item) =>
-      item
-        .setTitle(tr("detail.newScene"))
-        .onClick(() => this.addToNewScene(file)),
+      item.setTitle(tr('detail.newScene')).onClick(() => this.addToNewScene(file)),
     );
     const rect = els.scene.getBoundingClientRect();
-    menu.showAtPosition(
-      { x: rect.left, y: rect.bottom },
-      els.scene.ownerDocument,
-    );
+    menu.showAtPosition({ x: rect.left, y: rect.bottom }, els.scene.ownerDocument);
   }
 
   private addToScene(id: string, file: TreeFile): void {
@@ -369,22 +345,20 @@ export default class SoundDetail extends Component {
     if (blocker !== null) {
       this.say(blocker);
     } else if (!scene) {
-      this.say(tr("detail.sceneGone"));
-    } else if (
-      this.plugin.updateScenePaths(id, addPath(scene.paths, file.path))
-    ) {
-      this.say(tr("detail.added", { name: file.name, scene: scene.name }));
+      this.say(tr('detail.sceneGone'));
+    } else if (this.plugin.updateScenePaths(id, addPath(scene.paths, file.path))) {
+      this.say(tr('detail.added', { name: file.name, scene: scene.name }));
     } else {
-      this.say(tr("detail.addFailed"));
+      this.say(tr('detail.addFailed'));
     }
   }
 
   private addToNewScene(file: TreeFile): void {
-    const created = this.plugin.createSceneWith("", file.path);
+    const created = this.plugin.createSceneWith('', file.path);
     this.say(
       created
-        ? tr("detail.addedToNew", { name: file.name, scene: created.name })
-        : (this.plugin.getSceneWriteBlocker() ?? tr("detail.createFailed")),
+        ? tr('detail.addedToNew', { name: file.name, scene: created.name })
+        : (this.plugin.getSceneWriteBlocker() ?? tr('detail.createFailed')),
     );
   }
 
@@ -392,9 +366,9 @@ export default class SoundDetail extends Component {
     this.els?.sceneStatus.setText(text);
   }
   private createSelect(host: HTMLElement, label: string): HTMLSelectElement {
-    const wrap = host.createEl("label", { cls: "bsb-pg-lib-field" });
+    const wrap = host.createEl('label', { cls: 'bsb-pg-lib-field' });
     wrap.createSpan({ text: label });
-    return wrap.createEl("select");
+    return wrap.createEl('select');
   }
 
   // ===== Tags =====
@@ -414,7 +388,7 @@ export default class SoundDetail extends Component {
     const assigned = this.assignedTags(path);
     els.tagPills.hidden = assigned.length === 0;
     const all = this.plugin.getSoundTags();
-    const signature = `${path}|${assigned.map((t) => `${t.id}:${tagPath(all, t.id)}`).join("|")}`;
+    const signature = `${path}|${assigned.map((t) => `${t.id}:${tagPath(all, t.id)}`).join('|')}`;
     if (signature !== this.pillSignature) {
       this.pillSignature = signature;
       const active = els.tagPills.doc.activeElement;
@@ -423,25 +397,25 @@ export default class SoundDetail extends Component {
         : undefined;
       els.tagPills.empty();
       for (const tag of assigned) {
-        const pill = els.tagPills.createEl("li", { cls: "bsb-pg-tagpill" });
+        const pill = els.tagPills.createEl('li', { cls: 'bsb-pg-tagpill' });
         pill.createSpan({
-          cls: "bsb-pg-tagpill-name",
+          cls: 'bsb-pg-tagpill-name',
           text: tagPath(all, tag.id),
         });
-        const remove = pill.createEl("button", {
-          cls: "bsb-pg-tagpill-remove",
+        const remove = pill.createEl('button', {
+          cls: 'bsb-pg-tagpill-remove',
           attr: {
-            type: "button",
-            "aria-label": tr("detail.removeTag", { name: tag.name }),
-            "data-tag-id": tag.id,
+            type: 'button',
+            'aria-label': tr('detail.removeTag', { name: tag.name }),
+            'data-tag-id': tag.id,
           },
         });
-        setIcon(remove.createSpan({ attr: { "aria-hidden": "true" } }), "x");
+        setIcon(remove.createSpan({ attr: { 'aria-hidden': 'true' } }), 'x');
       }
       // A pill that is redrawn must not take the focus with it.
       if (focusedId !== undefined) {
         const same = Array.from(
-          els.tagPills.querySelectorAll<HTMLElement>("button[data-tag-id]"),
+          els.tagPills.querySelectorAll<HTMLElement>('button[data-tag-id]'),
         ).find((button) => button.dataset.tagId === focusedId);
         (same ?? els.tagInput).focus();
       }
@@ -466,49 +440,46 @@ export default class SoundDetail extends Component {
     else if (this.activeIndex < 0 || this.activeIndex >= this.options.length)
       this.activeIndex = defaultActiveIndex(this.options);
     els.tagList.hidden = !open;
-    els.tagInput.setAttr("aria-expanded", String(open));
+    els.tagInput.setAttr('aria-expanded', String(open));
     const signature = this.options
       .map(
         (o) =>
-          `${o.kind}:${o.kind === "tag" ? tagPath(this.plugin.getSoundTags(), o.tag.id) : ""}:${optionName(o)}`,
+          `${o.kind}:${o.kind === 'tag' ? tagPath(this.plugin.getSoundTags(), o.tag.id) : ''}:${optionName(o)}`,
       )
-      .join("|");
+      .join('|');
     if (signature !== this.optionSignature) {
       this.optionSignature = signature;
       els.tagList.empty();
       this.options.forEach((option, index) => {
-        const line = els.tagList.createEl("li", {
-          cls: "bsb-pg-tagsuggest-item",
+        const line = els.tagList.createEl('li', {
+          cls: 'bsb-pg-tagsuggest-item',
           attr: {
             id: `${this.id}-tagopt-${index}`,
-            role: "option",
-            "data-index": String(index),
+            role: 'option',
+            'data-index': String(index),
           },
         });
         line.createSpan({
           text:
-            option.kind === "create"
-              ? tr("detail.createTag", { name: option.name })
+            option.kind === 'create'
+              ? tr('detail.createTag', { name: option.name })
               : tagPath(this.plugin.getSoundTags(), option.tag.id),
         });
-        line.toggleClass("is-create", option.kind === "create");
+        line.toggleClass('is-create', option.kind === 'create');
       });
       // The status line tells how many lines the list has each time it opens or changes.
-      if (this.listOpen && (open || els.tagInput.value.trim() !== ""))
-        this.speak("status", describeSuggestions(this.options.length));
+      if (this.listOpen && (open || els.tagInput.value.trim() !== ''))
+        this.speak('status', describeSuggestions(this.options.length));
     }
     Array.from(els.tagList.children).forEach((line, index) => {
       const selected = index === this.activeIndex;
-      line.setAttr("aria-selected", String(selected));
-      line.toggleClass("is-active", selected);
+      line.setAttr('aria-selected', String(selected));
+      line.toggleClass('is-active', selected);
     });
     if (open) {
-      els.tagInput.setAttr(
-        "aria-activedescendant",
-        `${this.id}-tagopt-${this.activeIndex}`,
-      );
+      els.tagInput.setAttr('aria-activedescendant', `${this.id}-tagopt-${this.activeIndex}`);
     } else {
-      els.tagInput.removeAttribute("aria-activedescendant");
+      els.tagInput.removeAttribute('aria-activedescendant');
     }
   }
 
@@ -528,10 +499,10 @@ export default class SoundDetail extends Component {
   private resetTagField(): void {
     const els = this.els;
     if (!els) return;
-    els.tagInput.value = "";
+    els.tagInput.value = '';
     this.armedRemoval = undefined;
-    this.speak("status", "");
-    this.setTagError("");
+    this.speak('status', '');
+    this.setTagError('');
     this.closeSuggestions();
   }
 
@@ -540,13 +511,13 @@ export default class SoundDetail extends Component {
    * so the same text a second time is cleared first and set again at the next tick, or it would
    * stay silent. A newer call cancels the pending one.
    */
-  private speak(kind: "error" | "status", text: string): void {
+  private speak(kind: 'error' | 'status', text: string): void {
     const els = this.els;
     if (!els) return;
-    const region = kind === "error" ? els.tagError : els.tagStatus;
+    const region = kind === 'error' ? els.tagError : els.tagStatus;
     const token = ++this.speakTokens[kind];
-    if (text !== "" && region.getText() === text) {
-      region.setText("");
+    if (text !== '' && region.getText() === text) {
+      region.setText('');
       window.setTimeout(() => {
         if (token === this.speakTokens[kind]) region.setText(text);
       }, 50);
@@ -558,20 +529,20 @@ export default class SoundDetail extends Component {
   private setTagError(text: string): void {
     const els = this.els;
     if (!els) return;
-    this.speak("error", text);
-    if (text === "") els.tagInput.removeAttribute("aria-invalid");
-    else els.tagInput.setAttr("aria-invalid", "true");
+    this.speak('error', text);
+    if (text === '') els.tagInput.removeAttribute('aria-invalid');
+    else els.tagInput.setAttr('aria-invalid', 'true');
   }
 
   private onTagKeydown(event: KeyboardEvent): void {
     const els = this.els;
     if (!els || event.isComposing) return;
-    if (event.key !== "Backspace") this.armedRemoval = undefined;
+    if (event.key !== 'Backspace') this.armedRemoval = undefined;
     switch (event.key) {
-      case "ArrowDown":
-      case "ArrowUp": {
+      case 'ArrowDown':
+      case 'ArrowUp': {
         event.preventDefault();
-        const step = event.key === "ArrowDown" ? 1 : -1;
+        const step = event.key === 'ArrowDown' ? 1 : -1;
         const wasOpen = this.listOpen;
         this.listOpen = true;
         if (!wasOpen) this.activeIndex = -1;
@@ -586,32 +557,28 @@ export default class SoundDetail extends Component {
         this.renderSuggestions();
         break;
       }
-      case "Enter": {
+      case 'Enter': {
         event.preventDefault();
-        const pick = pickOnEnter(
-          this.options,
-          this.activeIndex,
-          els.tagInput.value,
-        );
-        if (pick.kind === "assign") this.assignTag(pick.name);
+        const pick = pickOnEnter(this.options, this.activeIndex, els.tagInput.value);
+        if (pick.kind === 'assign') this.assignTag(pick.name);
         break;
       }
-      case "Escape":
+      case 'Escape':
         // Escape closes the list; a second one clears the field. An idle field leaves Escape alone.
         if (this.listOpen) {
           event.preventDefault();
           event.stopPropagation();
           this.closeSuggestions();
-        } else if (els.tagInput.value !== "") {
+        } else if (els.tagInput.value !== '') {
           event.preventDefault();
           event.stopPropagation();
-          els.tagInput.value = "";
-          this.setTagError("");
+          els.tagInput.value = '';
+          this.setTagError('');
         }
         break;
-      case "Backspace": {
+      case 'Backspace': {
         // A key that is held must never empty the pills: only a fresh press counts.
-        if (els.tagInput.value !== "" || !this.file) break;
+        if (els.tagInput.value !== '' || !this.file) break;
         const last = this.assignedTags(this.file.path).pop();
         if (!last) break;
         event.preventDefault();
@@ -621,10 +588,7 @@ export default class SoundDetail extends Component {
           this.removeTag(last.id);
         } else {
           this.armedRemoval = last.id;
-          this.speak(
-            "status",
-            tr("detail.backspaceAgain", { name: last.name }),
-          );
+          this.speak('status', tr('detail.backspaceAgain', { name: last.name }));
         }
         break;
       }
@@ -655,27 +619,20 @@ export default class SoundDetail extends Component {
       this.setTagError(result.error);
       return;
     }
-    const label =
-      result.tags.find((tag) => tag.id === result.tagId)?.name ?? name.trim();
+    const label = result.tags.find((tag) => tag.id === result.tagId)?.name ?? name.trim();
     const already = !result.created && ids.includes(result.tagId);
-    const saved = applyTagResult(
-      this.plugin,
-      file.path,
-      { tags, ids },
-      result,
-      (error) => console.error("Better Soundboard: tag write failed", error),
+    const saved = applyTagResult(this.plugin, file.path, { tags, ids }, result, (error) =>
+      console.error('Better Soundboard: tag write failed', error),
     );
     if (!saved) {
-      this.setTagError(tr("detail.tagNotSaved", { name: label }));
+      this.setTagError(tr('detail.tagNotSaved', { name: label }));
       return;
     }
-    els.tagInput.value = "";
-    this.setTagError("");
+    els.tagInput.value = '';
+    this.setTagError('');
     this.speak(
-      "status",
-      already
-        ? tr("detail.tagAlready", { name: label })
-        : tr("detail.tagAdded", { name: label }),
+      'status',
+      already ? tr('detail.tagAlready', { name: label }) : tr('detail.tagAdded', { name: label }),
     );
     this.closeSuggestions();
     this.renderTags(file.path);
@@ -691,19 +648,15 @@ export default class SoundDetail extends Component {
       this.setTagError(blocker);
       return;
     }
-    const label = this.plugin
-      .getSoundTags()
-      .find((tag) => tag.id === tagId)?.name;
+    const label = this.plugin.getSoundTags().find((tag) => tag.id === tagId)?.name;
     this.plugin.setTagIdsForPath(
       file.path,
       removeTagId(this.plugin.getTagIdsForPath(file.path), tagId),
     );
-    this.setTagError("");
+    this.setTagError('');
     this.speak(
-      "status",
-      label === undefined
-        ? tr("detail.tagRemoved")
-        : tr("detail.tagRemovedNamed", { name: label }),
+      'status',
+      label === undefined ? tr('detail.tagRemoved') : tr('detail.tagRemovedNamed', { name: label }),
     );
     this.renderTags(file.path);
     els.tagInput.focus();
@@ -719,23 +672,23 @@ export default class SoundDetail extends Component {
       this.bandSignature = signature;
       els.band.empty();
       for (const option of options.defaults) {
-        els.band.createEl("option", {
+        els.band.createEl('option', {
           value: option.value,
           text: option.label,
         });
       }
       els.overwrite.empty();
       for (const option of options.overwrites) {
-        els.overwrite.createEl("option", {
+        els.overwrite.createEl('option', {
           value: option.value,
           text: option.label,
         });
       }
     }
     const { band, overwrite } = this.plugin.getBandsForPath(path);
-    els.band.value = band ?? "effect";
-    els.overwrite.value = overwrite ?? "";
-    if (els.overwrite.value !== (overwrite ?? "")) els.overwrite.value = "";
+    els.band.value = band ?? 'effect';
+    els.overwrite.value = overwrite ?? '';
+    if (els.overwrite.value !== (overwrite ?? '')) els.overwrite.value = '';
     els.help.setText(classificationHelp(overwrite, userBands));
   }
 
@@ -745,7 +698,7 @@ export default class SoundDetail extends Component {
     const next = normalizeClassification(
       {
         band: parseDefaultBand(els.band.value),
-        overwrite: els.overwrite.value === "" ? undefined : els.overwrite.value,
+        overwrite: els.overwrite.value === '' ? undefined : els.overwrite.value,
       },
       this.plugin.getUserBands(),
     );
@@ -756,32 +709,29 @@ export default class SoundDetail extends Component {
     const els = this.els;
     const file = this.file;
     if (!els || !file) return;
-    const mine = state.status !== "idle" && state.path === file.path;
+    const mine = state.status !== 'idle' && state.path === file.path;
     const active = isListening(state, file.path);
-    const icon = active ? "square" : "play";
+    const icon = active ? 'square' : 'play';
     if (els.listenIcon.dataset.icon !== icon) {
       els.listenIcon.dataset.icon = icon;
       setIcon(els.listenIcon, icon);
     }
-    els.listenLabel.setText(active ? tr("common.stop") : tr("common.listen"));
+    els.listenLabel.setText(active ? tr('common.stop') : tr('common.listen'));
     els.listen.setAttr(
-      "aria-label",
-      `${active ? tr("common.stop") : tr("common.listenToShort")} ${file.name}`,
+      'aria-label',
+      `${active ? tr('common.stop') : tr('common.listenToShort')} ${file.name}`,
     );
     // Stop, or the end of the sound, is said: a button that changes its name is not announced.
-    let status = "";
+    let status = '';
     if (active) {
       this.wasActive = true;
-      status =
-        state.status === "loading"
-          ? tr("detail.loading")
-          : tr("detail.playing");
+      status = state.status === 'loading' ? tr('detail.loading') : tr('detail.playing');
     } else if (mine) {
       this.wasActive = false;
     } else if (this.wasActive) {
-      status = tr("detail.stopped");
+      status = tr('detail.stopped');
     }
-    const error = mine && state.status === "error" ? state.message : "";
+    const error = mine && state.status === 'error' ? state.message : '';
     // A screen reader announces a live region each time its text is set.
     if (els.listenStatus.getText() !== status) els.listenStatus.setText(status);
     if (els.listenError.getText() !== error) els.listenError.setText(error);

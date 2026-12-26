@@ -1,6 +1,6 @@
-import { isActive, type PlaybackState } from "./isolatedPlayback";
-import { countNoteLinks, rewriteNoteLinks } from "./noteLinks";
-import { tr } from "../i18n";
+import { isActive, type PlaybackState } from './isolatedPlayback';
+import { countNoteLinks, rewriteNoteLinks } from './noteLinks';
+import { tr } from '../i18n';
 
 /**
  * Rules for renaming a sound file from the page. Pure: no DOM, no Obsidian,
@@ -24,22 +24,22 @@ export interface NameContext {
 }
 
 export type NameRefusal =
-  | "empty"
-  | "invisible-characters"
-  | "leading-dot"
-  | "forbidden-characters"
-  | "link-characters"
-  | "trailing-dot"
-  | "audio-extension"
-  | "reserved-name"
-  | "too-long"
-  | "path-too-long"
-  | "duplicate";
+  | 'empty'
+  | 'invisible-characters'
+  | 'leading-dot'
+  | 'forbidden-characters'
+  | 'link-characters'
+  | 'trailing-dot'
+  | 'audio-extension'
+  | 'reserved-name'
+  | 'too-long'
+  | 'path-too-long'
+  | 'duplicate';
 
 export type NameVerdict =
-  | { kind: "unchanged" }
-  | { kind: "ok"; newName: string; newPath: string }
-  | { kind: "refused"; reason: NameRefusal; message: string };
+  | { kind: 'unchanged' }
+  | { kind: 'ok'; newName: string; newPath: string }
+  | { kind: 'refused'; reason: NameRefusal; message: string };
 
 const FORBIDDEN = /[/\\:*?"<>|]/;
 const LINK_BREAKERS = /[#^[\]]/;
@@ -62,18 +62,17 @@ function hasInvisibleCharacter(text: string): boolean {
 }
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
-
 function refuse(reason: NameRefusal, message: string): NameVerdict {
-  return { kind: "refused", reason, message };
+  return { kind: 'refused', reason, message };
 }
 
 function extensionOf(fileName: string): string {
-  const dot = fileName.lastIndexOf(".");
-  return dot >= 0 ? fileName.slice(dot + 1) : "";
+  const dot = fileName.lastIndexOf('.');
+  return dot >= 0 ? fileName.slice(dot + 1) : '';
 }
 
 function stemOf(fileName: string): string {
-  const dot = fileName.lastIndexOf(".");
+  const dot = fileName.lastIndexOf('.');
   return dot > 0 ? fileName.slice(0, dot) : fileName;
 }
 
@@ -82,79 +81,57 @@ function stemOf(fileName: string): string {
  * order, the first that matches decides. The file being renamed is left out
  * of the duplicate search, so a change of case alone is accepted.
  */
-export function validateSoundName(
-  input: string,
-  ctx: NameContext,
-): NameVerdict {
-  const typed = input.normalize("NFC").trim();
-  if (typed === "") return refuse("empty", tr("rename.empty"));
+export function validateSoundName(input: string, ctx: NameContext): NameVerdict {
+  const typed = input.normalize('NFC').trim();
+  if (typed === '') return refuse('empty', tr('rename.empty'));
 
   const extension = extensionOf(ctx.currentName);
-  const currentStem = stemOf(ctx.currentName).normalize("NFC");
-  if (typed === currentStem) return { kind: "unchanged" };
+  const currentStem = stemOf(ctx.currentName).normalize('NFC');
+  if (typed === currentStem) return { kind: 'unchanged' };
 
   if (hasInvisibleCharacter(typed)) {
-    return refuse(
-      "invisible-characters",
-      tr("rename.invisible"),
-    );
+    return refuse('invisible-characters', tr('rename.invisible'));
   }
-  if (typed.startsWith(".")) {
-    return refuse(
-      "leading-dot",
-      tr("rename.dotStart"),
-    );
+  if (typed.startsWith('.')) {
+    return refuse('leading-dot', tr('rename.dotStart'));
   }
-  if (FORBIDDEN.test(typed))
-    return refuse("forbidden-characters", tr("rename.forbidden"));
+  if (FORBIDDEN.test(typed)) return refuse('forbidden-characters', tr('rename.forbidden'));
   if (LINK_BREAKERS.test(typed)) {
-    return refuse(
-      "link-characters",
-      tr("rename.obsidianChars"),
-    );
+    return refuse('link-characters', tr('rename.obsidianChars'));
   }
-  if (typed.endsWith(".")) {
-    return refuse("trailing-dot", tr("rename.dotEnd"));
+  if (typed.endsWith('.')) {
+    return refuse('trailing-dot', tr('rename.dotEnd'));
   }
 
   const typedExtension = extensionOf(typed).toLowerCase();
-  const known = ctx.audioExtensions.map((ext) =>
-    ext.replace(/^\./, "").toLowerCase(),
-  );
-  if (typed.includes(".") && known.includes(typedExtension)) {
-    return refuse("audio-extension", tr("rename.extension"));
+  const known = ctx.audioExtensions.map((ext) => ext.replace(/^\./, '').toLowerCase());
+  if (typed.includes('.') && known.includes(typedExtension)) {
+    return refuse('audio-extension', tr('rename.extension'));
   }
 
-  if (RESERVED.test(typed.split(".")[0].trim())) {
-    return refuse("reserved-name", tr("rename.reserved"));
+  if (RESERVED.test(typed.split('.')[0].trim())) {
+    return refuse('reserved-name', tr('rename.reserved'));
   }
 
-  const newName = extension === "" ? typed : `${typed}.${extension}`;
+  const newName = extension === '' ? typed : `${typed}.${extension}`;
   if (newName.length > MAX_NAME_LENGTH) {
-    return refuse(
-      "too-long",
-      tr("rename.nameTooLong", { max: MAX_NAME_LENGTH }),
-    );
+    return refuse('too-long', tr('rename.nameTooLong', { max: MAX_NAME_LENGTH }));
   }
 
-  const newPath =
-    ctx.folderPath === "" ? newName : `${ctx.folderPath}/${newName}`;
+  const newPath = ctx.folderPath === '' ? newName : `${ctx.folderPath}/${newName}`;
   if (newPath.length > MAX_PATH_LENGTH) {
-    return refuse(
-      "path-too-long",
-      tr("rename.pathTooLong", { max: MAX_PATH_LENGTH }),
-    );
+    return refuse('path-too-long', tr('rename.pathTooLong', { max: MAX_PATH_LENGTH }));
   }
 
   const wanted = newName.toLowerCase();
   const taken = ctx.siblingNames.some(
     (name) =>
-      name.normalize("NFC") !== ctx.currentName.normalize("NFC") &&
-      name.normalize("NFC").toLowerCase() === wanted,
+      name.normalize('NFC') !== ctx.currentName.normalize('NFC') &&
+      name.normalize('NFC').toLowerCase() === wanted,
   );
-  if (taken) return refuse("duplicate", tr("rename.taken"));
+  if (taken) return refuse('duplicate', tr('rename.taken'));
 
-  return { kind: "ok", newName, newPath };
+  return { kind: 'ok', newName, newPath };
 }
 
 /**
@@ -170,15 +147,11 @@ export function isSoundBusy(
 ): boolean {
   if (engine.getPathInstanceCount(path) > 0) return true;
   if (
-    dock.some(
-      (row) =>
-        row.path === path &&
-        (row.state === "playing" || row.state === "paused"),
-    )
+    dock.some((row) => row.path === path && (row.state === 'playing' || row.state === 'paused'))
   ) {
     return true;
   }
-  return isActive(isolated) && "path" in isolated && isolated.path === path;
+  return isActive(isolated) && 'path' in isolated && isolated.path === path;
 }
 // ===== Renaming, step by step =====
 
@@ -197,10 +170,10 @@ export interface RenameDeps {
 }
 
 export type RenameOutcome =
-  | { status: "busy" }
-  | { status: "failed"; message: string }
+  | { status: 'busy' }
+  | { status: 'failed'; message: string }
   | {
-      status: "renamed";
+      status: 'renamed';
       newPath: string;
       /** JSON playlists that still name the old path: the user edits them. */
       playlists: string[];
@@ -209,13 +182,11 @@ export type RenameOutcome =
     };
 
 export function busyMessage(): string {
-  return tr("rename.busy");
+  return tr('rename.busy');
 }
 
 function describe(error: unknown): string {
-  return error instanceof Error && error.message !== ""
-    ? error.message
-    : String(error);
+  return error instanceof Error && error.message !== '' ? error.message : String(error);
 }
 
 /**
@@ -227,7 +198,7 @@ export async function renameSound(
   path: string,
   newPath: string,
 ): Promise<RenameOutcome> {
-  if (deps.isBusy(path)) return { status: "busy" };
+  if (deps.isBusy(path)) return { status: 'busy' };
   let playlists: string[] = [];
   try {
     playlists = deps.playlistsCiting(path);
@@ -240,7 +211,7 @@ export async function renameSound(
     // Obsidian moves the file first, then updates the links: an error in the
     // second step must not hide a rename that took place.
     if (!deps.movedAnyway(path, newPath)) {
-      return { status: "failed", message: describe(error) };
+      return { status: 'failed', message: describe(error) };
     }
   }
   let written = false;
@@ -249,7 +220,7 @@ export async function renameSound(
   } catch {
     written = false;
   }
-  return { status: "renamed", newPath, playlists, persistFailed: !written };
+  return { status: 'renamed', newPath, playlists, persistFailed: !written };
 }
 
 /** What the flow needs to search and rewrite the notes of the vault. */
